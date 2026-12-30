@@ -90,10 +90,11 @@ export const TOOL_PRESENTATION = {
   // (AgentTalk); they show as a step only when the call failed or was refused.
   start_async_task: { icon: Bot },
   message_agent: { icon: Send },
-  check_session: { icon: ScanSearch },
+  check_subagent: { icon: ScanSearch },
   list_async_tasks: { icon: ListChecks },
   cancel_async_task: { icon: CircleStop },
   // The names these had before, in saved conversations.
+  check_session: { icon: ScanSearch },
   task: { icon: Bot },
   update_async_task: { icon: Bot },
   check_async_task: { icon: Activity },

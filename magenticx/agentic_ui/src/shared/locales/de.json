@@ -621,6 +621,7 @@
       "ask_user": "Dir eine Frage stellen",
       "cancel_async_task": "Eine Hintergrundaufgabe stoppen",
       "check_async_task": "Eine Hintergrundaufgabe prüfen",
+      "check_subagent": "In die Sitzung eines Subagents schauen",
       "check_session": "In die Sitzung eines Subagents schauen",
       "create_skill": "Einen Skill erstellen",
       "draft_finish": "Den Entwurf fertigstellen",

@@ -49,7 +49,7 @@ export function conversationAsk(tool: string, args: Args | null): { verb: string
     return { verb: i18n.t("chat:conversationTools.start"), subject: word(args, "title") || undefined };
   }
   if (tool === LIST_CONVERSATIONS_TOOL) {
-    const words = word(args, "words");
+    const words = word(args, "words") || word(args, "agent");
     if (words) return { verb: i18n.t("chat:conversationTools.listFor"), subject: words };
     return { verb: i18n.t(args?.archived === true ? "chat:conversationTools.listArchived" : "chat:conversationTools.list") };
   }

@@ -253,6 +253,7 @@ export function failureLead(tool: TimelineToolExecution, args: ToolArgs | null, 
       return i18n.t("chat:toolOutcome.lead.changeConversations");
     case "message_agent":
       return i18n.t("chat:toolOutcome.lead.messageAgent");
+    case "check_subagent":
     case "check_session":
       return i18n.t("chat:toolOutcome.lead.checkSession");
     case "update_async_task":

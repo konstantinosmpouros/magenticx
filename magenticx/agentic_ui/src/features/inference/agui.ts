@@ -168,6 +168,7 @@ export const TaskSettledInlinePayloadSchema = z.object({
   task_id: z.string().min(1),
   name: z.string().nullish(),
   status: z.string().nullish(),
+  text: z.string().nullish(),
 });
 
 // ------------------------------------------------------

@@ -255,13 +255,16 @@ describe("sub-agent cards after the run", () => {
   it("keeps a finished run's sub-agent cards inline, with their final status", () => {
     const { container } = renderTimeline(finishedRun(), false);
 
-    const cards = container.querySelectorAll(".subagent-card");
+    const cards = container.querySelectorAll("[data-agent-card]");
     expect(cards).toHaveLength(2);
-    expect(screen.getByText("Find the filing deadlines")).toBeInTheDocument();
-    expect(screen.getByText("Draft the summary")).toBeInTheDocument();
+    // How each ended, and on hover what it was asked.
+    expect(screen.getAllByText("Done")).toHaveLength(2);
+    expect(screen.getByTitle("Find the filing deadlines")).toBeInTheDocument();
+    expect(screen.getByTitle("Draft the summary")).toBeInTheDocument();
     expect([...cards].map((card) => card.getAttribute("data-status"))).toEqual(["done", "done"]);
-    // Nothing spins once the run is over.
-    expect(container.querySelector('.subagent-card[data-active="true"]')).toBeNull();
+    // Nothing works, and no Orbi moves, once the run is over.
+    expect(container.querySelector("[data-agent-card][aria-busy]")).toBeNull();
+    expect(container.querySelectorAll(".agent-orbi[data-still]")).toHaveLength(2);
     // Duration of the one that reported its end.
     expect(screen.getByText("42s")).toBeInTheDocument();
   });
@@ -282,7 +285,7 @@ describe("sub-agent cards after the run", () => {
     expect(container.querySelectorAll(".subagent-card")).toHaveLength(0);
   });
 
-  it("animates the ring only on a sub-agent that is running in a live run", () => {
+  it("moves only the Orbi of a sub-agent that is running in a live run", () => {
     const live = fold([
       task("call-a"),
       task("call-b"),
@@ -291,10 +294,10 @@ describe("sub-agent cards after the run", () => {
       completed("call-a"),
     ]);
     const { container } = renderTimeline(live, true);
-    const active = container.querySelectorAll('.subagent-card[data-active="true"]');
+    const active = container.querySelectorAll("[data-agent-card][aria-busy]");
     expect(active).toHaveLength(1);
     expect(active[0].getAttribute("data-status")).toBe("running");
-    expect(screen.getByText("Running")).toBeInTheDocument();
+    expect(container.querySelectorAll(".agent-orbi[data-still]")).toHaveLength(1);
     expect(screen.getByText("Done")).toBeInTheDocument();
   });
 });

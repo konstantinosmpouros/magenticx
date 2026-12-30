@@ -79,17 +79,15 @@ describe.each([
       />,
     );
 
-    const cards = Array.from(container.querySelectorAll<HTMLElement>(".subagent-card"));
+    const cards = Array.from(container.querySelectorAll<HTMLElement>("[data-agent-card]"));
     expect(cards).toHaveLength(2);
-    const topLevel = cards.filter((card) => !card.parentElement?.closest(".subagent-card"));
+    const topLevel = cards.filter((card) => !card.parentElement?.closest("[data-agent-card]"));
     expect(topLevel).toHaveLength(1);
     const [researcher] = topLevel;
     expect(within(researcher).getByRole("button", { name: /^Researcher, Done/ })).toBeTruthy();
     const rail = within(researcher).getByRole("list", { name: "Researcher's sub-agents" });
     const branch = within(rail).getAllByRole("listitem");
     expect(branch).toHaveLength(1);
-    expect(branch[0].className).toContain("agent-map-branch");
-    expect(branch[0].dataset.active).toBe("false");
     expect(within(branch[0]).getByRole("button", { name: /^Fact Checker, Done/ })).toBeTruthy();
   });
 

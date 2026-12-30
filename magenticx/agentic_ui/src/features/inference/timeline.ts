@@ -756,13 +756,14 @@ function pushUserInterjectionBlock(session: Session, event: RawEvent): void {
   session.clonedBlocks.add(session.state.blocks.length - 1);
 }
 
-/** TASK_SETTLED_INLINE: the inline "finished" marker, once per task. */
+/** TASK_SETTLED_INLINE: a sub-agent's report, once each: one that went on reports again. */
 function pushTaskSettledBlock(session: Session, event: RawEvent): void {
   const parsed = TaskSettledInlinePayloadSchema.safeParse(taskEventPayload(event));
   if (!parsed.success) return;
   const { task_id, name, status } = parsed.data;
+  const text = parsed.data.text ?? undefined;
   const exists = session.state.blocks.some(
-    (block) => block.kind === "task_settled" && block.taskId === task_id,
+    (block) => block.kind === "task_settled" && block.taskId === task_id && block.text === text,
   );
   if (exists) return;
   const fold = session.state.fold;
@@ -776,6 +777,7 @@ function pushTaskSettledBlock(session: Session, event: RawEvent): void {
     status: ASYNC_TASK_STATUSES.includes(status as AsyncTaskStatus)
       ? (status as AsyncTaskStatus)
       : "success",
+    ...(text ? { text } : {}),
   };
   session.state.blocks.push(block);
   session.clonedBlocks.add(session.state.blocks.length - 1);
@@ -1045,6 +1047,7 @@ function resolveInterrupt(
           ...item,
           status,
           reason: reason ?? null,
+          ...(decisions ? { decisions } : {}),
           ...(answers ? { answers } : {}),
         };
       } else if (item.kind === "tool" && item.approval?.id === targetId) {

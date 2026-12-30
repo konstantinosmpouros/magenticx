@@ -1182,7 +1182,6 @@
     "loadingApproval": "Freigabe wird geladen",
     "subagent": "Subagent",
     "taskUpdated": "Aufgabe im Hintergrund aktualisiert",
-    "taskStarted": "Aufgabe im Hintergrund gestartet",
     "stoppingName": "{{name}} wird gestoppt",
     "stopName": "{{name}} stoppen",
     "stopping": "Wird gestoppt…",
@@ -1230,8 +1229,6 @@
     "inProgress": "Delegierte Subagent-Aufgabe läuft.",
     "openTitle": "{{title}} öffnen",
     "withStatus": "{{title}}, {{status}}",
-    "toolCalls_one": "{{count}} Tool-Aufruf",
-    "toolCalls_other": "{{count}} Tool-Aufrufe",
     "showLess": "Weniger anzeigen",
     "showMore": "Mehr anzeigen",
     "toggleStreamed": "Gestreamten Text ein-/ausblenden",
@@ -1240,7 +1237,11 @@
     "toolActivity": "Tool-Aktivität",
     "toggleHitl": "HITL-Unterbrechungen ein-/ausblenden",
     "hitlInterrupts": "HITL-Unterbrechungen",
-    "childSubagents": "Subagents von {{title}}"
+    "childSubagents": "Subagents von {{title}}",
+    "typing": "Schreibt",
+    "needsApproval": "Braucht deine Freigabe",
+    "waitingChildren": "Wartet auf seine Subagents",
+    "stopped": "Gestoppt"
   },
   "toolViews": {
     "decisionSent": "Entscheidung gesendet",
@@ -1500,6 +1501,11 @@
   "pauseExpired_one": "Hier wurde {{count}} Minute auf deine Antwort gewartet, dann geschlossen. Sende deine Nachricht erneut, um fortzufahren.",
   "pauseExpired_other": "Hier wurde {{count}} Minuten auf deine Antwort gewartet, dann geschlossen. Sende deine Nachricht erneut, um fortzufahren.",
   "agentTalk": {
+    "settled": {
+      "success": "Bericht erhalten von <who>{{name}}</who>",
+      "error": "<who>{{name}}</who> ist fehlgeschlagen",
+      "cancelled": "<who>{{name}}</who> wurde gestoppt"
+    },
     "from": {
       "named": "Nachricht erhalten von <who>{{name}}</who>",
       "main": "Nachricht erhalten vom <who>Hauptagent</who>",
@@ -1515,14 +1521,15 @@
       "any": "Hat in die Sitzung <who>eines Subagents</who> geschaut"
     },
     "search": "„{{words}}“",
-    "step": "Schritt {{number}}",
     "show": {
+      "messages": "Nachrichten",
+      "thoughts": "Gedanken",
       "tools": "Tool-Aufrufe",
       "text": "Gesagtes",
       "errors": "Fehler"
     },
-    "steps_one": "{{count}} Schritt",
-    "steps_other": "{{count}} Schritte",
+    "actions_one": "{{count}} Aktion",
+    "actions_other": "{{count}} Aktionen",
     "toggleFound": "Fundstellen ein- oder ausblenden",
     "toggleMessage": "Nachricht ein- oder ausblenden",
     "received": "Hat eine Nachricht erhalten",

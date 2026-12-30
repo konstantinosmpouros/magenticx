@@ -32,6 +32,7 @@ import type {
   AsyncTaskFrameEvent,
   AsyncTaskStatus,
   AsyncTaskTreeState,
+  TaskActivity,
   TaskSocketFrame,
   TimelineTerminalStatus,
 } from "@/shared/lib/types";
@@ -63,6 +64,7 @@ export function createTaskTree(conversationId: string | null = null): AsyncTaskT
     touchedAt: {},
     stopRequestedAt: {},
     nodes: {},
+    activity: {},
   };
 }
 
@@ -158,6 +160,15 @@ export function applyTaskFrame(
     clock,
     touchedAt: { ...written.touchedAt, [task.taskId]: clock },
   };
+}
+
+/** What a task does now (`task_activity`), for its card's line. */
+export function applyTaskActivity(
+  state: AsyncTaskTreeState,
+  taskId: string,
+  activity: TaskActivity,
+): AsyncTaskTreeState {
+  return { ...state, activity: { ...state.activity, [taskId]: activity } };
 }
 
 /**

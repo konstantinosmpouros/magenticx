@@ -628,6 +628,7 @@
       "ask_user": "Ti fa una domanda",
       "cancel_async_task": "Ferma un'attività in background",
       "check_async_task": "Controlla un'attività in background",
+      "check_subagent": "Controlla la sessione di un sotto-agente",
       "check_session": "Controlla la sessione di un sotto-agente",
       "create_skill": "Crea una skill",
       "draft_finish": "Completa la bozza",

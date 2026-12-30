@@ -21,12 +21,18 @@ export type {
   TaskSocketFrame,
 } from "../schemas";
 
+/** What a working task does now, said over the conversation channel: its latest tool call, or that it writes. */
+export type TaskActivity =
+  | { kind: "tool"; name: string; args: Record<string, unknown> }
+  | { kind: "writing" };
+
 /**
  * One frame of the conversation channel (`/conversations/{user}/{id}/ws`), with
  * a `run_started` run already mapped to the app's run shape.
  */
 export type ConversationChannelFrame =
   | { type: "task"; event: AsyncTaskFrameEvent; task: AsyncTask }
+  | { type: "task_activity"; taskId: string; activity: TaskActivity }
   | { type: "run_started"; run: InferenceRun; fromQueue: boolean }
   | { type: "queue"; queuedMessages: QueuedMessage[] }
   /** The agent started a conversation (`run`: its run), or renamed, pinned or archived some. */
@@ -72,6 +78,8 @@ export type AsyncTaskTreeState = {
    */
   stopRequestedAt: Record<string, number>;
   nodes: Record<string, AsyncTaskNodeView>;
+  /** What each task last said it does. Live only: empty after a reload, until its next action. */
+  activity: Record<string, TaskActivity>;
 };
 
 /**

@@ -1,6 +1,5 @@
-/* The live border: a light travelling round a card while its work runs — a
-   sub-agent in the answer timeline (SubagentContainer.tsx), the agent map's
-   nodes, a running plan step, an automation card, a running workflow node
+/* The live border: a light travelling round a card while its work runs — the
+   agent map's nodes, a running plan step, an automation card, a running workflow node
    (workflow-flow.css sets that one's size). Settled cards keep a plain border,
    so a glance shows what is still working. Colours come from the theme
    (--subagent-active, --subagent-active-glow in styles/theme/*). Reduced
@@ -98,6 +97,48 @@
   }
 }
 
+/* ---- A sub-agent's card in the answer (SubagentContainer.tsx) -------------
+   Orbi stops moving once the sub-agent has settled: only what works moves. */
+.agent-orbi[data-still] .companion,
+.agent-orbi[data-still] .companion *,
+.agent-orbi[data-still] .companion *::before {
+  animation: none;
+}
+
+/* "Typing" and its three dots, while the sub-agent writes. */
+.agent-typing {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 3px;
+  margin-left: 6px;
+}
+.agent-typing > span {
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background: currentcolor;
+  animation: agent-typing 1.2s ease-in-out infinite;
+}
+.agent-typing > span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.agent-typing > span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes agent-typing {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: none;
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
 /* ---- The talk between agents (AgentTalk.tsx) ----------------------------
    A row followed by another one is joined to it by a thin line from its glyph
    down over the gap between them (the glyph is 1.75rem). */
@@ -112,6 +153,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .agent-typing > span {
+    animation: none;
+  }
   .live-border-ring::before,
   .live-border-glow::before {
     animation: none;

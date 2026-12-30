@@ -628,6 +628,7 @@
       "ask_user": "Vous poser une question",
       "cancel_async_task": "Arrêter une tâche en arrière-plan",
       "check_async_task": "Vérifier une tâche en arrière-plan",
+      "check_subagent": "Consulter la session d’un sous-agent",
       "check_session": "Consulter la session d’un sous-agent",
       "create_skill": "Créer une compétence",
       "draft_finish": "Terminer le brouillon",

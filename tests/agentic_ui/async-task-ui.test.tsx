@@ -35,6 +35,7 @@ import {
   type BackgroundTasksContextValue,
 } from "@/features/inference";
 import {
+  applyTaskActivity,
   applyTaskFrame,
   applyTaskSocketFrame,
   createTaskTree,
@@ -124,6 +125,26 @@ describe("task tree cards", () => {
     ).toBeTruthy();
   });
 
+  it("says what a task does now, that it writes, and what it needs", () => {
+    const doing = (tree: AsyncTaskTreeState) => {
+      const { container, unmount } = render(withTasks(contextValue(tree), <TaskTreeCards roots={[tree.tasks.root]} tasks={contextValue(tree)} />));
+      const text = container.textContent;
+      unmount();
+      return text;
+    };
+    const working = treeOf(task("root"));
+    // Nothing said yet: what it was asked.
+    expect(doing(working)).toContain("Find the sources");
+    const reading = applyTaskActivity(working, "root", { kind: "tool", name: "write_file", args: { file_path: "/rome.md" } });
+    expect(doing(reading)).toContain("Write rome.md");
+    expect(doing(applyTaskActivity(reading, "root", { kind: "writing" }))).toContain("Typing");
+    // How it stands wins over the last thing it did.
+    const waiting = applyTaskFrame(reading, task("root", { status: "waiting" }), "TASK_STATUS", T0);
+    expect(doing(waiting)).toContain("Needs your approval");
+    const stopped = applyTaskFrame(reading, task("root", { status: "cancelled" }), "TASK_SETTLED", T0);
+    expect(doing(stopped)).toContain("Stopped");
+  });
+
   it("shows a disabled Stopping… while the cancel is in flight", () => {
     const tree = requestTaskStop(treeOf(task("root")), "root", T0);
     const value = contextValue(tree);
@@ -135,7 +156,7 @@ describe("task tree cards", () => {
 });
 
 describe("a run's timeline with a launched task", () => {
-  it("renders the 'Started task' reference live from the tree", () => {
+  it("renders the task's card live from the tree", () => {
     const timeline = foldTimeline([
       { type: "TEXT_MESSAGE_CONTENT", delta: "On it." },
       { type: "CUSTOM", name: "TASK_LAUNCHED", value: { task_id: "root", name: "researcher" } },
@@ -153,7 +174,6 @@ describe("a run's timeline with a launched task", () => {
         />,
       ),
     );
-    expect(screen.getByText("Started task in the background")).toBeInTheDocument();
     // The run is over, the task is not: its card still reads its own status.
     expect(
       screen.getByRole("button", { name: /^Open Researcher, Sub-agents working/ }),
@@ -266,18 +286,27 @@ describe("notice row", () => {
     taskNotice: { taskId: "root", name: "researcher", status: "success", durationMs: 134_000 },
   };
 
-  it("is one compact line that opens the task's drill-down", () => {
+  it("is the sub-agent's report, as a message that opens; its name opens the panel", () => {
     const value = contextValue(treeOf(task("root", { status: "success" })));
-    render(withTasks(value, <TaskNoticeRow message={notice} />));
-    const line = screen.getByRole("button", { name: /Researcher finished · 2m 14s/ });
-    fireEvent.click(line);
+    const withReport = { ...notice, taskNotice: { ...notice.taskNotice!, text: "Rome has nine hills." } };
+    const { container } = render(withTasks(value, <TaskNoticeRow message={withReport} />));
+    expect(container).toHaveTextContent("Received report from Researcher");
+    const toggle = screen.getByRole("button", { name: "Show or hide the message" });
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(container).toHaveTextContent("Rome has nine hills.");
+    fireEvent.click(screen.getByRole("button", { name: "Researcher" }));
     expect(value.openTask).toHaveBeenCalledWith("root");
   });
 
-  it("is plain text when the task is not in the tree", () => {
-    render(<TaskNoticeRow message={notice} />);
-    expect(screen.getByText("Researcher finished · 2m 14s")).toBeInTheDocument();
+  it("is the line alone where the report is not at hand, or there is none", () => {
+    const { container, rerender } = render(<TaskNoticeRow message={notice} />);
+    expect(container).toHaveTextContent("Received report from Researcher");
     expect(screen.queryByRole("button")).toBeNull();
+    rerender(<TaskNoticeRow message={{ ...notice, taskNotice: { ...notice.taskNotice!, status: "cancelled" } }} />);
+    expect(container).toHaveTextContent("Researcher was stopped");
+    rerender(<TaskNoticeRow message={{ ...notice, taskNotice: { ...notice.taskNotice!, status: "error" } }} />);
+    expect(container).toHaveTextContent("Researcher failed");
   });
 });
 

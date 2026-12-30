@@ -1182,7 +1182,6 @@
     "loadingApproval": "Loading the approval",
     "subagent": "Sub-agent",
     "taskUpdated": "Updated task in the background",
-    "taskStarted": "Started task in the background",
     "stoppingName": "Stopping {{name}}",
     "stopName": "Stop {{name}}",
     "stopping": "Stopping…",
@@ -1230,8 +1229,6 @@
     "inProgress": "Delegated subagent task in progress.",
     "openTitle": "Open {{title}}",
     "withStatus": "{{title}}, {{status}}",
-    "toolCalls_one": "{{count}} tool call",
-    "toolCalls_other": "{{count}} tool calls",
     "showLess": "Show less",
     "showMore": "Show more",
     "toggleStreamed": "Toggle streamed text",
@@ -1240,7 +1237,11 @@
     "toolActivity": "Tool Activity",
     "toggleHitl": "Toggle HITL interrupts",
     "hitlInterrupts": "HITL Interrupts",
-    "childSubagents": "{{title}}'s sub-agents"
+    "childSubagents": "{{title}}'s sub-agents",
+    "typing": "Typing",
+    "needsApproval": "Needs your approval",
+    "waitingChildren": "Waiting for its sub-agents",
+    "stopped": "Stopped"
   },
   "toolViews": {
     "decisionSent": "Decision sent",
@@ -1500,6 +1501,11 @@
   "pauseExpired_one": "This waited {{count}} minute for your answer and was closed. Send your message again to continue.",
   "pauseExpired_other": "This waited {{count}} minutes for your answer and was closed. Send your message again to continue.",
   "agentTalk": {
+    "settled": {
+      "success": "Received report from <who>{{name}}</who>",
+      "error": "<who>{{name}}</who> failed",
+      "cancelled": "<who>{{name}}</who> was stopped"
+    },
     "from": {
       "named": "Received message from <who>{{name}}</who>",
       "main": "Received message from <who>the main agent</who>",
@@ -1515,14 +1521,15 @@
       "any": "Looked into the session of <who>a sub-agent</who>"
     },
     "search": "“{{words}}”",
-    "step": "Step {{number}}",
     "show": {
+      "messages": "Messages",
+      "thoughts": "Thoughts",
       "tools": "Tool runs",
       "text": "What was said",
       "errors": "Errors"
     },
-    "steps_one": "{{count}} step",
-    "steps_other": "{{count}} steps",
+    "actions_one": "{{count}} action",
+    "actions_other": "{{count}} actions",
     "toggleFound": "Show or hide what it found",
     "toggleMessage": "Show or hide the message",
     "received": "Received a message",

@@ -46,7 +46,7 @@ The box has Python with the usual packages for data, charts, documents and image
 | --- | --- | --- |
 | `start_async_task` | Gives a task to a helper | Yes |
 | `message_agent` | Sends a message to a helper, or from a helper to the agent that gave it the task. A helper that had finished goes on with it | No |
-| `check_session` | Looks at what a helper has done so far, and searches in it | No |
+| `check_subagent` | Looks at what a helper has done so far: first a short list of its actions, then the ones it needs, in full. It can also search in them | No |
 | `list_async_tasks` | Shows all the helpers and how they are doing | No |
 | `cancel_async_task` | Stops a helper | Yes |
 
@@ -63,7 +63,7 @@ The box has Python with the usual packages for data, charts, documents and image
 | Tool | What it does | Asks first |
 | --- | --- | --- |
 | `start_conversation` | Starts a new conversation under this one. It works on its own, and its answer comes back here when it finishes | Yes |
-| `list_conversations` | Looks at the titles and dates of your conversations, never at what was said | No |
+| `list_conversations` | Finds your conversations by words, by agent, by date, or by what is working, waiting for you or unread. It sees titles and dates, never what was said | No |
 | `rename_conversations` | Gives conversations new titles | Yes |
 | `pin_conversations` | Pins or unpins conversations | Yes |
 | `archive_conversations` | Archives conversations, or brings them back | Yes |

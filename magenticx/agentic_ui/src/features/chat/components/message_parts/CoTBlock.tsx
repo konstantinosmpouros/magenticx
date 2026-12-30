@@ -25,6 +25,7 @@ import {
 import { toolIconFor } from "@/shared/lib/consts";
 import { useMcpToolOriginOf } from "@/features/chat/lib/mcpToolOriginContext";
 import { mcpToolTitle } from "@/features/chat/lib/mcpToolPresentation";
+import { isSubagentCheck } from "@/features/chat/lib/agentTalk";
 import { DISCOVER_TOOLS, foundSources, LOAD_TOOLS, loadedTools, lookTitle, subjectOrigin } from "@/features/chat/lib/onDemandTools";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/shared/ui/collapsible";
 import {
@@ -56,7 +57,7 @@ import { stepFailed, streamingToolTitle } from "@/features/chat/lib/toolOutcome"
 import { partialToolArgs } from "@/shared/lib/partialToolArgs";
 import { ShimmeringText } from "@/shared/ui/shadcn-io/shimmering-text";
 import { MarkdownRenderer } from "@/shared/ui/markdownRenderer";
-import { isAskUserAnswered, toTitleCase, useHitl } from "@/features/inference";
+import { actionsToTell, isAskUserAnswered, toTitleCase, useHitl } from "@/features/inference";
 import { useApprovalSummaries } from "@/features/chat/hooks/useApprovalSummaries";
 import { approvalHeadline, hasApprovalDetail } from "@/features/chat/lib/approvalPresentation";
 import { HitlSummaryList } from "./HitlActionSummary";
@@ -198,7 +199,7 @@ export const TimelineToolItem = memo(
     const liveArgs = useMemo(() => (streaming ? partialToolArgs(tool.argsText).values : null), [streaming, tool.argsText]);
     // A sub-agent named by the conversation's task tree ("Stop Researcher").
     const taskName = useTaskName(
-      ["check_async_task", "cancel_async_task", "check_session"].includes(tool.name)
+      ["check_async_task", "cancel_async_task"].includes(tool.name) || isSubagentCheck(tool.name)
         ? argText(args, "task_id")
         : tool.name === "message_agent"
           ? argText(args, "to")
@@ -218,7 +219,7 @@ export const TimelineToolItem = memo(
     if (liveTitle) title = liveTitle;
     else if (taskName) {
       const key =
-        tool.name === "check_session"
+        isSubagentCheck(tool.name)
           ? "sessionNamed"
           : tool.name === "message_agent"
             ? "messageNamed"
@@ -368,11 +369,15 @@ const TimelineHitlItem = memo(
     const hitl = useHitl();
     const decisionSent = hitl ? hitl.isDecisionInFlight(runId, approval.id) : false;
     const summaries = useApprovalSummaries(approval.content);
+    // A sub-agent it let start is told by its own card, beside this record.
+    const told = actionsToTell(approval);
     // A batch bound to one record shows only its own action.
     const own =
       typeof approval.actionIndex === "number" && summaries[approval.actionIndex]
         ? [summaries[approval.actionIndex]]
-        : summaries;
+        : told.length
+          ? told.map((index) => summaries[index]).filter(Boolean)
+          : summaries;
     const headline = approvalHeadline(own);
     const hasDetail = own.some(hasApprovalDetail);
 

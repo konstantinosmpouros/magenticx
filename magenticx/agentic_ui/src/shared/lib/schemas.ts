@@ -2688,7 +2688,7 @@ export const toTaskNotice = (raw: unknown) => {
     name: wfString(record.name, "sub-agent") || "sub-agent",
     status: wfOneOf(ASYNC_TASK_STATUSES, record.status, "success"),
     durationMs: typeof duration === "number" && duration >= 0 ? duration : null,
-    // What the sub-agent wrote, when a message woke the orchestrator (`running`: it works on).
+    // What the sub-agent wrote: a message (`running`: it works on), or its report.
     ...(wfString(record.text) ? { text: wfString(record.text) } : {}),
     // A conversation the agent had started finished: `name` is its title.
     ...(conversationId ? { conversationId } : {}),
@@ -2712,6 +2712,17 @@ export const toConversationChannelFrame = (raw: unknown) => {
       event: wfOneOf(ASYNC_TASK_FRAME_EVENTS, frame.event, "TASK_STATUS"),
       task,
     };
+  }
+  if (frame.type === "task_activity") {
+    const taskId = wfString(atField(frame, "task_id", "taskId"));
+    const activity = wfRecord(frame.activity);
+    if (!taskId) return null;
+    if (activity.kind === "writing") {
+      return { type: "task_activity" as const, taskId, activity: { kind: "writing" as const } };
+    }
+    const name = wfString(activity.name);
+    if (activity.kind !== "tool" || !name) return null;
+    return { type: "task_activity" as const, taskId, activity: { kind: "tool" as const, name, args: wfRecord(activity.args) } };
   }
   if (frame.type === "run_started") {
     const run = wfRecord(frame.run);

@@ -651,7 +651,7 @@ describe("agent map panel: tree | flow", () => {
     expect(tip()).toHaveTextContent("NowRunning");
 
     rerender(panel({ ...empty, nodes: { p: { timeline: foldTimeline(events) } } } as unknown as typeof empty));
-    expect(tip()).toHaveTextContent("NowWrite rome.md2 steps · 2m 14s");
+    expect(tip()).toHaveTextContent("NowWrite rome.md2 actions · 2m 14s");
 
     fireEvent.mouseLeave(planner());
     expect(tip()).toBeNull();

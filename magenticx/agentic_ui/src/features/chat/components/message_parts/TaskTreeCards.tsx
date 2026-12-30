@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 
 import { isTaskSettled, type BackgroundTasksContextValue } from "@/features/inference";
+import { useMcpToolOriginOf } from "@/features/chat/lib/mcpToolOriginContext";
 import { buildTaskCardTree } from "@/features/chat/lib/taskTreeAdapter";
 import { useTaskClock } from "@/features/chat/hooks/useTaskClock";
 import type { AsyncTask } from "@/shared/lib/types";
@@ -28,11 +29,12 @@ export function TaskTreeCards({ roots, tasks, defaultCollapsedSections }: TaskTr
     [tree.tasks],
   );
   const now = useTaskClock(anyActive);
-  const cards = useMemo(() => buildTaskCardTree(tree, roots, now), [tree, roots, now]);
+  const originOf = useMcpToolOriginOf();
+  const cards = useMemo(() => buildTaskCardTree(tree, roots, now, originOf), [tree, roots, now, originOf]);
 
   if (!cards.roots.length) return null;
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       {cards.roots.map((block, index) => (
         <SubagentTreeCard
           key={block.id}
@@ -48,6 +50,7 @@ export function TaskTreeCards({ roots, tasks, defaultCollapsedSections }: TaskTr
             if (!entry) return null;
             return (
               <TaskStopButton
+                iconOnly
                 name={entry.task.name}
                 status={entry.status}
                 onStop={() => void stopTask(entry.task.taskId)}

@@ -628,6 +628,7 @@
       "ask_user": "Fazer uma pergunta a você",
       "cancel_async_task": "Parar uma tarefa em segundo plano",
       "check_async_task": "Verificar uma tarefa em segundo plano",
+      "check_subagent": "Consultar a sessão de um subagente",
       "check_session": "Consultar a sessão de um subagente",
       "create_skill": "Criar uma habilidade",
       "draft_finish": "Concluir o rascunho",

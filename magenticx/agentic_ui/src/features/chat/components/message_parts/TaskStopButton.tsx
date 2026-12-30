@@ -10,6 +10,8 @@ type TaskStopButtonProps = {
   name: string;
   status: AsyncTaskDisplayStatus | null;
   onStop: () => void;
+  /** Just the square (a card's row); else a pill with its word. */
+  iconOnly?: boolean;
   className?: string;
 };
 
@@ -18,12 +20,12 @@ type TaskStopButtonProps = {
  * subtree. Shown on every active node — in the tree and in the drill-down's
  * header — and turns into a disabled "Stopping…" until the cancel lands; a
  * settled task has none. Like the composer's run Stop it asks no confirmation:
- * nothing is deleted, and the orchestrator can start the task again.
+ * nothing is deleted, and the orchestrator is told and goes on without it.
  *
  * The visible pill is 32px tall; the `after:` inset grows its hit area to the
  * 44px touch target without crowding the card's row.
  */
-export function TaskStopButton({ name, status, onStop, className }: TaskStopButtonProps) {
+export function TaskStopButton({ name, status, onStop, iconOnly = false, className }: TaskStopButtonProps) {
   const { t } = useTranslation("chat");
   const stopping = status === "stopping";
   if (!stopping && !canStopTask(status)) return null;
@@ -39,11 +41,14 @@ export function TaskStopButton({ name, status, onStop, className }: TaskStopButt
       aria-label={stopping ? t("parts.stoppingName", { name }) : t("parts.stopName", { name })}
       title={stopping ? t("parts.stopping") : t("parts.stopTitle")}
       className={cn(
-        "relative inline-flex h-8 flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-border/70 bg-background/80 px-2.5 text-xs font-medium text-muted-foreground",
+        "relative inline-flex h-8 flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border text-xs font-medium text-muted-foreground",
+        iconOnly
+          ? "w-8 justify-center border-transparent"
+          : "border-border/70 bg-background/80 px-2.5 disabled:hover:border-border/70 disabled:hover:bg-background/80",
         "transition-colors duration-150 after:absolute after:-inset-1.5 after:content-['']",
         "hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50",
-        "disabled:cursor-default disabled:hover:border-border/70 disabled:hover:bg-background/80 disabled:hover:text-muted-foreground",
+        "disabled:pointer-events-none disabled:cursor-default",
         className,
       )}
     >
@@ -52,7 +57,9 @@ export function TaskStopButton({ name, status, onStop, className }: TaskStopButt
       ) : (
         <Square className="h-3 w-3 fill-current" aria-hidden="true" />
       )}
-      <span className="hidden sm:inline">{stopping ? t("parts.stopping") : t("parts.stop")}</span>
+      {iconOnly ? null : (
+        <span className="hidden sm:inline">{stopping ? t("parts.stopping") : t("parts.stop")}</span>
+      )}
     </button>
   );
 }

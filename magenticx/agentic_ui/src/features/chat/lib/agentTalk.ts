@@ -15,7 +15,9 @@ import { parseStartedConversation, START_CONVERSATION_TOOL } from "./conversatio
 import { stepFailed } from "./toolOutcome";
 
 export const MESSAGE_AGENT_TOOL = "message_agent";
-export const CHECK_SESSION_TOOL = "check_session";
+/** A look into a sub-agent's work: today's name, and the one saved conversations have. */
+const CHECK_SUBAGENT_TOOLS: readonly string[] = ["check_subagent", "check_session"];
+export const isSubagentCheck = (tool: string): boolean => CHECK_SUBAGENT_TOOLS.includes(tool);
 
 const startedBy = (item: TimelineToolExecution) =>
   item.name === START_CONVERSATION_TOOL ? parseStartedConversation(item.result) : null;
@@ -27,7 +29,7 @@ const startedBy = (item: TimelineToolExecution) =>
  */
 const isTalkStep = (item: ThinkingBlock["items"][number]): item is TimelineToolExecution =>
   item.kind === "tool" &&
-  (item.name === MESSAGE_AGENT_TOOL || item.name === CHECK_SESSION_TOOL || Boolean(startedBy(item))) &&
+  (item.name === MESSAGE_AGENT_TOOL || isSubagentCheck(item.name) || Boolean(startedBy(item))) &&
   item.state === "output-available" &&
   (!item.approval || item.approval.status === "approved") &&
   !stepFailed(item);
@@ -102,44 +104,48 @@ export function withAgentTalk(blocks: readonly TimelineBlock[]): TimelineBlock[]
 export const isMessageNotice = (notice: TaskNotice | null | undefined): boolean =>
   Boolean(notice) && !["success", "error", "cancelled"].includes(notice!.status);
 
-type SessionStep = {
+/** A message's words for its closed line: without the marks of its Markdown, which nothing draws there. */
+export const withoutMarks = (text: string): string =>
+  text
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/^\s*(?:#{1,6}|>|[-*+]|\d+[.)])\s+/gm, "")
+    .replace(/\*\*|~~|`+/g, "");
+
+type SessionAction = {
   n: number;
-  kind: "received" | "said" | "tool";
+  kind: "received" | "thought" | "said" | "tool";
   text: string;
   tool?: string;
-  /** What the tool gave back; absent while it runs. */
+  /** What the tool gave back, or its size in an overview; absent while it runs. */
   result?: string;
   failed?: boolean;
 };
 
 export type SessionLook = {
-  /** How many steps the session has in all. */
-  total: number | null;
-  /** The ones this look shows. */
-  steps: SessionStep[];
+  /** What this look shows of what the sub-agent did. */
+  actions: SessionAction[];
 };
 
-const SESSION_STEP = /^\[(\d+)\] (received|said|tool)(?:: | (\S+) ?)/;
+const SESSION_ACTION = /^\[(\d+)\] (received|thought|said|tool)(?:: | (\S+) ?)/;
 
-/** `check_session`'s result (`harness/async_tasks/activity.py`): an overview, then numbered steps. */
+/** `check_subagent`'s result (`harness/async_tasks/activity.py`): an overview, then numbered actions. */
 export function parseSessionLook(result: string | undefined): SessionLook {
   const text = result ?? "";
-  const total = /\b(\d+) steps so far/.exec(text);
   const start = text.indexOf("<session>\n");
   const end = text.lastIndexOf("\n</session>");
   const body = start < 0 ? "" : text.slice(start + "<session>\n".length, end > start ? end : undefined);
-  const steps: SessionStep[] = [];
-  for (const chunk of body.split(/\n(?=\[\d+\] (?:received: |said: |tool \S))/)) {
-    const head = SESSION_STEP.exec(chunk);
+  const actions: SessionAction[] = [];
+  for (const chunk of body.split(/\n(?=\[\d+\] (?:received: |thought: |said: |tool \S))/)) {
+    const head = SESSION_ACTION.exec(chunk);
     if (!head) continue;
-    const kind = head[2] as SessionStep["kind"];
+    const kind = head[2] as SessionAction["kind"];
     const rest = chunk.slice(head[0].length);
     if (kind !== "tool") {
-      steps.push({ n: Number(head[1]), kind, text: rest.trim() });
+      actions.push({ n: Number(head[1]), kind, text: rest.trim() });
       continue;
     }
     const outcome = /\n {2}(result|error): /.exec(rest);
-    steps.push({
+    actions.push({
       n: Number(head[1]),
       kind,
       tool: head[3],
@@ -148,5 +154,5 @@ export function parseSessionLook(result: string | undefined): SessionLook {
       ...(outcome?.[1] === "error" ? { failed: true } : {}),
     });
   }
-  return { total: total ? Number(total[1]) : null, steps };
+  return { actions };
 }

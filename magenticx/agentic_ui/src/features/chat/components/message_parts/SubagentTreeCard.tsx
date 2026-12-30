@@ -14,8 +14,8 @@ type SubagentTreeCardProps = {
   onOpen?: (block: SubagentBlock) => void;
   defaultCollapsedSections?: boolean;
   /**
-   * A card's view model, when it carries more than its fold — an async task's
-   * model, usage and elapsed time (plan 41). Defaults to the fold's.
+   * A card's view model, when it carries more than its fold — what an async
+   * task does now and its elapsed time (plan 41). Defaults to the fold's.
    */
   itemOf?: (block: SubagentBlock) => SubagentItem;
   /** A control at the right of a card's row (an async task's Stop). */
@@ -23,10 +23,9 @@ type SubagentTreeCardProps = {
 };
 
 /**
- * A sub-agent's card with its own sub-agents' cards nested inside it, at every
- * depth — the inline chat and the sub-agents panel draw the run's delegation
- * tree the way the agent map does. Each card keeps its own status, tools,
- * duration and running light; a child that never ran (a refused `task` call)
+ * A sub-agent's card with its own sub-agents' cards nested under it, at every
+ * depth, in the inline chat and the sub-agents panel. Each card keeps its own
+ * status, line and duration; a child that never ran (a refused `task` call)
  * has no card, as at the top level.
  */
 export function SubagentTreeCard({
@@ -50,7 +49,6 @@ export function SubagentTreeCard({
       trailing={trailingOf?.(block)}
       nested={children.map((child, childIndex) => ({
         key: child.id,
-        active: statusOf(child) === "running",
         node: (
           <SubagentTreeCard
             block={child}

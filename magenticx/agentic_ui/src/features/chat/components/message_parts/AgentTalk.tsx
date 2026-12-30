@@ -1,19 +1,23 @@
 import type { ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { ArrowDownLeft, ArrowUpRight, ChevronDown, ScanSearch, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ChevronDown, CircleSlash, CircleX, ScanSearch, Wrench, type LucideIcon } from "lucide-react";
 
 import { toTitleCase, useBackgroundTasksContext } from "@/features/inference";
-import { CHECK_SESSION_TOOL, MESSAGE_AGENT_TOOL, parseSessionLook, type SessionLook } from "@/features/chat/lib/agentTalk";
+import { isSubagentCheck, MESSAGE_AGENT_TOOL, parseSessionLook, type SessionLook, withoutMarks } from "@/features/chat/lib/agentTalk";
 import { previewText } from "@/features/chat/lib/agentMapFlow";
+import type { McpToolOrigin } from "@/features/chat/lib/mcpToolDirectory";
+import { useMcpToolOriginOf } from "@/features/chat/lib/mcpToolOriginContext";
+import { mcpToolTitle } from "@/features/chat/lib/mcpToolPresentation";
 import { asToolArgs, PARENT_AGENT, parseToolArgs, toolTitle } from "@/features/chat/lib/toolPresentation";
 import { toolIcon, toolLabel } from "@/shared/lib/consts";
 import { partialToolArgs } from "@/shared/lib/partialToolArgs";
-import type { AgentMessageBlock, TimelineToolExecution } from "@/shared/lib/types";
+import type { AgentMessageBlock, AsyncTaskStatus, TimelineToolExecution } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/shared/ui/collapsible";
 import { MarkdownRenderer } from "@/shared/ui/markdownRenderer";
 import { FadingLine } from "./FadingLine";
 import { Expandable } from "./tool_views/FileParts";
+import { ServerMark } from "./tool_views/ServerMark";
 
 // The talk between agents one step apart (plan 56), in its own rows between an
 // answer's steps. Each is one line that opens, like any tool: a message in either
@@ -99,7 +103,7 @@ function useParentAgent(ownerTaskId?: string): OtherAgent {
     : { name: null, isMain: !parentId };
 }
 
-function MessageRow({ incoming, agent, text }: { incoming: boolean; agent: OtherAgent; text: string }) {
+function MessageRow({ incoming, agent, text, report = false }: { incoming: boolean; agent: OtherAgent; text: string; report?: boolean }) {
   const { t } = useTranslation("chat");
   const key = agent.name ? "named" : agent.isMain ? "main" : "any";
   return (
@@ -109,14 +113,14 @@ function MessageRow({ incoming, agent, text }: { incoming: boolean; agent: Other
           <span className={WHO}>
             <Trans
               t={t}
-              i18nKey={incoming ? `agentTalk.from.${key}` : `agentTalk.to.${key}`}
+              i18nKey={report ? "agentTalk.settled.success" : incoming ? `agentTalk.from.${key}` : `agentTalk.to.${key}`}
               values={{ name: agent.name ?? "" }}
               components={{ who: <AgentName taskId={agent.taskId} incoming={incoming} /> }}
             />
           </span>
           <CollapsibleTrigger aria-label={t("agentTalk.toggleMessage")} className={ROW_TRIGGER}>
             <FadingLine
-              text={previewText(text, PREVIEW_LENGTH)}
+              text={previewText(withoutMarks(text), PREVIEW_LENGTH)}
               className="text-muted-foreground/80 group-data-[state=open]/row:hidden"
             />
             <RowChevron />
@@ -142,13 +146,42 @@ export function AgentMessageRow({ block, ownerTaskId }: { block: Pick<AgentMessa
   return <MessageRow incoming agent={agent} text={block.text} />;
 }
 
-/** A finished `message_agent` or `check_session` call. */
+/**
+ * A sub-agent ended: its report, as any other message of its, or that it failed
+ * or was stopped. A report this view does not carry (a shared conversation, one
+ * from before reports were kept) is the line alone, or what the task's row has of it.
+ */
+export function AgentReportRow({ taskId, name, status, text }: { taskId: string; name: string; status: AsyncTaskStatus; text?: string }) {
+  const { t } = useTranslation("chat");
+  const task = useBackgroundTasksContext()?.tree.tasks[taskId];
+  const agent: OtherAgent = { name: toTitleCase(name) ?? name, isMain: false, taskId };
+  const outcome = status === "error" || status === "cancelled" ? status : "success";
+  const report = outcome === "success" ? (text ?? task?.resultPreview) : null;
+  if (report) return <MessageRow incoming report agent={agent} text={report} />;
+  const Icon = outcome === "error" ? CircleX : outcome === "cancelled" ? CircleSlash : ArrowDownLeft;
+  return (
+    <TalkRow icon={Icon} incoming={outcome === "success"}>
+      <p className={cn(HEAD, "relative flex min-w-0 items-center")}>
+        <span className={WHO}>
+          <Trans
+            t={t}
+            i18nKey={`agentTalk.settled.${outcome}`}
+            values={{ name: agent.name ?? "" }}
+            components={{ who: <AgentName taskId={taskId} incoming={outcome === "success"} /> }}
+          />
+        </span>
+      </p>
+    </TalkRow>
+  );
+}
+
+/** A finished `message_agent` or `check_subagent` call. */
 export function AgentTalkRow({ tool, ownerTaskId }: { tool: TimelineToolExecution; ownerTaskId?: string }) {
   const args = asToolArgs(parseToolArgs(tool.argsText));
   const parent = useParentAgent(ownerTaskId);
   const tree = useBackgroundTasksContext()?.tree;
   const word = (key: string) => (typeof args?.[key] === "string" ? (args[key] as string).trim() : "");
-  const isLook = tool.name === CHECK_SESSION_TOOL;
+  const isLook = isSubagentCheck(tool.name);
   const taskId = word(isLook ? "task_id" : "to");
   // A sub-agent without sub-agents of its own may leave `to` out: it can only mean its parent.
   const toParent = !isLook && (taskId === PARENT_AGENT || !taskId);
@@ -160,9 +193,13 @@ export function AgentTalkRow({ tool, ownerTaskId }: { tool: TimelineToolExecutio
   return <MessageRow incoming={false} agent={agent} text={word("message")} />;
 }
 
+/** A tool the look was narrowed to, in words. */
+const toolName = (tool: string, origin: McpToolOrigin | null | undefined): string =>
+  origin ? mcpToolTitle(origin.tool, origin.serverName) : toolLabel(tool);
+
 function Chip({ children }: { children: ReactNode }) {
   return (
-    // A phone's row has room for one: the last, how many steps there are.
+    // A phone's row has room for one: the last, how much it looked at.
     <span className="min-w-0 truncate rounded-full max-sm:[&:not(:last-of-type)]:hidden border border-border/70 bg-muted/40 px-2 py-0.5 text-xs leading-4">
       {children}
     </span>
@@ -172,15 +209,18 @@ function Chip({ children }: { children: ReactNode }) {
 /** A look into a sub-agent's session: whose, what it searched for, and — opened — what that sub-agent did, a line each. */
 function SessionRow({ agent, args, look }: { agent: OtherAgent; args: Record<string, unknown> | null; look: SessionLook }) {
   const { t } = useTranslation("chat");
+  const originOf = useMcpToolOriginOf();
   const search = typeof args?.search === "string" ? args.search.trim() : "";
   const tool = typeof args?.tool === "string" ? args.tool.trim() : "";
-  const show = (["tools", "text", "errors"] as const).find((value) => value === args?.show);
+  // `text` is what the tool took under its earlier name.
+  const show = (["messages", "thoughts", "tools", "text", "errors"] as const).find((value) => value === args?.show);
+  // What it did, not what it thought: its own words stay in its panel.
+  const actions = look.actions.filter((action) => action.kind === "received" || action.kind === "tool");
   const chips = [
-    typeof args?.step === "number" ? t("agentTalk.step", { number: args.step }) : null,
     search ? t("agentTalk.search", { words: search }) : null,
-    tool ? toolLabel(tool) : null,
+    tool ? toolName(tool, originOf?.(tool)) : null,
     show && !tool ? t(`agentTalk.show.${show}`) : null,
-    look.total !== null ? t("agentTalk.steps", { count: look.total }) : null,
+    actions.length ? t("agentTalk.actions", { count: actions.length }) : null,
   ].filter((chip): chip is string => Boolean(chip));
   const facts = (
     <>
@@ -198,8 +238,6 @@ function SessionRow({ agent, args, look }: { agent: OtherAgent; args: Record<str
     />
   );
   const line = cn(HEAD, "relative flex min-w-0 items-center gap-x-1.5");
-  // What it did, not what it thought: its own words stay in its panel.
-  const actions = look.steps.filter((step) => step.kind !== "said");
   if (!actions.length) {
     return (
       <TalkRow icon={ScanSearch}>
@@ -223,8 +261,8 @@ function SessionRow({ agent, args, look }: { agent: OtherAgent; args: Record<str
         <CollapsibleContent className="pt-2 outline-none">
           <Expandable collapsed={240}>
             <ol className="space-y-1 border-l border-border pl-3">
-              {actions.map((step) => (
-                <SessionStepRow key={step.n} step={step} />
+              {actions.map((action) => (
+                <SessionActionRow key={action.n} action={action} />
               ))}
             </ol>
           </Expandable>
@@ -235,23 +273,31 @@ function SessionRow({ agent, args, look }: { agent: OtherAgent; args: Record<str
 }
 
 /** One thing the sub-agent did, on one line. */
-function SessionStepRow({ step }: { step: SessionLook["steps"][number] }) {
+function SessionActionRow({ action }: { action: SessionLook["actions"][number] }) {
   const { t } = useTranslation("chat");
-  const isMessage = step.tool === MESSAGE_AGENT_TOOL;
+  // A connector's tool by its name in words and its service's logo, as in the sub-agent's own chain of thought.
+  const origin = useMcpToolOriginOf()?.(action.tool ?? "") ?? null;
+  const isMessage = action.tool === MESSAGE_AGENT_TOOL;
   const Icon =
-    step.kind === "received" ? ArrowDownLeft : isMessage ? ArrowUpRight : (toolIcon(step.tool ?? "") ?? Wrench);
+    action.kind === "received" ? ArrowDownLeft : isMessage ? ArrowUpRight : (toolIcon(action.tool ?? "") ?? Wrench);
   return (
     <li className="flex min-w-0 items-center gap-2 text-[13px] leading-5 text-muted-foreground">
-      <Icon className={cn("h-3.5 w-3.5 shrink-0", step.failed && "text-destructive")} aria-hidden />
+      {origin ? (
+        <ServerMark logo={origin.logo} site={origin.site} className="size-3.5" />
+      ) : (
+        <Icon className={cn("h-3.5 w-3.5 shrink-0", action.failed && "text-destructive")} aria-hidden />
+      )}
       <span className="truncate">
-        {step.kind === "received"
+        {action.kind === "received"
           ? t("agentTalk.received")
           : isMessage
             ? t("agentTalk.sent")
-            : // The tool's text cuts long arguments short, so they may not close.
-              toolTitle(step.tool ?? "", partialToolArgs(step.text).values)}
+            : origin
+              ? mcpToolTitle(origin.tool, origin.serverName)
+              : // The tool's text cuts long arguments short, so they may not close.
+              toolTitle(action.tool ?? "", partialToolArgs(action.text).values)}
       </span>
-      {step.failed ? <span className="shrink-0 text-xs text-destructive">{t("subagentStatus.failed")}</span> : null}
+      {action.failed ? <span className="shrink-0 text-xs text-destructive">{t("subagentStatus.failed")}</span> : null}
     </li>
   );
 }

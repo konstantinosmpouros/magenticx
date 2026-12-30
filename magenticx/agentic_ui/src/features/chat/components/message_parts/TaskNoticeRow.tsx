@@ -2,9 +2,9 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useBackgroundTasksContext } from "@/features/inference";
 import { isMessageNotice } from "@/features/chat/lib/agentTalk";
-import { taskNoticeText } from "@/features/chat/lib/taskTreeAdapter";
+import { conversationNoticeText } from "@/features/chat/lib/taskTreeAdapter";
 import type { MessageOut, TaskNotice } from "@/shared/lib/types";
-import { AgentMessageRow } from "./AgentTalk";
+import { AgentMessageRow, AgentReportRow } from "./AgentTalk";
 import { TaskMarker } from "./ConversationMarkers";
 
 /**
@@ -13,16 +13,15 @@ import { TaskMarker } from "./ConversationMarkers";
  * HumanMessage) but never the user's words, so it is never a bubble and has no
  * edit, copy or branch controls:
  *
- * - the sub-agent finished: one compact centred line — "✓ researcher finished ·
- *   2m 14s" — that opens its drill-down;
+ * - the sub-agent ended: "Received report from Researcher", which opens to the
+ *   report, or that it failed or was stopped;
  * - it wrote a message and works on (plan 56): that message, as every other
  *   between agents. A shared conversation does not carry its text: nothing;
- * - a conversation the agent had started finished (plan 57): the same line, and
- *   it opens that conversation.
+ * - a conversation the agent had started finished (plan 57): one compact centred
+ *   line — "✓ “Rome hotels” finished · 2m 14s" — that opens that conversation.
  */
 export function TaskNoticeRow({ message }: { message: MessageOut }) {
   const { t } = useTranslation("chat");
-  const tasks = useBackgroundTasksContext();
   const notice = message.taskNotice;
   if (!notice) {
     return <TaskMarker status="success" text={t("parts.backgroundTaskFinished")} />;
@@ -33,14 +32,7 @@ export function TaskNoticeRow({ message }: { message: MessageOut }) {
     ) : null;
   }
   if (notice.conversationId) return <ConversationNotice notice={notice} conversationId={notice.conversationId} />;
-  const known = Boolean(tasks?.tree.tasks[notice.taskId]);
-  return (
-    <TaskMarker
-      status={notice.status}
-      text={taskNoticeText(notice)}
-      onOpen={tasks && known ? () => tasks.openTask(notice.taskId) : undefined}
-    />
-  );
+  return <AgentReportRow taskId={notice.taskId} name={notice.name} status={notice.status} text={notice.text} />;
 }
 
 function ConversationNotice({ notice, conversationId }: { notice: TaskNotice; conversationId: string }) {
@@ -50,7 +42,7 @@ function ConversationNotice({ notice, conversationId }: { notice: TaskNotice; co
   return (
     <TaskMarker
       status={notice.status}
-      text={taskNoticeText(notice)}
+      text={conversationNoticeText(notice)}
       onOpen={canOpen ? () => navigate(`/c/${encodeURIComponent(conversationId)}`) : undefined}
     />
   );

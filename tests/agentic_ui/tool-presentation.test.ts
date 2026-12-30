@@ -81,7 +81,7 @@ describe("the agents' own tools", () => {
 
   it("finds them in the sources", () => {
     expect(declared().length).toBeGreaterThan(40);
-    expect(declared()).toEqual(expect.arrayContaining(["ls", "message_agent", "check_session", "research_note", "draft_patch"]));
+    expect(declared()).toEqual(expect.arrayContaining(["ls", "message_agent", "check_subagent", "research_note", "draft_patch"]));
   });
 
   it("gives each one a name in words and an icon", () => {

@@ -1,6 +1,7 @@
 import type {
   AskUserAnswer,
   AskUserQuestion,
+  TimelineHitlApproval,
 } from "@/shared/lib/types";
 
 import { AskUserAnswerSchema, AskUserPayloadSchema, AskUserQuestionSchema } from "./agui";
@@ -92,6 +93,29 @@ export const hitlActionRequests = (content: unknown): HitlActionRequest[] => {
   const requests = (wrapped as Record<string, unknown>).action_requests;
   return Array.isArray(requests) ? requests.map(readActionRequest) : [];
 };
+
+/** The calls that start a sub-agent: once approved, its card in the chat is the record. */
+const AGENT_STARTS: ReadonlySet<string | undefined> = new Set(["start_async_task", "task"]);
+
+/**
+ * The actions a resolved approval still has to tell in the chat, by their place
+ * in the request: all but the sub-agents it let start, which show themselves.
+ * One that was refused has no card, so it stays.
+ */
+export const actionsToTell = (approval: TimelineHitlApproval): number[] => {
+  const requests = hitlActionRequests(approval.content);
+  const places = requests.map((_, index) => index);
+  if (approval.status === "pending") return places;
+  return places.filter(
+    (index) =>
+      !AGENT_STARTS.has(requests[index].toolName) ||
+      (approval.decisions?.[index]?.status ?? approval.status) === "rejected",
+  );
+};
+
+/** Whether an approval's record would only repeat the cards of the sub-agents it started. */
+export const isToldByAgentCards = (approval: TimelineHitlApproval): boolean =>
+  !approval.questions && hitlActionRequests(approval.content).length > 0 && !actionsToTell(approval).length;
 
 // ------------------------------------------------------
 // ask_user — the agent's clarifying questions

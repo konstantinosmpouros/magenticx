@@ -623,6 +623,7 @@
       "ask_user": "Ask you a question",
       "cancel_async_task": "Stop a background task",
       "check_async_task": "Check a background task",
+      "check_subagent": "Look into a sub-agent's session",
       "check_session": "Look into a sub-agent's session",
       "create_skill": "Create a skill",
       "draft_finish": "Finish the draft",

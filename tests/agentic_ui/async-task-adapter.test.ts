@@ -7,7 +7,7 @@ import {
   canStopTask,
   formatTaskDuration,
   taskElapsedLabel,
-  taskNoticeText,
+  conversationNoticeText,
   taskSubagentStatus,
   taskToSubagentBlock,
   taskUsageLabel,
@@ -89,16 +89,12 @@ describe("labels", () => {
     expect(taskUsageLabel({ inputTokens: 1234, outputTokens: 56 })).toMatch(/in · 56 out$/);
   });
 
-  it("writes the notice row's line", () => {
-    expect(
-      taskNoticeText({ taskId: "t", name: "researcher", status: "success", durationMs: 134_000 }),
-    ).toBe("Researcher finished · 2m 14s");
-    expect(taskNoticeText({ taskId: "t", name: "writer", status: "error", durationMs: null })).toBe(
-      "Writer failed",
-    );
-    expect(
-      taskNoticeText({ taskId: "t", name: "writer", status: "cancelled", durationMs: 1000 }),
-    ).toBe("Writer was stopped · 1s");
+  it("writes the line of a conversation the agent had started", () => {
+    const line = (status: "success" | "error" | "cancelled", durationMs: number | null) =>
+      conversationNoticeText({ taskId: "c", conversationId: "c", name: "Rome hotels", status, durationMs });
+    expect(line("success", 134_000)).toBe("“Rome hotels” finished · 2m 14s");
+    expect(line("error", null)).toBe("“Rome hotels” failed");
+    expect(line("cancelled", 1000)).toBe("“Rome hotels” was stopped · 1s");
   });
 });
 
@@ -175,13 +171,11 @@ describe("buildTaskCardTree", () => {
     expect(cards.taskOf(mid)).toMatchObject({ status: "stopping", task: { taskId: "mid" } });
   });
 
-  it("puts the task's model, usage and elapsed time on the card", () => {
+  it("puts the task's elapsed time on the card", () => {
     const tree = applyTaskFrame(createTaskTree("c"), task("root"), "TASK_STARTED", T0);
     const cards = buildTaskCardTree(tree, [tree.tasks.root], T0 + 42_000);
     const item = cards.itemOf(cards.roots[0]);
-    expect(item.model).toBe("gpt-5");
     expect(item.elapsedLabel).toBe("42s");
-    expect(item.usageLabel).toMatch(/56 out$/);
   });
 });
 

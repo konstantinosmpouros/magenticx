@@ -301,7 +301,7 @@ export type TaskRefBlock = {
 /**
  * A background task's result arrived inside this (busy) run instead of waking
  * the orchestrator with a run of its own (plan 41, TASK_SETTLED_INLINE): the
- * inline "✓ researcher finished" marker, persisted with the run's events.
+ * "Received report from Researcher" row, persisted with the run's events.
  */
 export type TaskSettledBlock = {
   kind: "task_settled";
@@ -309,6 +309,8 @@ export type TaskSettledBlock = {
   taskId: string;
   name: string;
   status: AsyncTaskStatus;
+  /** The report, when it succeeded and wrote one. */
+  text?: string;
 };
 
 /**
@@ -340,7 +342,7 @@ export type AgentMessageBlock = {
 /**
  * A tool step about another agent drawn as a row of the conversation instead
  * of inside a thinking block: a message sent (`message_agent`) or a look into
- * a session (`check_session`). Made when an answer is drawn
+ * a sub-agent's work (`check_subagent`). Made when an answer is drawn
  * (`withAgentTalk`), never by the fold.
  */
 export type AgentTalkBlock = {
@@ -755,10 +757,8 @@ export type SubagentItem = {
   id: string;
   label?: string;
   type?: string;
-  /** The model an async task runs on (plan 41); absent for a blocking sub-agent. */
-  model?: string;
-  /** Tokens an async task has used so far, already worded ("1.2k in · 340 out"). */
-  usageLabel?: string;
+  /** What a working async task does now: its latest action in words, or that it writes. */
+  doing?: { text: string; writing: boolean };
   /**
    * How long an async task has been working (live) or worked (settled),
    * already worded. A blocking sub-agent's card computes its own duration from

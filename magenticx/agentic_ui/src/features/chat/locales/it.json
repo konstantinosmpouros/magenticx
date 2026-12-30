@@ -1226,7 +1226,6 @@
     "loadingApproval": "Caricamento dell'approvazione",
     "subagent": "Sotto-agente",
     "taskUpdated": "Attività aggiornata in background",
-    "taskStarted": "Attività avviata in background",
     "stoppingName": "Arresto di {{name}}",
     "stopName": "Ferma {{name}}",
     "stopping": "Arresto…",
@@ -1274,9 +1273,6 @@
     "inProgress": "Attività delegata al sotto-agente in corso.",
     "openTitle": "Apri {{title}}",
     "withStatus": "{{title}}, {{status}}",
-    "toolCalls_one": "{{count}} chiamata a strumenti",
-    "toolCalls_many": "{{count}} chiamate a strumenti",
-    "toolCalls_other": "{{count}} chiamate a strumenti",
     "showLess": "Mostra meno",
     "showMore": "Mostra di più",
     "toggleStreamed": "Mostra/nascondi testo in streaming",
@@ -1285,7 +1281,11 @@
     "toolActivity": "Attività degli strumenti",
     "toggleHitl": "Mostra/nascondi interruzioni HITL",
     "hitlInterrupts": "Interruzioni HITL",
-    "childSubagents": "Sotto-agenti di {{title}}"
+    "childSubagents": "Sotto-agenti di {{title}}",
+    "typing": "Sta scrivendo",
+    "needsApproval": "Serve la tua approvazione",
+    "waitingChildren": "Attende i suoi sotto-agenti",
+    "stopped": "Interrotto"
   },
   "toolViews": {
     "decisionSent": "Decisione inviata",
@@ -1553,6 +1553,11 @@
   "pauseExpired_many": "Ha atteso la tua risposta {{count}} minuti ed è stata chiusa. Invia di nuovo il messaggio per continuare.",
   "pauseExpired_other": "Ha atteso la tua risposta {{count}} minuti ed è stata chiusa. Invia di nuovo il messaggio per continuare.",
   "agentTalk": {
+    "settled": {
+      "success": "Rapporto ricevuto da <who>{{name}}</who>",
+      "error": "<who>{{name}}</who> non è riuscito",
+      "cancelled": "<who>{{name}}</who> è stato fermato"
+    },
     "from": {
       "named": "Messaggio ricevuto da <who>{{name}}</who>",
       "main": "Messaggio ricevuto dall'<who>agente principale</who>",
@@ -1568,15 +1573,16 @@
       "any": "Ha controllato la sessione di <who>un sotto-agente</who>"
     },
     "search": "\"{{words}}\"",
-    "step": "Passaggio {{number}}",
     "show": {
+      "messages": "Messaggi",
+      "thoughts": "Ragionamenti",
       "tools": "Usi degli strumenti",
       "text": "Ciò che è stato detto",
       "errors": "Errori"
     },
-    "steps_one": "{{count}} passaggio",
-    "steps_many": "{{count}} passaggi",
-    "steps_other": "{{count}} passaggi",
+    "actions_one": "{{count}} azione",
+    "actions_many": "{{count}} azioni",
+    "actions_other": "{{count}} azioni",
     "toggleFound": "Mostra o nascondi ciò che ha trovato",
     "toggleMessage": "Mostra o nascondi il messaggio",
     "received": "Ha ricevuto un messaggio",

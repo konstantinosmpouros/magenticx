@@ -275,7 +275,7 @@ function tipFor(node: AgentFlowNode): FlowTipContent | null {
   return null;
 }
 
-/** What a sub-agent at work is doing, for its tip: its latest step, then its steps and time so far. */
+/** What a sub-agent at work is doing, for its tip: its latest step, then its actions and time so far. */
 function LiveTip({ anchor, node, task }: { anchor: DOMRect; node: AgentMapNode; task: AsyncTask }) {
   const { taskId } = task;
   const { t } = useTranslation("chat");
@@ -295,7 +295,7 @@ function LiveTip({ anchor, node, task }: { anchor: DOMRect; node: AgentMapNode; 
   const latest = taskLatestStep(tasks?.tree.nodes[taskId], originOf);
   const status = node.status ?? "running";
   const elapsed = taskElapsedLabel(task, now);
-  const detail = [latest?.toolRuns ? t("agentTalk.steps", { count: latest.toolRuns }) : null, elapsed]
+  const detail = [latest?.toolRuns ? t("agentTalk.actions", { count: latest.toolRuns }) : null, elapsed]
     .filter(Boolean)
     .join(" · ");
   return (

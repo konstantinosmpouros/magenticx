@@ -1182,7 +1182,6 @@
     "loadingApproval": "Φόρτωση της έγκρισης",
     "subagent": "Υποπράκτορας",
     "taskUpdated": "Η εργασία στο παρασκήνιο ενημερώθηκε",
-    "taskStarted": "Η εργασία ξεκίνησε στο παρασκήνιο",
     "stoppingName": "Διακοπή {{name}}…",
     "stopName": "Διακοπή {{name}}",
     "stopping": "Διακοπή…",
@@ -1230,8 +1229,6 @@
     "inProgress": "Η εργασία που ανατέθηκε στον υποπράκτορα βρίσκεται σε εξέλιξη.",
     "openTitle": "Άνοιγμα {{title}}",
     "withStatus": "{{title}}, {{status}}",
-    "toolCalls_one": "{{count}} κλήση εργαλείου",
-    "toolCalls_other": "{{count}} κλήσεις εργαλείων",
     "showLess": "Λιγότερα",
     "showMore": "Περισσότερα",
     "toggleStreamed": "Εμφάνιση ή απόκρυψη κειμένου ροής",
@@ -1240,7 +1237,11 @@
     "toolActivity": "Δραστηριότητα εργαλείων",
     "toggleHitl": "Εμφάνιση ή απόκρυψη διακοπών HITL",
     "hitlInterrupts": "Διακοπές HITL",
-    "childSubagents": "Υποπράκτορες του {{title}}"
+    "childSubagents": "Υποπράκτορες του {{title}}",
+    "typing": "Πληκτρολογεί",
+    "needsApproval": "Χρειάζεται την έγκρισή σου",
+    "waitingChildren": "Περιμένει τους υποπράκτορές του",
+    "stopped": "Σταμάτησε"
   },
   "toolViews": {
     "decisionSent": "Η απόφαση στάλθηκε",
@@ -1500,6 +1501,11 @@
   "pauseExpired_one": "Περίμενε {{count}} λεπτό την απάντησή σας και έκλεισε. Στείλτε ξανά το μήνυμά σας για να συνεχίσετε.",
   "pauseExpired_other": "Περίμενε {{count}} λεπτά την απάντησή σας και έκλεισε. Στείλτε ξανά το μήνυμά σας για να συνεχίσετε.",
   "agentTalk": {
+    "settled": {
+      "success": "Έλαβε αναφορά από <who>{{name}}</who>",
+      "error": "<who>{{name}}</who>: απέτυχε",
+      "cancelled": "<who>{{name}}</who>: διακόπηκε"
+    },
     "from": {
       "named": "Έλαβε μήνυμα από <who>{{name}}</who>",
       "main": "Έλαβε μήνυμα από <who>τον κύριο πράκτορα</who>",
@@ -1515,14 +1521,15 @@
       "any": "Κοίταξε το session <who>ενός υποπράκτορα</who>"
     },
     "search": "«{{words}}»",
-    "step": "Βήμα {{number}}",
     "show": {
+      "messages": "Μηνύματα",
+      "thoughts": "Σκέψεις",
       "tools": "Χρήσεις εργαλείων",
       "text": "Όσα ειπώθηκαν",
       "errors": "Σφάλματα"
     },
-    "steps_one": "{{count}} βήμα",
-    "steps_other": "{{count}} βήματα",
+    "actions_one": "{{count}} ενέργεια",
+    "actions_other": "{{count}} ενέργειες",
     "toggleFound": "Εμφάνιση ή απόκρυψη όσων βρήκε",
     "toggleMessage": "Εμφάνιση ή απόκρυψη του μηνύματος",
     "received": "Έλαβε ένα μήνυμα",

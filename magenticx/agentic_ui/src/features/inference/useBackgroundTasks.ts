@@ -39,6 +39,7 @@ import type {
   ToastFn,
 } from "@/shared/lib/types";
 import {
+  applyTaskActivity,
   applyTaskFrame,
   applyTaskSocketFrame,
   createTaskTree,
@@ -177,6 +178,10 @@ export function useBackgroundTasks({
     const onFrame = (frame: ConversationChannelFrame) => {
       if (frame.type === "task") {
         update((state) => applyTaskFrame(state, frame.task, frame.event, Date.now()));
+        return;
+      }
+      if (frame.type === "task_activity") {
+        update((state) => applyTaskActivity(state, frame.taskId, frame.activity));
         return;
       }
       if (frame.type === "queue") {

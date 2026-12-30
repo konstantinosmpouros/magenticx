@@ -1226,7 +1226,6 @@
     "loadingApproval": "Chargement de l’approbation",
     "subagent": "Sous-agent",
     "taskUpdated": "Tâche mise à jour en arrière-plan",
-    "taskStarted": "Tâche lancée en arrière-plan",
     "stoppingName": "Arrêt de {{name}}",
     "stopName": "Arrêter {{name}}",
     "stopping": "Arrêt…",
@@ -1274,9 +1273,6 @@
     "inProgress": "Tâche de sous-agent déléguée en cours.",
     "openTitle": "Ouvrir {{title}}",
     "withStatus": "{{title}}, {{status}}",
-    "toolCalls_one": "{{count}} appel d’outil",
-    "toolCalls_many": "{{count}} appels d’outils",
-    "toolCalls_other": "{{count}} appels d’outils",
     "showLess": "Afficher moins",
     "showMore": "Afficher plus",
     "toggleStreamed": "Afficher/masquer le texte diffusé",
@@ -1285,7 +1281,11 @@
     "toolActivity": "Activité des outils",
     "toggleHitl": "Afficher/masquer les interruptions HITL",
     "hitlInterrupts": "Interruptions HITL",
-    "childSubagents": "Sous-agents de {{title}}"
+    "childSubagents": "Sous-agents de {{title}}",
+    "typing": "Écrit",
+    "needsApproval": "Attend votre approbation",
+    "waitingChildren": "Attend ses sous-agents",
+    "stopped": "Arrêté"
   },
   "toolViews": {
     "decisionSent": "Décision envoyée",
@@ -1553,6 +1553,11 @@
   "pauseExpired_many": "Votre réponse a été attendue {{count}} minutes, puis la demande a été fermée. Renvoyez votre message pour continuer.",
   "pauseExpired_other": "Votre réponse a été attendue {{count}} minutes, puis la demande a été fermée. Renvoyez votre message pour continuer.",
   "agentTalk": {
+    "settled": {
+      "success": "Rapport reçu de <who>{{name}}</who>",
+      "error": "<who>{{name}}</who> a échoué",
+      "cancelled": "<who>{{name}}</who> a été arrêté"
+    },
     "from": {
       "named": "Message reçu de <who>{{name}}</who>",
       "main": "Message reçu de <who>l’agent principal</who>",
@@ -1568,15 +1573,16 @@
       "any": "A consulté la session d’<who>un sous-agent</who>"
     },
     "search": "« {{words}} »",
-    "step": "Étape {{number}}",
     "show": {
+      "messages": "Messages",
+      "thoughts": "Réflexions",
       "tools": "Appels d’outils",
       "text": "Ce qui a été dit",
       "errors": "Erreurs"
     },
-    "steps_one": "{{count}} étape",
-    "steps_many": "{{count}} étapes",
-    "steps_other": "{{count}} étapes",
+    "actions_one": "{{count}} action",
+    "actions_many": "{{count}} actions",
+    "actions_other": "{{count}} actions",
     "toggleFound": "Afficher ou masquer ce qu’il a trouvé",
     "toggleMessage": "Afficher ou masquer le message",
     "received": "A reçu un message",

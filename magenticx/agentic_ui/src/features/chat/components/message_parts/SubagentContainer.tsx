@@ -2,7 +2,7 @@ import { i18n } from "@/shared/lib/i18n";
 import { useTranslation } from "react-i18next";
 import * as React from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { Bot, Check, ChevronRight, Copy, Hand, MessageSquareText, Wrench } from "lucide-react";
+import { Check, ChevronRight, Copy, Hand, MessageSquareText, Wrench } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
 import { Reveal } from "@/shared/ui/reveal";
@@ -12,10 +12,11 @@ import { isAskUserInterrupt } from "@/features/inference/hitl";
 import { HitlRequestSummary } from "./HitlActionSummary";
 import { STATUS_META } from "./subagentStatus";
 import { useCitationSources } from "@/shared/lib/citations-context";
-import { LiveBorder } from "@/shared/ui/live-border";
+import { Companion } from "@/shared/ui/companion";
 import { citationsToPlainText } from "@/features/chat/lib/citationText";
 
 import type {
+  CompanionState,
   SubagentInterrupt,
   SubagentItem,
   SubagentRunStatus,
@@ -305,7 +306,29 @@ function formatSubagentDuration(startedAt?: number, endedAt?: number): string | 
   return i18n.t("chat:duration.ms", { m: minutes, s: String(seconds % 60).padStart(2, "0") });
 }
 
-const normalizeName = (value: string) => value.toLowerCase().replace(/[-_\s]+/g, "");
+/** How Orbi looks for each state of the sub-agent it stands for. */
+const ORBI_STATE: Record<SubagentRunStatus, CompanionState> = {
+  pending: "thinking",
+  running: "thinking",
+  awaiting_approval: "surprised",
+  waiting_children: "idle",
+  waiting_parent: "idle",
+  stopping: "idle",
+  done: "happy",
+  failed: "sad",
+  cancelled: "sleeping",
+};
+const ORBI_PX = 30;
+
+/** The line under the name: what it does while it works, else how it stands. */
+function cardLine(status: SubagentRunStatus | null, subagent: SubagentItem, brief: string): string {
+  if (status === null) return brief;
+  if (status === "running") return subagent.doing?.text ?? brief;
+  if (status === "awaiting_approval") return i18n.t("chat:subagentCard.needsApproval");
+  if (status === "waiting_children") return i18n.t("chat:subagentCard.waitingChildren");
+  if (status === "cancelled") return i18n.t("chat:subagentCard.stopped");
+  return STATUS_META[status].label;
+}
 
 type SubagentCardProps = {
   subagent: SubagentItem;
@@ -321,11 +344,10 @@ type SubagentCardProps = {
    */
   onOpen?: () => void;
   /**
-   * Its own sub-agents' cards, drawn inside this card under its row on the
-   * agent map's connector rail — a sub-agent that delegated in turn reads as
-   * one tree. `active` lights the child's elbow while it works.
+   * Its own sub-agents' cards, drawn under its row beside a thin line: a
+   * sub-agent that delegated in turn reads as one tree.
    */
-  nested?: { key: string; active: boolean; node: React.ReactNode }[];
+  nested?: { key: string; node: React.ReactNode }[];
   /**
    * A control at the right end of the card's row, outside its toggle button
    * (a button may not sit inside a button) — an async task's Stop (plan 41).
@@ -334,11 +356,12 @@ type SubagentCardProps = {
 };
 
 /**
- * One delegated sub-agent. Collapsed it is one compact row — title, what it was
- * asked, tool count, duration once settled, status, chevron — and while it
- * works a light runs round its border (styles/subagent.css). Expanded it shows
- * the full task prompt, its streamed response, its tool activity (copyable
- * args/results) and any approvals it raised.
+ * One delegated sub-agent, without a frame of its own: Orbi, who shows by its
+ * face how it goes, then the name with the time, and under it one line — the
+ * latest action while it works, "Typing" while it writes, else how it stands.
+ * Everything else (the task, its model, its tools) is where the row opens to:
+ * the agent's panel (`onOpen`), or for a blocking sub-agent of an older answer
+ * the details in place, with its prompt, response, tool activity and approvals.
  */
 export function SubagentCard({
   subagent,
@@ -359,13 +382,13 @@ export function SubagentCard({
   const hasInterrupts = interrupts.length > 0;
   const meta = status ? STATUS_META[status] : null;
   const active = status === "running";
+  const writing = active && Boolean(subagent.doing?.writing);
   const settled = status === "done" || status === "failed" || status === "cancelled";
   // An async task words its own time (live while it works); a blocking
   // sub-agent shows its duration once settled.
   const duration =
     subagent.elapsedLabel ??
     (settled ? formatSubagentDuration(subagent.startedAt, subagent.endedAt) : null);
-  const showType = Boolean(subagent.type && normalizeName(subagent.type) !== normalizeName(title));
   const [expanded, setCardExpanded] = React.useState(false);
   const cardExpanded = expanded && !onOpen;
   const [textExpanded, setTextExpanded] = React.useState(!defaultCollapsedSections);
@@ -402,224 +425,169 @@ export function SubagentCard({
   }, [cardExpanded, promptExpanded, promptText]);
 
   return (
-    <div
-      className="subagent-card rounded-[22px]"
-      data-active={active ? "true" : "false"}
-      data-status={status ?? undefined}
-      aria-busy={active || undefined}
-    >
-      {active ? <LiveBorder /> : null}
-      <div
-        className={cn(
-          "relative overflow-hidden rounded-[22px] border bg-[linear-gradient(180deg,hsl(var(--background))_0%,hsl(var(--secondary)/0.45)_100%)] shadow-card transition-colors",
-          active ? "border-transparent" : "border-border/70",
-        )}
-      >
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-primary/[0.05] to-transparent" />
-        <div className="relative flex min-w-0 items-center">
-          <button
-            type="button"
-            onClick={onOpen ?? (() => setCardExpanded((current) => !current))}
-            aria-expanded={onOpen ? undefined : cardExpanded}
-            aria-label={(() => {
-              const named = onOpen ? t("subagentCard.openTitle", { title }) : title;
-              return meta ? t("subagentCard.withStatus", { title: named, status: meta.label }) : named;
-            })()}
-            className={cn(
-              "relative flex min-w-0 flex-1 items-center gap-2.5 py-2.5 pl-3.5 text-left focus-ring",
-              trailing ? "pr-1.5" : "pr-3.5",
-            )}
+    <div data-agent-card="" data-status={status ?? undefined} aria-busy={active || undefined}>
+      <div className="flex min-w-0 items-center gap-1">
+        <button
+          type="button"
+          onClick={onOpen ?? (() => setCardExpanded((current) => !current))}
+          aria-expanded={onOpen ? undefined : cardExpanded}
+          aria-label={(() => {
+            const named = onOpen ? t("subagentCard.openTitle", { title }) : title;
+            return meta ? t("subagentCard.withStatus", { title: named, status: meta.label }) : named;
+          })()}
+          title={promptText}
+          className="group/agent flex min-w-0 flex-1 items-center gap-3 rounded-lg py-1.5 text-left focus-ring"
+        >
+          <span
+            aria-hidden="true"
+            className="agent-orbi flex h-8 w-8 flex-shrink-0 items-center justify-center"
+            data-still={settled ? "" : undefined}
           >
+            <Companion compact size={ORBI_PX} state={writing ? "speaking" : status ? ORBI_STATE[status] : "idle"} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="min-w-0 truncate text-sm font-semibold leading-5 text-foreground">{title}</span>
+              {duration ? (
+                <span className="flex-shrink-0 text-xs tabular-nums text-muted-foreground">{duration}</span>
+              ) : null}
+              <ChevronRight
+                aria-hidden="true"
+                className={cn(
+                  "h-3.5 w-3.5 flex-shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none",
+                  cardExpanded ? "rotate-90" : "group-hover/agent:translate-x-0.5",
+                )}
+              />
+            </span>
             <span
               className={cn(
-                "flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full",
-                active
-                  ? "bg-[hsl(var(--subagent-active)/0.12)] text-[hsl(var(--subagent-active))]"
-                  : "bg-primary/[0.1] text-primary",
+                "flex min-w-0 items-center text-[13px] leading-5",
+                status === "awaiting_approval"
+                  ? "text-warning"
+                  : status === "failed"
+                    ? "text-destructive"
+                    : "text-muted-foreground",
               )}
             >
-              <Bot className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="flex min-w-0 items-center gap-2">
-                <span className="min-w-0 truncate text-[13px] font-semibold text-foreground">
-                  {title}
-                </span>
-                {showType ? (
-                  <span className="hidden flex-shrink-0 rounded-full bg-primary/[0.08] px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.16em] text-primary sm:inline">
-                    {subagent.type}
-                  </span>
-                ) : null}
-                {subagent.model ? (
-                  <span
-                    className="hidden min-w-0 max-w-[9rem] truncate rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground md:inline"
-                    title={subagent.model}
-                  >
-                    {subagent.model}
-                  </span>
-                ) : null}
-              </span>
-              {!cardExpanded ? (
-                <span className="block truncate text-xs leading-[1.15rem] text-muted-foreground">
-                  {promptText}
+              <span className="min-w-0 truncate">{cardLine(status, subagent, promptText)}</span>
+              {writing ? (
+                <span aria-hidden="true" className="agent-typing">
+                  <span />
+                  <span />
+                  <span />
                 </span>
               ) : null}
             </span>
-            {hasTools ? (
-              <span
-                className="hidden flex-shrink-0 items-center gap-1 text-xs text-muted-foreground sm:flex"
-                title={t("subagentCard.toolCalls", { count: tools.length })}
-              >
-                <Wrench className="h-3 w-3" aria-hidden="true" />
-                {tools.length}
-              </span>
-            ) : null}
-            {subagent.usageLabel ? (
-              <span className="hidden flex-shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground lg:inline">
-                {subagent.usageLabel}
-              </span>
-            ) : null}
-            {duration ? (
-              <span className="hidden flex-shrink-0 text-xs tabular-nums text-muted-foreground sm:inline">
-                {duration}
-              </span>
-            ) : null}
-            {meta ? (
-              <span
-                className={cn(
-                  "flex flex-shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium",
-                  meta.chip,
-                )}
-              >
-                {meta.icon}
-                {meta.label}
-              </span>
-            ) : null}
-            <ChevronRight
-              aria-hidden="true"
-              className={cn(
-                "h-4 w-4 flex-shrink-0 text-muted-foreground transition-transform",
-                cardExpanded && "rotate-90",
-              )}
-            />
-          </button>
-          {trailing ? <div className="flex flex-shrink-0 items-center pr-2">{trailing}</div> : null}
-        </div>
-
-        <Reveal open={cardExpanded}>
-          <div className="relative flex flex-col gap-6 border-t border-border/60 px-4 pb-5 pt-3 sm:px-5">
-            {/* The task prompt sits outside the header button so the Show more
-                toggle isn't a button nested inside a button. */}
-            <div className="max-w-3xl">
-              <motion.div
-                className="overflow-hidden"
-                initial={false}
-                animate={{ maxHeight: promptExpanded ? promptFullHeight + 16 : promptClampHeight }}
-                transition={reduceMotion ? { duration: 0 } : { duration: 0.3, ease: "easeOut" }}
-              >
-                <p ref={promptRef} className="text-sm leading-6 text-muted-foreground">
-                  {promptText}
-                </p>
-              </motion.div>
-              {promptClampable ? (
-                <button
-                  type="button"
-                  onClick={() => setPromptExpanded((current) => !current)}
-                  className="mt-1 rounded text-xs font-medium text-primary transition-colors hover:text-primary/80 focus-ring"
-                >
-                  {promptExpanded ? t("subagentCard.showLess") : t("subagentCard.showMore")}
-                </button>
-              ) : null}
-            </div>
-
-            {hasTranscript ? (
-              <section>
-                <DisclosureButton
-                  title={t("subagentCard.toggleStreamed")}
-                  expanded={textExpanded}
-                  onClick={() => setTextExpanded((current) => !current)}
-                  className="mb-3"
-                >
-                  <SectionLabel
-                    icon={<MessageSquareText className="h-3.5 w-3.5" />}
-                    title={t("subagentCard.response")}
-                  />
-                </DisclosureButton>
-                <Reveal open={textExpanded}>
-                  <CopyableContentBox content={transcript} size="xl">
-                    <p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-7 text-zinc-100">
-                      {transcript}
-                    </p>
-                  </CopyableContentBox>
-                </Reveal>
-              </section>
-            ) : null}
-
-            {hasTools ? (
-              <section>
-                <DisclosureButton
-                  title={t("subagentCard.toggleTools")}
-                  expanded={toolsExpanded}
-                  onClick={() => setToolsExpanded((current) => !current)}
-                  className="mb-3"
-                >
-                  <SectionLabel icon={<Wrench className="h-3.5 w-3.5" />} title={t("subagentCard.toolActivity")} />
-                </DisclosureButton>
-                <Reveal open={toolsExpanded}>
-                  <div className="space-y-4 pl-5">
-                    {tools.map((toolCall, toolIndex) => (
-                      <div key={toolCall.id} className="relative">
-                        {toolIndex < tools.length - 1 ? (
-                          <span className="absolute left-[5px] top-4 bottom-[-16px] w-px bg-gradient-to-b from-primary/35 via-border/80 to-transparent" />
-                        ) : null}
-                        <ToolCallItem
-                          toolCall={toolCall}
-                          defaultExpanded={!defaultCollapsedSections}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </Reveal>
-              </section>
-            ) : null}
-
-            {hasInterrupts ? (
-              <section>
-                <DisclosureButton
-                  title={t("subagentCard.toggleHitl")}
-                  expanded={interruptsExpanded}
-                  onClick={() => setInterruptsExpanded((current) => !current)}
-                  className="mb-3"
-                >
-                  <SectionLabel icon={<Hand className="h-3.5 w-3.5" />} title={t("subagentCard.hitlInterrupts")} />
-                </DisclosureButton>
-                <Reveal open={interruptsExpanded}>
-                  <InterruptList interrupts={interrupts} />
-                </Reveal>
-              </section>
-            ) : null}
-          </div>
-        </Reveal>
-
-        {nested?.length ? (
-          <div className="relative border-t border-border/60 px-3 pb-3 pt-1.5 sm:px-3.5">
-            <ul
-              aria-label={t("subagentCard.childSubagents", { title })}
-              className="agent-map-group [--am-indent:0.875rem] [--am-gap:0.75rem]"
-            >
-              {nested.map((child) => (
-                <li
-                  key={child.key}
-                  className="agent-map-branch [--am-elbow:2.125rem] pt-1.5"
-                  data-active={child.active ? "true" : "false"}
-                >
-                  {child.node}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
+          </span>
+        </button>
+        {trailing}
       </div>
+
+      <Reveal open={cardExpanded}>
+        <div className="flex flex-col gap-6 pb-3 pl-11 pt-2">
+          {/* The task prompt sits outside the header button so the Show more
+              toggle isn't a button nested inside a button. */}
+          <div className="max-w-3xl">
+            <motion.div
+              className="overflow-hidden"
+              initial={false}
+              animate={{ maxHeight: promptExpanded ? promptFullHeight + 16 : promptClampHeight }}
+              transition={reduceMotion ? { duration: 0 } : { duration: 0.3, ease: "easeOut" }}
+            >
+              <p ref={promptRef} className="text-sm leading-6 text-muted-foreground">
+                {promptText}
+              </p>
+            </motion.div>
+            {promptClampable ? (
+              <button
+                type="button"
+                onClick={() => setPromptExpanded((current) => !current)}
+                className="mt-1 rounded text-xs font-medium text-primary transition-colors hover:text-primary/80 focus-ring"
+              >
+                {promptExpanded ? t("subagentCard.showLess") : t("subagentCard.showMore")}
+              </button>
+            ) : null}
+          </div>
+
+          {hasTranscript ? (
+            <section>
+              <DisclosureButton
+                title={t("subagentCard.toggleStreamed")}
+                expanded={textExpanded}
+                onClick={() => setTextExpanded((current) => !current)}
+                className="mb-3"
+              >
+                <SectionLabel
+                  icon={<MessageSquareText className="h-3.5 w-3.5" />}
+                  title={t("subagentCard.response")}
+                />
+              </DisclosureButton>
+              <Reveal open={textExpanded}>
+                <CopyableContentBox content={transcript} size="xl">
+                  <p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-7 text-zinc-100">
+                    {transcript}
+                  </p>
+                </CopyableContentBox>
+              </Reveal>
+            </section>
+          ) : null}
+
+          {hasTools ? (
+            <section>
+              <DisclosureButton
+                title={t("subagentCard.toggleTools")}
+                expanded={toolsExpanded}
+                onClick={() => setToolsExpanded((current) => !current)}
+                className="mb-3"
+              >
+                <SectionLabel icon={<Wrench className="h-3.5 w-3.5" />} title={t("subagentCard.toolActivity")} />
+              </DisclosureButton>
+              <Reveal open={toolsExpanded}>
+                <div className="space-y-4 pl-5">
+                  {tools.map((toolCall, toolIndex) => (
+                    <div key={toolCall.id} className="relative">
+                      {toolIndex < tools.length - 1 ? (
+                        <span className="absolute left-[5px] top-4 bottom-[-16px] w-px bg-gradient-to-b from-primary/35 via-border/80 to-transparent" />
+                      ) : null}
+                      <ToolCallItem
+                        toolCall={toolCall}
+                        defaultExpanded={!defaultCollapsedSections}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </Reveal>
+            </section>
+          ) : null}
+
+          {hasInterrupts ? (
+            <section>
+              <DisclosureButton
+                title={t("subagentCard.toggleHitl")}
+                expanded={interruptsExpanded}
+                onClick={() => setInterruptsExpanded((current) => !current)}
+                className="mb-3"
+              >
+                <SectionLabel icon={<Hand className="h-3.5 w-3.5" />} title={t("subagentCard.hitlInterrupts")} />
+              </DisclosureButton>
+              <Reveal open={interruptsExpanded}>
+                <InterruptList interrupts={interrupts} />
+              </Reveal>
+            </section>
+          ) : null}
+        </div>
+      </Reveal>
+
+      {nested?.length ? (
+        <ul
+          aria-label={t("subagentCard.childSubagents", { title })}
+          className="ml-4 border-l border-border pl-[1.125rem]"
+        >
+          {nested.map((child) => (
+            <li key={child.key}>{child.node}</li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }

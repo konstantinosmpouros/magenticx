@@ -563,7 +563,7 @@ describe("one row per answer group", () => {
       expect(rows[0]).toHaveTextContent("Worked for 24s");
       expect(rows[0]).toHaveAttribute("aria-expanded", "false");
       expect(screen.queryByText("The sub-agent is drafting the update.")).toBeNull();
-      expect(screen.queryByText(/General Purpose finished/)).toBeNull();
+      expect(screen.queryByText(/Received report from/)).toBeNull();
       expect(screen.getByText("The fictional project update is ready.")).toBeInTheDocument();
     });
 
@@ -571,7 +571,7 @@ describe("one row per answer group", () => {
       const view = groupsOf(conversation).result.current.views.get("m1");
       const { container } = renderMember(head, { workedGroup: view, expanded: { "m1:worked": true } });
       const inside = container.textContent ?? "";
-      const order = ["The sub-agent is drafting the update.", "General Purpose finished", "The draft is in"];
+      const order = ["The sub-agent is drafting the update.", "Received report from General Purpose", "The draft is in"];
       const positions = order.map((needle) => inside.indexOf(needle));
       expect(positions.every((position) => position >= 0)).toBe(true);
       expect([...positions].sort((a, b) => a - b)).toEqual(positions);

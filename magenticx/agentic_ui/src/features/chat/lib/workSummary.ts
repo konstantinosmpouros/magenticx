@@ -36,6 +36,7 @@ const TOOL_KINDS: Record<string, { kind: WorkKind; by?: string }> = {
   start_conversation: { kind: "conversation" },
   message_agent: { kind: "message", by: "to" },
   update_async_task: { kind: "message", by: "task_id" },
+  check_subagent: { kind: "look", by: "task_id" },
   check_session: { kind: "look", by: "task_id" },
   check_async_task: { kind: "look", by: "task_id" },
   remember: { kind: "remember" },

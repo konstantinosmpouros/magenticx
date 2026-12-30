@@ -51,7 +51,9 @@ An agent can hand parts of the work to sub-agents. They work in the background, 
 
 **Agent map** shows all of them: which agent called which, their state, and how long they took. Switch between **Tree** and **Flow**. Open one to read its instructions, its steps and its answer.
 
-- A running helper can be stopped by itself.
+- Each helper has a card in the answer, with what it does right now. Click it to look inside.
+- When it finishes, **Received report from** and its name appear in the chat. Click the line to read the whole report.
+- A running helper can be stopped by itself, with the square on its card. The agent is told, and goes on without it.
 - A helper that needs an approval says so, and **Review** takes you there.
 - Up to 16 helpers can work for you at the same time. Each one stops after 30 minutes.
 

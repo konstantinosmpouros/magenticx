@@ -185,6 +185,7 @@ export function ToolStepBody({ tool, args: rawArgs, liveArgs, isMcp, hasMeta }: 
     case "user_guide":
     case "forget":
     case "cancel_async_task":
+    case "check_subagent":
     case "check_session":
       return null;
     case "ls":

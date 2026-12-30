@@ -2,9 +2,9 @@
  * Adapter from the conversation's background task tree (plan 41) to the
  * established sub-agent card chrome — `SubagentTreeCard` / `SubagentCard` draw
  * an async task exactly as they draw a blocking sub-agent, fed here instead of
- * by a run's fold. The card is not redesigned: a task becomes a `SubagentBlock`
- * flagged `asyncTask` (so no run status can end it), and a `SubagentItem` that
- * also carries the task's model, usage and elapsed time.
+ * by a run's fold: a task becomes a `SubagentBlock` flagged `asyncTask` (so no
+ * run status can end it), and a `SubagentItem` that also says what the task
+ * does now and for how long it has worked.
  */
 import { quotedTitle } from "@/features/chat/lib/conversationTools";
 import { i18n } from "@/shared/lib/i18n";
@@ -105,6 +105,27 @@ export function taskLatestStep(
   return { text: text ?? i18n.t("chat:agentMap.starting"), toolRuns };
 }
 
+/**
+ * What a working task's card says it does: the action it announced last, else
+ * the latest step of its events where a screen has them open. Null when
+ * neither is known (just started, or the page was reloaded meanwhile).
+ */
+function taskDoing(
+  tree: AsyncTaskTreeState,
+  taskId: string,
+  originOf?: McpToolOriginOf | null,
+): SubagentItem["doing"] | null {
+  const activity = tree.activity[taskId];
+  if (activity?.kind === "writing") return { text: i18n.t("chat:subagentCard.typing"), writing: true };
+  const text = activity
+    ? latestStepTitle(
+        [{ kind: "tool", id: taskId, name: activity.name, argsText: JSON.stringify(activity.args), state: "input-available" }],
+        originOf,
+      )
+    : taskLatestStep(tree.nodes[taskId], originOf)?.text;
+  return text ? { text, writing: false } : null;
+}
+
 /** "1.2K in · 340 out", or null before the task used any tokens. */
 export function taskUsageLabel(usage: AsyncTask["usage"]): string | null {
   if (!usage.inputTokens && !usage.outputTokens) return null;
@@ -158,15 +179,18 @@ export function taskToSubagentBlock(
   };
 }
 
-/** The card's view model: the block's, plus the task's model, usage and time. */
-function taskSubagentItem(task: AsyncTask, block: SubagentBlock, now: number): SubagentItem {
+/** The card's view model: the block's, plus what the task does and its time. */
+function taskSubagentItem(
+  task: AsyncTask,
+  block: SubagentBlock,
+  now: number,
+  doing: SubagentItem["doing"] | null,
+): SubagentItem {
   const item = subagentBlockToItem(block);
-  const usage = taskUsageLabel(task.usage);
   const elapsed = taskElapsedLabel(task, now);
   return {
     ...item,
-    ...(task.model ? { model: task.model } : {}),
-    ...(usage ? { usageLabel: usage } : {}),
+    ...(doing ? { doing } : {}),
     ...(elapsed ? { elapsedLabel: elapsed } : {}),
   };
 }
@@ -190,6 +214,7 @@ export function buildTaskCardTree(
   tree: AsyncTaskTreeState,
   roots: AsyncTask[],
   now: number,
+  originOf?: McpToolOriginOf | null,
 ): TaskCardTree {
   const children = taskChildrenIndex(tree);
   const blocks = new Map<string, SubagentBlock>();
@@ -209,7 +234,7 @@ export function buildTaskCardTree(
     statusOf: (block) => block.status ?? null,
     itemOf: (block) => {
       const task = tree.tasks[block.taskId];
-      return task ? taskSubagentItem(task, block, now) : subagentBlockToItem(block);
+      return task ? taskSubagentItem(task, block, now, taskDoing(tree, task.taskId, originOf)) : subagentBlockToItem(block);
     },
     taskOf: (block) => {
       const task = tree.tasks[block.taskId];
@@ -222,22 +247,10 @@ export function buildTaskCardTree(
 const outcomeKey = (status: AsyncTaskStatus): "failed" | "stopped" | "finished" =>
   status === "error" ? "failed" : status === "cancelled" ? "stopped" : "finished";
 
-/** The notice row's line: "researcher finished · 2m 14s". */
-export function taskNoticeText(notice: TaskNotice): string {
-  const head = notice.conversationId
-    ? // A conversation is told by its title, as the user knows it.
-      i18n.t(`chat:taskTree.settled.${outcomeKey(notice.status)}`, { name: quotedTitle(notice.name) })
-    : taskSettledText(notice.name, notice.status);
+/** The line of a conversation the agent had started, told by its title: "“Rome hotels” finished · 2m 14s". */
+export function conversationNoticeText(notice: TaskNotice): string {
+  const head = i18n.t(`chat:taskTree.settled.${outcomeKey(notice.status)}`, { name: quotedTitle(notice.name) });
   return notice.durationMs !== null
     ? i18n.t("chat:taskTree.notice", { head, duration: formatTaskDuration(notice.durationMs) })
     : head;
-}
-
-/**
- * "General Purpose finished": the outcome line shared by the notice row and
- * the inline marker. The name is title-cased the same way the task cards
- * label it, so the line and the card name the sub-agent identically.
- */
-export function taskSettledText(name: string, status: AsyncTaskStatus): string {
-  return i18n.t(`chat:taskTree.settled.${outcomeKey(status)}`, { name: toTitleCase(name) ?? name });
 }
