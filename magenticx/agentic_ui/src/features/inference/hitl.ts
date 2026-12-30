@@ -95,12 +95,12 @@ export const hitlActionRequests = (content: unknown): HitlActionRequest[] => {
 };
 
 /** The calls that start a sub-agent: once approved, its card in the chat is the record. */
-const AGENT_STARTS: ReadonlySet<string | undefined> = new Set(["start_async_task", "task"]);
+export const AGENT_STARTS: ReadonlySet<string | undefined> = new Set(["start_async_task", "task"]);
 
 /**
  * The actions a resolved approval still has to tell in the chat, by their place
  * in the request: all but the sub-agents it let start, which show themselves.
- * One that was refused has no card, so it stays.
+ * One that was refused has no card, so it stays, until its own step tells it.
  */
 export const actionsToTell = (approval: TimelineHitlApproval): number[] => {
   const requests = hitlActionRequests(approval.content);
@@ -108,13 +108,14 @@ export const actionsToTell = (approval: TimelineHitlApproval): number[] => {
   if (approval.status === "pending") return places;
   return places.filter(
     (index) =>
-      !AGENT_STARTS.has(requests[index].toolName) ||
-      (approval.decisions?.[index]?.status ?? approval.status) === "rejected",
+      !approval.toldByStep?.includes(index) &&
+      (!AGENT_STARTS.has(requests[index].toolName) ||
+        (approval.decisions?.[index]?.status ?? approval.status) === "rejected"),
   );
 };
 
-/** Whether an approval's record would only repeat the cards of the sub-agents it started. */
-export const isToldByAgentCards = (approval: TimelineHitlApproval): boolean =>
+/** Whether an approval's record would only repeat what the sub-agents' cards and steps say. */
+export const isToldElsewhere = (approval: TimelineHitlApproval): boolean =>
   !approval.questions && hitlActionRequests(approval.content).length > 0 && !actionsToTell(approval).length;
 
 // ------------------------------------------------------

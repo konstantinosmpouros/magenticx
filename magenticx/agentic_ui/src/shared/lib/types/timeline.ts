@@ -69,6 +69,9 @@ export type TimelineHitlApproval = {
   // Per-action resolved outcomes (set on BRIDGE_HITL_RESOLVED for a batch);
   // index-aligned to action_requests. Drives per-tool chip status.
   decisions?: TimelineHitlActionOutcome[];
+  // Refused actions whose own step came afterwards and tells it: a sub-agent
+  // that was not started gets its step only then. By place in the request.
+  toldByStep?: number[];
   // An `ask_user` interrupt: the questions put to the user, and once resolved
   // what they answered ("approved" = answered, "rejected" = skipped, no answers).
   questions?: AskUserQuestion[];

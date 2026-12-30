@@ -17,7 +17,7 @@ import { TimelineSequence } from "@/features/chat/components/message_parts/Timel
 import { McpToolOriginContext } from "@/features/chat/lib/mcpToolOriginContext";
 import { isMessageNotice, parseSessionLook, withAgentTalk } from "@/features/chat/lib/agentTalk";
 import { taskLatestStep } from "@/features/chat/lib/taskTreeAdapter";
-import { actionsToTell, BackgroundTasksContext, foldTimeline, isToldByAgentCards, type BackgroundTasksContextValue } from "@/features/inference";
+import { actionsToTell, BackgroundTasksContext, foldTimeline, isToldElsewhere, type BackgroundTasksContextValue } from "@/features/inference";
 import { applyTaskFrame, createTaskTree } from "@/features/inference/taskTree";
 import { AsyncTaskSchema, toTaskNotice } from "@/shared/lib/schemas";
 import type { MessageOut, TimelineHitlApproval } from "@/shared/lib/types";
@@ -89,12 +89,13 @@ describe("the approval of a sub-agent's start", () => {
     },
   });
   const steps = (...events: Event[]) => {
+    const timeline = foldTimeline(events, { status: "completed" });
     const { container } = render(
       <TimelineSequence
-        timeline={foldTimeline(events, { status: "completed" })}
+        timeline={timeline}
         runId="m1"
         isStreaming={false}
-        expandedThinking={{}}
+        expandedThinking={Object.fromEntries(timeline.blocks.map((block) => [`m1:${block.id}`, true]))}
         onToggleThinking={() => {}}
       />,
     );
@@ -106,10 +107,24 @@ describe("the approval of a sub-agent's start", () => {
     expect(steps(asked("start_async_task"), decided("approve"))).toBeEmptyDOMElement();
   });
 
+  it("tells a refusal once, on the step that comes after it", () => {
+    const refusal = call("c9", "start_async_task", { description: "Find the best month", subagent_type: "researcher" },
+      "User rejected the tool call for `start_async_task` with reason: User rejected this action.", { error: true });
+    const events = [asked("start_async_task"), decided("reject"), ...refusal];
+    const items = (foldTimeline(events).blocks[0] as { items: TimelineHitlApproval[] }).items;
+    expect(isToldElsewhere(items[0])).toBe(true);
+    expect(items[1]).toMatchObject({ kind: "tool", approval: { status: "rejected", actionIndex: 0 } });
+
+    const container = steps(...events);
+    expect(screen.getAllByText("Rejected")).toHaveLength(1);
+    expect(screen.getAllByText("Start the researcher sub-agent in the background")).toHaveLength(1);
+    expect(container).not.toHaveTextContent("start_async_task");
+  });
+
   it("keeps a refused start, and the other actions of its batch", () => {
     const { blocks } = foldTimeline([asked("start_async_task"), decided("reject")]);
     const [refused] = (blocks[0] as { items: TimelineHitlApproval[] }).items;
-    expect(isToldByAgentCards(refused)).toBe(false);
+    expect(isToldElsewhere(refused)).toBe(false);
     const mixed = (...choices: string[]) =>
       actionsToTell(
         (foldTimeline([asked("start_async_task", "execute"), decided(...choices)]).blocks[0] as { items: TimelineHitlApproval[] }).items[0],

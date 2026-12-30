@@ -251,7 +251,8 @@ export const TimelineToolItem = memo(
           : "pending"
         : approval.status;
     const icon = failed && !face ? FailedToolIcon : toolStepIcon(tool, face, args, mcpMark);
-    const errorLine = (
+    // A refusal is no error: "Rejected" says it, and opened, whose choice it was.
+    const errorLine = face === "rejected" ? null : (
       <StepErrorLine tool={tool} args={args} title={title} isMcp={isMcp} serverName={mcpOrigin?.serverName} />
     );
     // Turned down: the same view, muted, and one line saying so.

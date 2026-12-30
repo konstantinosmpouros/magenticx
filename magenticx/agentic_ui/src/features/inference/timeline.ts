@@ -42,7 +42,7 @@ import {
   ResearchProgressPayloadSchema,
   ResearchReportPayloadSchema,
 } from "./agui";
-import { askUserAnswers, askUserQuestions, hitlActionRequests, isAskUserInterrupt } from "./hitl";
+import { actionsToTell, AGENT_STARTS, askUserAnswers, askUserQuestions, hitlActionRequests, isAskUserInterrupt } from "./hitl";
 import { advancePlanTimings, planSnapshotTime } from "./planTiming";
 import { advanceRunTiming, createRunTiming } from "./runTiming";
 import type {
@@ -885,6 +885,7 @@ function applyToolEvent(
     }
     const block = ensureBlock(eventTimestamp(event));
     startTool(block.items, event);
+    giveRefusalToStep(block);
     const blockIndex = blockIndexOf();
     if (blockIndex !== null && toolCallId) {
       paths[toolCallId] = { block: blockIndex, item: block.items.length - 1 };
@@ -918,6 +919,29 @@ function applyToolEvent(
       ...(images.length ? { resultImages: [...(tool.resultImages ?? []), ...images] } : {}),
       endedAt: eventEndTimestamp(event),
     }));
+  }
+}
+
+/**
+ * The start of a sub-agent has a step only when it did not start, and that step
+ * comes after the user's answer: the approval had nothing to ride on and keeps a
+ * record of its own. The refusal moves to the step just added, so it is told
+ * once, as any other refused tool's is.
+ */
+function giveRefusalToStep(block: ThinkingBlock): void {
+  const last = block.items.length - 1;
+  const step = block.items[last];
+  if (step.kind !== "tool" || !AGENT_STARTS.has(step.name)) return;
+  for (let i = 0; i < last; i += 1) {
+    const record = block.items[i];
+    if (record.kind !== "hitl" || record.questions || record.status === "pending") continue;
+    const requests = hitlActionRequests(record.content);
+    const place = actionsToTell(record).find((index) => requests[index].toolName === step.name);
+    if (place === undefined) continue;
+    block.items[i] = { ...record, toldByStep: [...(record.toldByStep ?? []), place] };
+    const reason = record.decisions?.[place]?.reason ?? record.reason ?? null;
+    block.items[last] = { ...step, approval: { ...record, actionIndex: place, status: "rejected", reason } };
+    return;
   }
 }
 

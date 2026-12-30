@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Clock } from "lucide-react";
-import { isToldByAgentCards, subagentRunStatus, subagentTree } from "@/features/inference";
+import { isToldElsewhere, subagentRunStatus, subagentTree } from "@/features/inference";
 import type {
   AttachmentOut,
   MessageOut,
@@ -132,8 +132,8 @@ export function TimelineSequence({
         if (items.length !== block.items.length) block = { ...block, items };
       }
       // "Approved · Start the sub-agent" says nothing the sub-agent's card does not.
-      if (block.kind === "thinking" && block.items.some((item) => item.kind === "hitl" && isToldByAgentCards(item))) {
-        const items = block.items.filter((item) => item.kind !== "hitl" || !isToldByAgentCards(item));
+      if (block.kind === "thinking" && block.items.some((item) => item.kind === "hitl" && isToldElsewhere(item))) {
+        const items = block.items.filter((item) => item.kind !== "hitl" || !isToldElsewhere(item));
         if (!items.length) {
           dropped = true;
           continue;
