@@ -267,6 +267,7 @@
     "results_one": "{{count}} result",
     "results_other": "{{count}} results",
     "taskId": "task {{id}}",
+    "fileData": "File data, {{size}}",
     "textFile": "Text file",
     "write": "Write",
     "writeFile": "Write a file",

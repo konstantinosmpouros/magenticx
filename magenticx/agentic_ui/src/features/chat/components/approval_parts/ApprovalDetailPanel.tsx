@@ -199,7 +199,7 @@ function DetailBody({ detail }: { detail: ApprovalDetail }) {
             {detail.fields.map((field) => (
               <div key={field.label} className="contents">
                 <dt className="text-muted-foreground">{field.label}</dt>
-                <dd className={cn("min-w-0 text-foreground [overflow-wrap:anywhere]", field.mono && "font-mono text-[12px]")}>
+                <dd className={cn(WRAP, "text-foreground", field.mono && "font-mono text-[12px]")}>
                   {/* A body the model wrote in Markdown reads rendered, not with its `**` markers. */}
                   {!field.mono && looksLikeMarkdown(field.value) ? (
                     <MarkdownRenderer content={field.value} className="text-[12.5px] leading-relaxed [&_p]:m-0" />

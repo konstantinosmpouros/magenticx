@@ -267,6 +267,7 @@
     "results_one": "{{count}} αποτέλεσμα",
     "results_other": "{{count}} αποτελέσματα",
     "taskId": "εργασία {{id}}",
+    "fileData": "Δεδομένα αρχείου, {{size}}",
     "textFile": "Αρχείο κειμένου",
     "write": "Εγγραφή",
     "writeFile": "Εγγραφή αρχείου",

@@ -270,6 +270,7 @@
     "results_many": "{{count}} resultados",
     "results_other": "{{count}} resultados",
     "taskId": "tarefa {{id}}",
+    "fileData": "Dados do arquivo, {{size}}",
     "textFile": "Arquivo de texto",
     "write": "Escrever",
     "writeFile": "Escrever um arquivo",

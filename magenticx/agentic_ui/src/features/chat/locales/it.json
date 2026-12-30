@@ -270,6 +270,7 @@
     "results_many": "{{count}} risultati",
     "results_other": "{{count}} risultati",
     "taskId": "attività {{id}}",
+    "fileData": "Dati del file, {{size}}",
     "textFile": "File di testo",
     "write": "Scrivi",
     "writeFile": "Scrivi un file",

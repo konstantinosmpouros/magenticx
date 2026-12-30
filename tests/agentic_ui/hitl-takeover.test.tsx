@@ -465,19 +465,54 @@ describe("approval card presenter", () => {
     });
   });
 
-  it("names a nested value by where it is when its own name is there twice", () => {
-    const action = view("create-calendar-event", {
-      start: { dateTime: "2027-01-02T10:00", timeZone: "UTC" },
-      end: { dateTime: "2027-01-02T11:00", timeZone: "UTC" },
-      attendees: [{ address: "maria@example.com", type: "required" }],
-    });
-    expect(action.detail?.kind === "fields" && action.detail.fields.map((field) => [field.label, field.value])).toEqual([
-      ["Start · Date time", "2027-01-02T10:00"],
+  const rowsOf = (name: string, args: Record<string, unknown>) => {
+    const detail = view(name, args).detail;
+    return detail?.kind === "fields" ? detail.fields.map((field) => [field.label, field.value]) : null;
+  };
+
+  it("names a nested value by where it is, without the names that say nothing", () => {
+    expect(rowsOf("create-calendar-event", {
+      body: {
+        start: { dateTime: "2027-01-02T10:00", timeZone: "UTC" },
+        end: { dateTime: "2027-01-02T11:00", timeZone: "UTC" },
+      },
+    })).toEqual([
+      ["Start", "2027-01-02T10:00"],
       ["Start · Time zone", "UTC"],
-      ["End · Date time", "2027-01-02T11:00"],
+      ["End", "2027-01-02T11:00"],
       ["End · Time zone", "UTC"],
-      ["Attendees", '[{"address":"maria@example.com","type":"required"}]'],
     ]);
+    // The one value inside keeps its own name.
+    expect(rowsOf("move-mail-message", { messageId: "m1", body: { DestinationId: "archive" } })).toEqual([
+      ["Message id", "m1"], ["Destination id", "archive"]]);
+    expect(rowsOf("update-mail-message", { body: { isRead: true } })).toEqual([["Is read", "true"]]);
+    expect(rowsOf("create_event", { guestPermissions: { guestsCanModify: false } })).toEqual([
+      ["Guest permissions · Guests can modify", "false"]]);
+    expect(rowsOf("x", { a: { value: "one", text: "two" } })).toEqual([["A · Value", "one"], ["A · Text", "two"]]);
+  });
+
+  it("reads a list as a line for each item, never as JSON", () => {
+    expect(rowsOf("send-mail", {
+      body: { Message: { toRecipients: [
+        { emailAddress: { name: "Maria", address: "maria@example.com" } }, { emailAddress: { address: "nikos@example.com" } },
+      ] } },
+    })).toEqual([["To recipients", "Maria, maria@example.com\nnikos@example.com"]]);
+    expect(rowsOf("create_event", {
+      attendees: [{ email: "maria@example.com", optionalAttendee: true }, { emailAddress: { address: "nikos@example.com" }, type: "required" }],
+    })).toEqual([["Attendees", "maria@example.com, Optional attendee: true\nnikos@example.com, required"]]);
+  });
+
+  it("shows a file sent as base64 by its size, and an id or a hash as it is", () => {
+    const packed = "JVBERi0xLjQK".repeat(1024);
+    expect(rowsOf("send_message", { attachments: [{ filename: "trip.pdf", mimeType: "application/pdf", content: packed }] })).toEqual([
+      ["Attachments", "trip.pdf, application/pdf, File data, 9 kB"]]);
+    const hash = "ab12".repeat(16);
+    expect(rowsOf("x", { data: hash, messageId: packed })).toEqual([["Data", hash], ["Message id", packed]]);
+  });
+
+  it("keeps the text of every file of a commit, each in a row of its own", () => {
+    expect(rowsOf("push_files", { branch: "main", files: [{ path: "a.ts", content: "one\ntwo" }, { path: "b.ts", content: "three" }] })).toEqual([
+      ["Branch", "main"], ["Files · 1", "a.ts\none\ntwo"], ["Files · 2", "b.ts, three"]]);
   });
 
   it("an unknown tool: a humanised name; the agent's own note kept, the middleware's dropped", () => {

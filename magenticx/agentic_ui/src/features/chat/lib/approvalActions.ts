@@ -31,6 +31,7 @@ import {
 } from "@/features/inference/hitl";
 import { toolIconFor } from "@/shared/lib/consts";
 import { i18n } from "@/shared/lib/i18n";
+import { formatBytes } from "@/shared/lib/i18n/format";
 import type { HitlActionDecision } from "@/shared/lib/types";
 
 import type { McpToolOrigin, McpToolOriginOf } from "./mcpToolDirectory";
@@ -175,27 +176,70 @@ type ArgRow = { path: string[]; value: string; mono: boolean };
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+/** The names a request's own envelope goes by: "Body · Subject" says no more than "Subject". */
+const ENVELOPE = /^(body|message)$/i;
+/** The names that only say "the value": `{ emailAddress: { address } }` under "To" is just "To". */
+const PLAIN_VALUE = /^(address|email|emailAddress|value|text|content|date|dateTime)$/i;
+const ENCODED_NAME = /^(content|contentBytes|data|bytes|base64|blob)$/i;
+const ENCODED = /^[A-Za-z0-9+/_-]{64,}={0,2}$/;
+/** Past this, or over several lines, a value inside a list is read on its own, not on its item's line. */
+const LONG_ITEM_CHARS = 160;
+
+/** The size of a file sent as base64, or null for anything a person can read. */
+const encodedBytes = (name: string | undefined, value: unknown): number | null => {
+  if (typeof value !== "string" || !name || !ENCODED_NAME.test(name)) return null;
+  const packed = value.replace(/\s+/g, "");
+  return ENCODED.test(packed) && !/^[0-9a-f]+$/i.test(packed) ? Math.floor((packed.replace(/=+$/, "").length * 3) / 4) : null;
+};
+
+/** One item of a list on one line: its texts as they are, anything else with its name ("maria@example.com, Optional: true"). */
+const itemLine = (rows: ArgRow[]): string =>
+  rows.map((row) => (row.mono && row.path.length ? `${humaniseName(row.path[row.path.length - 1])}: ${row.value}` : row.value)).join(", ");
+
+/**
+ * A list of objects: a line for each item. An item with a long text in it (the
+ * files of a commit) gets a row of its own, since that text is what is approved.
+ */
+const listRows = (path: string[], items: Record<string, unknown>[]): ArgRow[] => {
+  const parsed = items.map((item) => argRows([], item));
+  const long = (row: ArgRow) => row.value.length > LONG_ITEM_CHARS || row.value.includes("\n");
+  if (!parsed.some((rows) => rows.some(long))) {
+    const separator = parsed.every((rows) => rows.length === 1) ? ", " : "\n";
+    return [{ path, value: parsed.map(itemLine).join(separator), mono: false }];
+  }
+  return parsed.map((rows, index) => ({
+    path: [...path, String(index + 1)],
+    value: [itemLine(rows.filter((row) => !long(row))), ...rows.filter(long).map((row) => row.value)].filter(Boolean).join("\n"),
+    mono: true,
+  }));
+};
+
 /**
  * An argument as rows, one for each value inside it: an email arrives as one
  * nested object, and its subject, text and recipients are what is decided on.
  * Nothing inside is left out: an empty value there can mean "clear this", so it
- * is shown as written.
+ * is shown as written, and a file sent as base64 by its size.
  */
 const argRows = (path: string[], value: unknown): ArgRow[] => {
   if (isRecord(value) && Object.keys(value).length) {
-    const rows = Object.entries(value).flatMap(([key, item]) => argRows([...path, key], item));
-    // A wrapper around one value ({ address }) adds no name of its own.
-    return rows.length === 1 ? [{ ...rows[0], path }] : rows;
+    return Object.entries(value).flatMap(([key, item]) => argRows([...path, key], item));
   }
-  if (Array.isArray(value) && value.length && value.every(isRecord)) {
-    const items = value.map((item) => argRows([], item));
-    if (items.every((rows) => rows.length === 1)) {
-      return [{ path, value: items.map((rows) => rows[0].value).join(", "), mono: false }];
-    }
+  if (Array.isArray(value) && value.length && value.every(isRecord)) return listRows(path, value);
+  const bytes = encodedBytes(path[path.length - 1], value);
+  if (bytes !== null) {
+    return [{ path, value: i18n.t("chat:approvalAction.fileData", { size: formatBytes(bytes) }), mono: false }];
   }
   const field = fieldValue(value);
   if (field) return [{ path, ...field }];
   return path.length > 1 ? [{ path, value: JSON.stringify(value) ?? "", mono: true }] : [];
+};
+
+/** Where a value is, without the names that say nothing: "Subject", "To recipients", "Start · Time zone". */
+const rowLabel = (path: string[]): string => {
+  let names = path;
+  while (names.length > 1 && ENVELOPE.test(names[0])) names = names.slice(1);
+  while (names.length > 1 && PLAIN_VALUE.test(names[names.length - 1])) names = names.slice(0, -1);
+  return names.map(humaniseName).join(" · ");
 };
 
 /** Every non-empty argument as a field, in the order the model gave them. */
@@ -205,12 +249,10 @@ const argsDetail = (args: unknown): ApprovalDetail | undefined => {
     return typeof args === "string" && args.trim() ? { kind: "markdown", text: args.trim() } : undefined;
   }
   const rows = Object.entries(a).flatMap(([key, value]) => argRows([key], value));
-  const names = rows.map((row) => row.path[row.path.length - 1]);
-  // Its own name when no other row has it ("Subject"), else where it is ("Start · Date time").
+  const labels = rows.map((row) => rowLabel(row.path));
   const fields = rows.map(({ path, value, mono }, index) => ({
-    label: names.filter((name) => name === names[index]).length === 1
-      ? humaniseName(names[index])
-      : path.map(humaniseName).join(" · "),
+    // Two rows with one short name say the whole way to each.
+    label: labels.indexOf(labels[index]) === labels.lastIndexOf(labels[index]) ? labels[index] : path.map(humaniseName).join(" · "),
     value,
     mono,
   }));
