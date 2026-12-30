@@ -39,9 +39,9 @@ from core.cache import LazyRedisStreams
 from core.logging import get_logger
 from core.settings import settings
 from schema import (
-    ConversationRemovedFrame,
     ConversationGroupOut,
     ConversationGroupsFrame,
+    ConversationRemovedFrame,
     ConversationRowFrame,
     ConversationsFrame,
     ConversationSummary,
