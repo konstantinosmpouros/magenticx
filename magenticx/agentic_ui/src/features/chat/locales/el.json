@@ -511,7 +511,11 @@
     "stopNamed": "Διακοπή: {{name}}",
     "stoppedNamed": "Διακόπηκε: {{name}}",
     "notSaved": "Δεν αποθηκεύτηκε το «{{name}}»",
-    "forgetNamed": "Διαγραφή του «{{name}}» από τη μνήμη"
+    "forgetNamed": "Διαγραφή του «{{name}}» από τη μνήμη",
+    "seeSource": "Τι προσφέρει το {{name}}",
+    "findTools": "Αναζήτηση εργαλείων: «{{words}}»",
+    "loadTools_one": "Φόρτωση {{count}} εργαλείου",
+    "loadTools_other": "Φόρτωση {{count}} εργαλείων"
   },
   "commentListing": {
     "none": {
@@ -550,6 +554,8 @@
     "allOccurrences": "όλες οι εμφανίσεις",
     "tasks_one": "{{count}} εργασία",
     "tasks_other": "{{count}} εργασίες",
+    "tools_one": "{{count}} εργαλείο",
+    "tools_other": "{{count}} εργαλεία",
     "notPosted": "δεν δημοσιεύτηκε",
     "notRead": "δεν διαβάστηκε",
     "region": "περιοχή {{width}}×{{height}}"
@@ -1643,6 +1649,14 @@
         "title": "Τίποτα ακόμη",
         "text": "Οι ιστότοποι, οι συνδέσεις και η μνήμη που χρησιμοποιεί ο πράκτορας θα εμφανίζονται εδώ."
       }
+    }
+  },
+  "onDemand": {
+    "group": {
+      "conversations": "Συνομιλίες",
+      "canvas": "Canvas",
+      "charts": "Γραφήματα",
+      "skills": "Δεξιότητες"
     }
   }
 }

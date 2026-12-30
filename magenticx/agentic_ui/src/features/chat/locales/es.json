@@ -518,7 +518,12 @@
     "stopNamed": "Detener a {{name}}",
     "stoppedNamed": "{{name}} detenido",
     "notSaved": "No se guardó «{{name}}»",
-    "forgetNamed": "Olvidar «{{name}}»"
+    "forgetNamed": "Olvidar «{{name}}»",
+    "seeSource": "Ver qué ofrece {{name}}",
+    "findTools": "Buscar herramientas: «{{words}}»",
+    "loadTools_one": "Cargar {{count}} herramienta",
+    "loadTools_many": "Cargar {{count}} herramientas",
+    "loadTools_other": "Cargar {{count}} herramientas"
   },
   "commentListing": {
     "none": {
@@ -567,6 +572,9 @@
     "tasks_one": "{{count}} tarea",
     "tasks_many": "{{count}} tareas",
     "tasks_other": "{{count}} tareas",
+    "tools_one": "{{count}} herramienta",
+    "tools_many": "{{count}} herramientas",
+    "tools_other": "{{count}} herramientas",
     "notPosted": "no publicado",
     "notRead": "no leído",
     "region": "región {{width}}×{{height}}"
@@ -1718,6 +1726,14 @@
         "title": "Aún no se ha usado nada",
         "text": "Los sitios, conectores y la memoria que use el agente aparecerán aquí."
       }
+    }
+  },
+  "onDemand": {
+    "group": {
+      "conversations": "Conversaciones",
+      "canvas": "Canvas",
+      "charts": "Gráficos",
+      "skills": "Skills"
     }
   }
 }

@@ -619,6 +619,7 @@ harness/prompt_engineering/
     ├── capabilities_prompt.py   view_image / present_artifact / render_chart / execute / delegation
     ├── documents_prompt.py      a canvas document, a file or the chat; editing a document (plan 44)
     ├── citations_prompt.py      citing the [src:ID] ids a search tool returns (plan 42)
+    ├── on_demand_prompt.py      the tools the model does not see: discover, load, use (plan 59)
     ├── efficiency_prompt.py     write, measure once, fix with edit_file; a target is a target
     ├── progress_prompt.py       short updates between tool calls, the whole result after the last one
     ├── platform_prompt.py       the app the user is in: its pages, and what the mobile app lacks

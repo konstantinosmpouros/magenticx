@@ -47,6 +47,15 @@ export const mcpServerTitle = (serverId: string): string => {
  * id. A tool name repeating its server drops the prefix.
  */
 export const mcpToolTitle = (name: string, serverId?: string): string => {
+  const { server, tool } = splitToolName(name, serverId);
+  if (!server) return tool;
+  return tool ? `${server} · ${tool}` : server;
+};
+
+/** The tool alone, in words: `search_threads` → `Search threads`. */
+export const mcpToolName = (name: string, serverId?: string): string => splitToolName(name, serverId).tool;
+
+const splitToolName = (name: string, serverId?: string): { server: string; tool: string } => {
   let server = serverId ?? "";
   let tool = name;
   if (!server && name.includes("/")) {
@@ -62,9 +71,7 @@ export const mcpToolTitle = (name: string, serverId?: string): string => {
     .replace(new RegExp(`^${escapeRegExp(base)}[-_]`, "i"), "")
     .replace(/[-_]+/g, " ")
     .trim();
-  const serverTitle = server ? mcpServerTitle(server) : "";
-  if (!serverTitle) return capitalise(tool);
-  return tool ? `${serverTitle} · ${capitalise(tool)}` : serverTitle;
+  return { server: server ? mcpServerTitle(server) : "", tool: capitalise(tool) };
 };
 
 // ---------------------------------------------------------------------------

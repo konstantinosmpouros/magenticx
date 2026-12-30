@@ -23,6 +23,7 @@ import { ToolOutput } from "@/shared/ui/ai-elements/tool";
 import { MarkdownRenderer } from "@/shared/ui/markdownRenderer";
 import { COMPACT_MARKDOWN } from "@/shared/lib/consts";
 import { cn } from "@/shared/lib/utils";
+import { DISCOVER_TOOLS } from "@/features/chat/lib/onDemandTools";
 import type { TimelineToolExecution } from "@/shared/lib/types";
 import {
   ARCHIVE_CONVERSATIONS_TOOL,
@@ -52,6 +53,7 @@ import { SourceCards } from "./SourceCards";
 import { DiffView, GrepView, ListView, StreamingWrite, WriteView } from "./tool_views/FileToolViews";
 import { Quiet } from "./tool_views/FileParts";
 import { ArgRows, McpArgNote, ReadableResult } from "./tool_views/GenericToolViews";
+import { FoundSourcesView } from "./tool_views/OnDemandToolViews";
 import { CheckView, TaskListView } from "./tool_views/TaskToolViews";
 
 const text = (args: ToolArgs, key: string): string => (typeof args[key] === "string" ? (args[key] as string) : "");
@@ -238,6 +240,9 @@ export function ToolStepBody({ tool, args: rawArgs, liveArgs, isMcp, hasMeta }: 
     // Written as short Markdown lists: what the agent saw of the user's own things.
     case "user_setup":
       body = failed || !tool.result ? null : <Prose content={tool.result} />;
+      break;
+    case DISCOVER_TOOLS:
+      body = <FoundSourcesView result={tool.result} />;
       break;
     case "search_past_conversations":
       body = failed ? null : <PastChatsView tool={tool} />;

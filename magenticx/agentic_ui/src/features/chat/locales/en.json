@@ -511,7 +511,11 @@
     "stopNamed": "Stop {{name}}",
     "stoppedNamed": "Stopped {{name}}",
     "notSaved": "Didn't save “{{name}}”",
-    "forgetNamed": "Forget “{{name}}”"
+    "forgetNamed": "Forget “{{name}}”",
+    "seeSource": "See what {{name}} offers",
+    "findTools": "Look for tools: “{{words}}”",
+    "loadTools_one": "Load {{count}} tool",
+    "loadTools_other": "Load {{count}} tools"
   },
   "commentListing": {
     "none": {
@@ -550,6 +554,8 @@
     "allOccurrences": "all occurrences",
     "tasks_one": "{{count}} task",
     "tasks_other": "{{count}} tasks",
+    "tools_one": "{{count}} tool",
+    "tools_other": "{{count}} tools",
     "notPosted": "not posted",
     "notRead": "not read",
     "region": "region {{width}}×{{height}}"
@@ -1643,6 +1649,14 @@
         "title": "Nothing used yet",
         "text": "The sites, connectors and memory the agent uses will show here."
       }
+    }
+  },
+  "onDemand": {
+    "group": {
+      "conversations": "Conversations",
+      "canvas": "Canvas",
+      "charts": "Charts",
+      "skills": "Skills"
     }
   }
 }

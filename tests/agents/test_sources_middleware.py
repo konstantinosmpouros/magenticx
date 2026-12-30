@@ -258,11 +258,11 @@ def test_the_run_middleware_is_idempotent_and_used_for_task_nodes(deep, mw):
     assert sources.conversation_id == "c9"
 
 
-def test_the_citing_section_follows_the_agent_s_tools(deep, monkeypatch):
-    with_search = _build(deep, monkeypatch, [_tavily_search, _github_search])
-    assert "## Cite What You Found" in with_search["system_prompt"]
-    without = _build(deep, monkeypatch, [_github_search])
-    assert "## Cite What You Found" not in without["system_prompt"]
+def test_the_citing_section_is_there_whatever_is_connected(deep, monkeypatch):
+    # A connector added or removed must not change the prompt a provider has cached (plan 59).
+    with_search = _build(deep, monkeypatch, [_tavily_search, _github_search])["system_prompt"]
+    assert "## Cite What You Found" in with_search
+    assert _build(deep, monkeypatch, [])["system_prompt"] == with_search
 
 
 def test_the_run_s_middleware_asks_the_agent_which_tools_are_web_search(deep, mw):
@@ -275,17 +275,6 @@ def test_the_run_s_middleware_asks_the_agent_which_tools_are_web_search(deep, mw
     sources._store = _Store()
     result = _run(sources, ToolMessage(content=SEARCH, tool_call_id="c1"), name="tavily-search")
     assert len(result.response_metadata[mw.SOURCES_KEY]) == 3
-
-
-def test_a_task_node_s_prompt_context_reads_its_own_tools(deep):
-    agent = _agent(deep)
-    agent._apply_live_tools([_tavily_search])
-    assert agent.prompt_context().has_source_tools is True
-    assert agent.prompt_context(tools=[_read_file]).has_source_tools is False
-    # A tool named like Tavily's search but not from a flagged server never cites.
-    bare = _agent(deep)
-    bare.tools = [_tavily_search]
-    assert bare.prompt_context().has_source_tools is False
 
 
 # ------------------------------------------------------------------- prompt text

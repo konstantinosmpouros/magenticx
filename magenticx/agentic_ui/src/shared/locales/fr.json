@@ -664,6 +664,8 @@
       "update_async_task": "Mettre à jour une tâche en arrière-plan",
       "user_guide": "Lire le guide d'utilisation",
       "user_setup": "Regarder ce que vous avez configuré",
+      "discover_tools": "Chercher l'outil adapté",
+      "load_tools": "Préparer les outils",
       "view_image": "Afficher l’image",
       "web_search": "Rechercher sur le web",
       "workflow_agents": "Voir les agents pour le workflow",

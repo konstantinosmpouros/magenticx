@@ -23,10 +23,9 @@ import {
   ChainOfThoughtStep,
 } from "@/shared/ui/ai-elements/chain-of-thought";
 import { toolIconFor } from "@/shared/lib/consts";
-import { McpIcon } from "@/shared/ui/mcp-icon";
-import { SiteIcon } from "@/shared/ui/site-icon";
 import { useMcpToolOriginOf } from "@/features/chat/lib/mcpToolOriginContext";
 import { mcpToolTitle } from "@/features/chat/lib/mcpToolPresentation";
+import { DISCOVER_TOOLS, foundSources, LOAD_TOOLS, loadedTools, subjectOrigin } from "@/features/chat/lib/onDemandTools";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/shared/ui/collapsible";
 import {
   asToolArgs,
@@ -48,6 +47,8 @@ import {
 } from "@/features/chat/lib/cotTitle";
 import { FadingLine } from "./FadingLine";
 import { ToolStepBody } from "./ToolCallViews";
+import { LoadedToolsView } from "./tool_views/OnDemandToolViews";
+import { ServerMark } from "./tool_views/ServerMark";
 import { ExecutePanel, type ExecuteApprovalFace } from "./tool_views/ExecutePanel";
 import { StepErrorLine } from "./tool_views/StepErrorLine";
 import { useTaskName } from "@/features/chat/hooks/useTaskName";
@@ -120,22 +121,11 @@ type ToolApprovalFace = ExecuteApprovalFace;
 /**
  * A settled MCP step's glyph: its server's own icon (the catalogue logo, else
  * the vendor site's icon through the bridge's proxy), so a column of steps
- * reads GitHub, Tavily, Exa at a glance. A server with neither keeps the MCP mark.
- * The mark sits on the logo plate, as on the approval card: brand marks are
- * drawn for white, and GitHub's black cat vanishes on the dark theme without it.
+ * reads GitHub, Tavily, Exa at a glance.
  */
 const mcpStepIcon = (logo: string | null, site: string | null): ComponentType<{ className?: string }> => {
-  if (!logo && !site) return McpIcon;
-  const ServerMark = ({ className }: { className?: string }) => (
-    <span className={cn("flex shrink-0 items-center justify-center rounded-[4px] bg-logo-plate p-px", className)}>
-      {logo ? (
-        <img src={logo} alt="" draggable={false} className="size-full object-contain" />
-      ) : (
-        <SiteIcon site={site as string} size={14} className="size-full rounded-[3px]" />
-      )}
-    </span>
-  );
-  return ServerMark;
+  const StepMark = ({ className }: { className?: string }) => <ServerMark logo={logo} site={site} className={className} />;
+  return StepMark;
 };
 
 const toolStepIcon = (
@@ -188,16 +178,20 @@ export const TimelineToolItem = memo(
     const replyThreadId = tool.name === "reply_to_comment" ? asToolArgs(args)?.thread_id : null;
     const replyThread = useCommentThreadRef(typeof replyThreadId === "string" ? replyThreadId : null);
     // An MCP server's tool: "Tavily · Search", not `tavily__tavily_search`.
-    const mcpOrigin = useMcpToolOriginOf()?.(tool.name) ?? null;
-    const mcpLogo = mcpOrigin?.logo ?? null;
-    const mcpSite = mcpOrigin?.site ?? null;
-    const hasOrigin = mcpOrigin !== null;
+    const originOf = useMcpToolOriginOf();
+    const mcpOrigin = originOf?.(tool.name) ?? null;
+    // The agent looking up its own tools: the step wears the service it is about.
+    const found = tool.name === DISCOVER_TOOLS ? foundSources(tool.result, originOf) : [];
+    const markOrigin = mcpOrigin ?? subjectOrigin(tool.name, args, tool.result, originOf);
+    const mcpLogo = markOrigin?.logo ?? null;
+    const mcpSite = markOrigin?.site ?? null;
+    const hasMark = markOrigin !== null;
     // One component per server, so the icon is not remounted on every render.
     const mcpMark = useMemo(
-      () => (hasOrigin ? mcpStepIcon(mcpLogo, mcpSite) : null),
-      [hasOrigin, mcpLogo, mcpSite],
+      () => (hasMark ? mcpStepIcon(mcpLogo, mcpSite) : null),
+      [hasMark, mcpLogo, mcpSite],
     );
-    const isMcp = hasOrigin || isMcpTool(tool.name);
+    const isMcp = mcpOrigin !== null || isMcpTool(tool.name);
     const streaming = tool.state === "input-streaming" && typeof args === "string";
     // The string values written so far, while the arguments stream: the views
     // fill in live (a command typing in, a diff building, argument rows).
@@ -236,9 +230,15 @@ export const TimelineToolItem = memo(
       title = t(`toolTitle.${key}`, { name: taskName });
     } else if (failed && tool.name === "remember") title = t("toolTitle.notSaved", { name: argText(args, "name") });
     else if (failed && tool.name === "forget") title = t("toolTitle.forgetNamed", { name: argText(args, "name") });
+    else if (found.length === 1 && argText(args, "source")) title = t("toolTitle.seeSource", { name: found[0].name });
     const titleHint = toolTitleHint(tool.name, args);
     // An MCP step's note is its query or page, read the same way on every server.
-    const meta = failed || streaming ? undefined : toolMeta(tool.name, args, tool.result, mcpOrigin?.serverName);
+    const meta =
+      failed || streaming
+        ? undefined
+        : found.length
+          ? t("toolMeta.tools", { count: found.reduce((sum, source) => sum + source.tools, 0) })
+          : toolMeta(tool.name, args, tool.result, mcpOrigin?.serverName);
 
     const approval = tool.approval;
     const decisionSent = approval && hitl ? hitl.isDecisionInFlight(runId, approval.id) : false;
@@ -298,7 +298,18 @@ export const TimelineToolItem = memo(
       );
     }
 
-    if (TITLE_ONLY_TOOLS.has(tool.name) && !approval) {
+    // The tools it got ready, by name, under the row: nothing more to open.
+    if (tool.name === LOAD_TOOLS) {
+      return (
+        <ChainOfThoughtStep icon={icon} hideConnector={isLast} className="text-sm" label={row}>
+          {errorLine}
+          <LoadedToolsView tools={loadedTools(args, originOf)} />
+        </ChainOfThoughtStep>
+      );
+    }
+
+    // One service looked at is told by its row; several open to a line of marks.
+    if ((TITLE_ONLY_TOOLS.has(tool.name) || (tool.name === DISCOVER_TOOLS && found.length < 2)) && !approval) {
       return (
         <ChainOfThoughtStep icon={icon} hideConnector={isLast} className="text-sm" label={row}>
           {errorLine}

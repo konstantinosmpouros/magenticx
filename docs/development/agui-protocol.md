@@ -344,6 +344,8 @@ A deep agent's tool card opens while the model is still writing the call, so a b
 | Each fragment | appended to `pending`; sent as one `TOOL_CALL_ARGS` (`tool_call_args_delta`, the raw text) once **80 ms** passed since the last one or **2048 chars** are held, whichever first (`_ARGS_FLUSH_SECONDS` / `_ARGS_FLUSH_CHARS`) — one event per token would flood the run's Redis event log. There is no timer: a pause in the stream sends the held text with the next chunk or at the settle |
 | The model call settles (`updates`, model node) | `_settle_streamed_calls()`: the held rest as one `TOOL_CALL_ARGS`, then `TOOL_CALL_END`. The settled `tool_calls` entry for that id is **not** sent again (`_started_tools`) |
 
+**`use_tool` is never sent.** A model reaches most tools through that envelope ([tools on demand](tool-harness.md#phase-3b--what-the-model-is-shown-tools-on-demand-plan-59)). The card starts once the name of the tool inside it has streamed, under that name; its arguments go out whole when the call settles. The result of `load_tools` is sent empty (it holds definitions, which are for the model), and `discover_tools`' is `{"found": [{"id", "title", "builtin", "tools"}]}`: what was looked at and how many tools each has.
+
 Edge cases, all settled from the final `AIMessage.tool_calls`:
 
 - **One-chunk provider** (the whole call in one chunk): START at once, its args go out at the settle — the same three events.

@@ -511,7 +511,11 @@
     "stopNamed": "{{name}} stoppen",
     "stoppedNamed": "{{name}} gestoppt",
     "notSaved": "„{{name}}“ nicht gespeichert",
-    "forgetNamed": "„{{name}}“ vergessen"
+    "forgetNamed": "„{{name}}“ vergessen",
+    "seeSource": "Ansehen, was {{name}} bietet",
+    "findTools": "Werkzeuge suchen: „{{words}}“",
+    "loadTools_one": "{{count}} Werkzeug laden",
+    "loadTools_other": "{{count}} Werkzeuge laden"
   },
   "commentListing": {
     "none": {
@@ -550,6 +554,8 @@
     "allOccurrences": "alle Vorkommen",
     "tasks_one": "{{count}} Aufgabe",
     "tasks_other": "{{count}} Aufgaben",
+    "tools_one": "{{count}} Werkzeug",
+    "tools_other": "{{count}} Werkzeuge",
     "notPosted": "nicht gepostet",
     "notRead": "nicht gelesen",
     "region": "Bereich {{width}}×{{height}}"
@@ -1643,6 +1649,14 @@
         "title": "Noch nichts verwendet",
         "text": "Websites, Konnektoren und Gedächtnis, die der Agent nutzt, erscheinen hier."
       }
+    }
+  },
+  "onDemand": {
+    "group": {
+      "conversations": "Unterhaltungen",
+      "canvas": "Canvas",
+      "charts": "Diagramme",
+      "skills": "Skills"
     }
   }
 }

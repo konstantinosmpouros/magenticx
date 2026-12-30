@@ -43,7 +43,7 @@ const TOOL_KINDS: Record<string, { kind: WorkKind; by?: string }> = {
 };
 
 /** The agent's own bookkeeping, and what already stands in the conversation itself (a question, a file shown). */
-const NOT_COUNTED = new Set(["write_todos", "list_async_tasks", "list_conversations", "user_setup", "ask_user", "present_artifact"]);
+const NOT_COUNTED = new Set(["write_todos", "list_async_tasks", "list_conversations", "user_setup", "discover_tools", "load_tools", "ask_user", "present_artifact"]);
 
 /** What was touched, by kind; a kind keeps the place it first came up at. */
 type Tally = Map<WorkKind, Set<string>>;

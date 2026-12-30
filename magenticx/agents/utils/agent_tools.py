@@ -76,6 +76,8 @@ def _builtin_rows(gates: Set[str], *, use_memory: bool, search_past_convs: bool)
     the registry, which owns them."""
     rows: List[AgentToolRow] = []
     for tool in BUILTIN_TOOLS:
+        if not tool.listed:
+            continue
         available, reason = resolve_availability(
             tool,
             use_memory=use_memory,

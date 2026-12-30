@@ -74,6 +74,8 @@ describe("the agents' own tools", () => {
       const source = readFileSync(path.join(TOOLS_DIR, entry), "utf-8");
       for (const match of source.matchAll(/(?:BuiltinTool\(\s*|_TOOL_NAME(?:: \w+)? = )"([a-z_]+)"/g)) names.add(match[1]);
     }
+    // The envelope a call is written in (plan 59): the chat only ever gets the tool inside it.
+    names.delete("use_tool");
     return [...names].sort();
   };
 

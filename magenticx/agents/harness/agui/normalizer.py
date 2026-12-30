@@ -47,6 +47,13 @@ from harness.middlewares.summarization import COMPACTION_KEY
 from harness.middlewares.tool_metrics import TOOL_METRICS_KEY
 from harness.middlewares.usage_metrics import METRICS_KEY as USAGE_METRICS_KEY
 from harness.tools.charts import normalize_chart_payload
+from harness.tools.on_demand.names import (
+    DISCOVER_TOOLS_NAME,
+    LOAD_TOOLS_NAME,
+    USE_TOOL_NAME,
+    real_call,
+    streamed_name,
+)
 
 logger = get_logger(__name__)
 
@@ -159,12 +166,17 @@ def message_text(msg: Any) -> str:
 
 
 def tool_calls(msg: Any) -> list[dict[str, Any]]:
-    """The message's tool calls as ``{id, name, args}`` (every integration fills ``tool_calls``)."""
-    return [
-        {"id": tc.get("id"), "name": tc.get("name"), "args": tc.get("args")}
-        for tc in getattr(msg, "tool_calls", None) or []
-        if isinstance(tc, dict) and tc.get("id") and tc.get("name")
-    ]
+    """The message's tool calls as ``{id, name, args}`` (every integration fills ``tool_calls``).
+
+    A ``use_tool`` call reads as the call inside it: the middleware has already
+    turned the ones that run, and one that could not is still about that tool.
+    """
+    calls = []
+    for tc in getattr(msg, "tool_calls", None) or []:
+        if isinstance(tc, dict) and tc.get("id") and tc.get("name"):
+            name, args = real_call(tc["name"], tc.get("args"))
+            calls.append({"id": tc["id"], "name": name, "args": args})
+    return calls
 
 
 def reasoning_parts(msg: Any) -> list[tuple[str, str]]:
@@ -250,6 +262,7 @@ class _StreamedCall:
     name: str | None = None
     started: bool = False  # TOOL_CALL_START sent
     skipped: bool = False  # never a streamed card: a special tool, or a call already shown
+    wrapped: bool = False  # written inside ``use_tool``: its arguments go out whole, at the settle
     text: str = ""
     pending: str = ""
     flushed_at: float = 0.0
@@ -579,15 +592,20 @@ class AGUIStreamNormalizer:
             if isinstance(fragment, str) and fragment:
                 call.text += fragment
                 call.pending += fragment
+            if call.name == USE_TOOL_NAME:  # the envelope: the card is the tool's inside it
+                call.wrapped = True
+                call.name = streamed_name(call.text) or call.name
             if not call.started:
-                if call.id is None or call.name is None:
+                if call.id is None or call.name in (None, USE_TOOL_NAME):
                     continue  # the fragments wait in ``pending`` until the card can open
                 if call.name in self._special_tools or is_card_tool(call.name) or call.id in self._started_tools:
                     call.skipped = True
                     continue
                 self._open_streamed_card(out, call)
             now = time.monotonic()
-            if call.pending and (len(call.pending) >= _ARGS_FLUSH_CHARS or now - call.flushed_at >= _ARGS_FLUSH_SECONDS):
+            if call.wrapped:
+                call.pending = ""
+            elif call.pending and (len(call.pending) >= _ARGS_FLUSH_CHARS or now - call.flushed_at >= _ARGS_FLUSH_SECONDS):
                 self._flush_streamed_args(out, call, now)
 
     def _open_streamed_card(self, out: list[Event], call: _StreamedCall) -> None:
@@ -637,7 +655,7 @@ class AGUIStreamNormalizer:
                 continue
             self._flush_streamed_args(out, call, time.monotonic())
             args = final["args"] if isinstance(final["args"], dict) else {}
-            if not call.text.strip():
+            if call.wrapped or not call.text.strip():
                 self._add(out, self.emitter.tool_call_args(tool_call_id=call.id, args=args))
             elif _parsed(call.text) != args:
                 self._add(out, self.emitter.tool_call_start(tool_call_id=call.id, name=call.name))
@@ -737,6 +755,10 @@ class AGUIStreamNormalizer:
                 if isinstance(block, dict) and block.get("type") == "text"
                 and isinstance(block.get("text"), str) and block["text"] != note
             )
+        # What the agent reads of its own tools is for the agent: the chat gets
+        # what was looked at (``discover_tools``' artifact), never a definition.
+        if not error and getattr(msg, "name", None) in (DISCOVER_TOOLS_NAME, LOAD_TOOLS_NAME):
+            output = json.dumps(artifact, ensure_ascii=False) if isinstance(artifact, dict) else ""
         self._add(out, self.emitter.tool_call_result(
             tool_call_id=call_id, thread_id=self.thread_id,
             output="" if sources is not None else output, error=error, artifact=artifact,

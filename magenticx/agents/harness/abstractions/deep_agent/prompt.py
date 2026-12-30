@@ -6,7 +6,7 @@ thing it names, so no section advertises a mount or tool the run lacks; the
 clock rides the run's new user message (``astream``), never the system
 prompt, so the cached prompt prefix does not change every minute.
 """
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from datetime import datetime, timezone
 from typing import Any, Optional
 
@@ -18,7 +18,6 @@ from harness.middlewares import steering_available
 from harness.personalization import build_personalization_prompt
 from harness.prompt_engineering import PromptContext
 from harness.prompt_engineering.local_time import parse_client, parse_locale, parse_time_zone, stamp_run_input
-from harness.sources import has_extractor
 
 
 class PromptMixin:
@@ -73,7 +72,6 @@ class PromptMixin:
         self,
         *,
         has_subagents: bool = False,
-        tools: Sequence[Any] | None = None,
     ) -> PromptContext:
         """What this run has, for the prompt composer to describe.
 
@@ -81,11 +79,8 @@ class PromptMixin:
         so a section can never advertise a mount or tool the run lacks. Override
         to suppress a section for one agent — returning a context with
         ``use_memory=False`` drops the memory block without touching the mount.
-        ``tools`` are the tools this prompt's agent really gets (a task node's
-        narrowed set); the agent's own when omitted.
         """
         ctx = self.context or {}
-        run_tools = self.tools if tools is None else tools
         return PromptContext(
             use_memory=self.use_memory,
             has_subagents=has_subagents,
@@ -105,11 +100,11 @@ class PromptMixin:
                 and self.interactive
                 and self.async_task_id is None
             ),
-            # The comment tools' own gate (``NativeToolContext.comments_available``).
+            # Not whether there is a document yet: the first one would change
+            # the prompt, and with it the whole conversation's cache. The tools
+            # are in the Canvas group, which says when there is none.
             has_canvas_comments=(
-                bool(ctx.get("user_id") and ctx.get("conversation_id"))
-                and self.has_canvas_documents
-                and self.async_task_id is None
+                bool(ctx.get("user_id") and ctx.get("conversation_id")) and self.async_task_id is None
             ),
             has_reference=self._has_reference,
             has_default_skills=self._has_default_skills,
@@ -123,12 +118,10 @@ class PromptMixin:
                 and self.async_task_id is None
             ),
             search_past_convs=bool(ctx.get("search_past_convs")),
-            # The same check SourcesMiddleware makes: the citing rule is stated
-            # only when a web search tool will really hand out source ids.
-            has_source_tools=any(
-                has_extractor(name, web_search=self.is_web_search_tool(name))
-                for name in (getattr(tool, "name", None) for tool in run_tools or ())
-            ),
+            # Stated whether or not a search service is connected now: one
+            # added or removed must not change the prompt (plan 59).
+            has_source_tools=True,
+            tools_on_demand=True,
             sandbox_enabled=settings.filesystem.sandbox_execution_active,
             # The steering middleware's own gate; a task node never steers.
             reads_interjections=(

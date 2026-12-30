@@ -166,6 +166,7 @@ class GraphBuildMixin:
             ))
             stack.append(self._talk_middleware(launch_token, has_children=True))
         disable_blocking_general_purpose(model)
+        stack = self._put_on_demand(stack, resolved_tools)
 
         return create_deep_agent(
             model=model,
@@ -243,7 +244,7 @@ class GraphBuildMixin:
         # The task's own platform sections: the working method in its sub-agent
         # wording, how to work with the shared files and how to narrate for its
         # task panel (its last message stays the result handed back to its parent).
-        prompt_context = self.prompt_context(has_subagents=bool(children), tools=node_tools)
+        prompt_context = self.prompt_context(has_subagents=bool(children))
         own_instructions = system_prompt
         system_prompt = compose_task_prompt(system_prompt, prompt_context)
         stack = self._run_middleware(ensure_planning_and_filesystem(stack, backend, permissions))
@@ -253,6 +254,7 @@ class GraphBuildMixin:
         gates = self._approval_wiring(node_tools, {**(own_gates or {}), **(spec.get("interrupt_on") or {})},
                                       stack, legacy=gates)
         self.summarizer = find_summarizer(stack)
+        stack = self._put_on_demand(stack, node_tools)
         exclude_stock_summarization(node_model)
         disable_blocking_general_purpose(node_model)
         logger.info(

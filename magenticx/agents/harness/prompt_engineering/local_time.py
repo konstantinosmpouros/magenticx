@@ -245,6 +245,34 @@ def stamp_run_input(
     return out
 
 
+def _leading_text(message: Any) -> str:
+    """The text a human message opens with, where its context line would be."""
+    content = message.content if isinstance(message, HumanMessage) else None
+    if isinstance(content, (list, tuple)) and content and isinstance(content[0], Mapping):
+        content = content[0].get("text")
+    return content if isinstance(content, str) else ""
+
+
+def context_text(message: Any) -> str:
+    """What ``message``'s context line says, or "" when it carries none."""
+    found = _CONTEXT_PREFIX.match(_leading_text(message))
+    if not found:
+        return ""
+    return found.group(0).strip().removeprefix(CONTEXT_OPEN).removesuffix(CONTEXT_CLOSE)
+
+
+def with_context_note(message: Any, note: str) -> Any:
+    """A copy of a human ``message`` whose context line also says ``note`` (a line of its own when it has none).
+
+    For a fact that belongs to the moment, such as what is connected now: like
+    the clock, it is stored with the message and never changes the prompt's prefix.
+    """
+    note = " ".join(note.replace("<", " ").split())
+    said = context_text(message)
+    block = f"{CONTEXT_OPEN}{said} · {note}{CONTEXT_CLOSE}" if said else f"{CONTEXT_OPEN}{note}{CONTEXT_CLOSE}"
+    return stamp_message(without_context_block(message), block)
+
+
 def without_context_block(message: Any) -> Any:
     """``message`` with the context line removed, for a reader that wants the user's words.
 
@@ -261,6 +289,7 @@ def without_context_block(message: Any) -> Any:
 
 
 __all__ = [
+    "context_text",
     "parse_client",
     "parse_locale",
     "parse_time_zone",
@@ -268,5 +297,6 @@ __all__ = [
     "stamp_message",
     "stamp_run_input",
     "strip_context_prefix",
+    "with_context_note",
     "without_context_block",
 ]

@@ -79,6 +79,17 @@ An agent can never delete a conversation. Scheduled tasks and workflows do not h
 
 Helpers, scheduled tasks and workflows do not have `user_setup`.
 
+## Finding the right tool
+
+With many connectors an agent does not carry every tool in every message: it looks for the one it needs. This keeps answers cheaper, and you can connect as much as you like.
+
+| Tool | What it does | Asks first |
+| --- | --- | --- |
+| `discover_tools` | Looks at what a connector offers | No |
+| `load_tools` | Gets the tools it needs ready | No |
+
+The tool it then uses asks you as always.
+
 ## Results and documents
 
 | Tool | What it does | Asks first |

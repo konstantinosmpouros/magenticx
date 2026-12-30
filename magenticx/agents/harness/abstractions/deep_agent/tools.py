@@ -12,11 +12,14 @@ from typing import Any, Optional
 from core.logging import get_logger
 from harness.conversation_files import DocumentVersionStore
 from harness.memory import has_memory_pool
+from harness.middlewares import ConfigurableSummarizationMiddleware
+from harness.middlewares.tools_on_demand import ToolsOnDemandMiddleware
 from harness.tools.approval_policy import ApprovalModeMiddleware, build_policy
 from harness.tools.ask_user import ASK_USER_TOOL_NAME
 from harness.tools.builtins import BUILTIN_BY_NAME
 from harness.tools.canvas_comments import CommentWriteBudget
 from harness.tools.gates import resolve_interrupt_on, strip_reserved_names, trust_level
+from harness.tools.on_demand.catalogue import ToolCatalogue
 from harness.tools.registry import NativeToolContext, build_auto_attach_tools
 
 logger = get_logger(__name__)
@@ -203,6 +206,19 @@ class ToolsMixin:
         # the tool list still reaches the middleware).
         names = [*BUILTIN_BY_NAME, *(getattr(tool, "name", "") for tool in tools), *legacy]
         return policy.interrupt_on([name for name in names if name])
+
+    @staticmethod
+    def _put_on_demand(stack: Sequence[Any], tools: Sequence[Any]) -> list[Any]:
+        """``stack`` with the model's tool list fixed (plan 59): the last step of a build.
+
+        Outside the summarizer, which measures the tools the model is really
+        sent, and inside what reads the reply's calls by their real names: the
+        citation links and the approvals.
+        """
+        inner = [m for m in stack if not isinstance(m, ApprovalModeMiddleware)]
+        index = next((i for i, m in enumerate(inner) if isinstance(m, ConfigurableSummarizationMiddleware)), len(inner))
+        approvals = [m for m in stack if isinstance(m, ApprovalModeMiddleware)]
+        return [*inner[:index], *approvals, ToolsOnDemandMiddleware(ToolCatalogue(tools)), *inner[index:]]
 
     # ---------------------------------------------------------------------
     # Sub-agent gates

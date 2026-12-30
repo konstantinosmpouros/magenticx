@@ -26,6 +26,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any
 
+from harness.tools.on_demand.names import DISCOVER_TOOLS_NAME, LOAD_TOOLS_NAME, USE_TOOL_NAME
+
 
 class Availability(str, Enum):
     """What a builtin's presence in a given run depends on."""
@@ -72,6 +74,9 @@ class BuiltinTool:
     locked: bool = False
     availability: Availability = Availability.ALWAYS
     category: ToolCategory = ToolCategory.READ
+    #: Shown in the agent builder and on an agent's page. False for the
+    #: envelope a call is written in, which nobody but the model ever sees.
+    listed: bool = True
 
     @property
     def gateable(self) -> bool:
@@ -185,6 +190,12 @@ BUILTIN_TOOLS: tuple[BuiltinTool, ...] = (
     # set up in it, with the conversation tools' gate. Both only read.
     BuiltinTool("user_guide", "App"),
     BuiltinTool("user_setup", "App", availability=Availability.CONVERSATION),
+    # How an agent reaches the tools it does not see (plan 59): its connectors'
+    # and the built-in groups'. They change nothing themselves, and the tool a
+    # call is for is what the approval modes decide on.
+    BuiltinTool(DISCOVER_TOOLS_NAME, "Tools", "See which connectors and tools are available.", category=ToolCategory.UX),
+    BuiltinTool(LOAD_TOOLS_NAME, "Tools", "Read how a tool is used, before using it.", category=ToolCategory.UX),
+    BuiltinTool(USE_TOOL_NAME, "Tools", "Run a loaded tool.", category=ToolCategory.UX, listed=False),
 )
 
 BUILTIN_BY_NAME: dict[str, BuiltinTool] = {t.name: t for t in BUILTIN_TOOLS}
@@ -230,7 +241,7 @@ def builtin_tool_catalog(*, sandbox_enabled: bool = False) -> list[dict[str, Any
             "mainOnly": t.name in MAIN_ONLY_TOOLS,
         }
         for t in BUILTIN_TOOLS
-        if t.availability is not Availability.SANDBOX or sandbox_enabled
+        if t.listed and (t.availability is not Availability.SANDBOX or sandbox_enabled)
     ]
 
 

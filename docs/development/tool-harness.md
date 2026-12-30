@@ -155,6 +155,27 @@ One trace of that old name stays on purpose: `AgentSpec` still reads a stored de
 
 `BuiltinTool.hitl_default` (`harness/tools/builtins.py`) marks the tools that ask by default, and `builtin_hitl_defaults()` feeds them **under** the agent's own gates (the merge is in *Approval: four layers* below). `create_skill` is one; starting, renaming, pinning and archiving conversations are others. Like every default gate except `execute` (locked), the user may turn it off for an agent: the agent builder saves that choice as the user's approval preference, and `validate_definition` (`harness/abstractions/user_agents.py`) only refuses a spec gate that names a tool the agent lacks, gates `ask_user`, or clears `execute`.
 
+## Phase 3b — What the model is shown: tools on demand (plan 59)
+
+A run may hold hundreds of tools; the model sees a short, fixed list. Every provider caches a request from its beginning (tools, system prompt, then the conversation), so one tool added or removed throws away the cache of everything behind it, and with eleven connectors the definitions alone were 56,000 of the 87,000 tokens of a one-line question. So **no MCP tool and no grouped built-in is ever sent as a tool**. The model has three instead, the same bytes in every run:
+
+| Tool | What the model gets | What the chat shows |
+| --- | --- | --- |
+| `discover_tools(source?, words?)` | The services connected and the built-in groups; one service's tools, a line each (our cut of the description, at most 110 characters); or the tools whose name or description has the words | The service's logo and "See what Gmail offers", with how many tools; several services as a row of logos. Never the list |
+| `load_tools(names)` | The full description and schema of up to 10 tools | The tools' names in words, each with its service's logo. Never a schema |
+| `use_tool(name, arguments)` | The tool's own result | **Nothing of it anywhere**: the step, the approval card, the records and the metrics show the real tool |
+
+`ToolsOnDemandMiddleware` (`harness/middlewares/tools_on_demand.py`) is the one place that knows. The real tools stay registered in the graph; at the model's boundary the middleware takes them out of the request, writes the earlier calls of the history back as the `use_tool` calls the model made, and turns a `use_tool` call in the reply into the call it stands for. Everything after it (approval mode and gates, the tool node, sources, metrics) sees an ordinary call. Arguments that do not fit the schema stay a `use_tool` call, whose answer says what is wrong: nobody is asked to approve a call that cannot run. The live stream unwraps the envelope as it arrives (`harness/agui/normalizer.py`, `streamed_name`).
+
+- **What is connected** is in the `<context>` line of the user's message (`Connected services: GitHub, Gmail.`), only when it differs from what the conversation was last told. So "what do you have access to?" is answered at once, and connecting something changes neither the tool list nor the system prompt.
+- **Built-in tools** are never taken from an agent. The ones needed only when the user asks for what they do are grouped (`BUILTIN_GROUPS` in `harness/tools/on_demand/catalogue.py`: conversations, canvas, charts, skills). A new built-in of that kind goes in a group. The groups are part of the fixed description, so they change only with a release.
+- **No embeddings and no index**: `words` matches names and descriptions.
+- **Limits**: the catalogue holds only what the run was given (the user's choices, `MAX_TOOLS_PER_RUN`, `MCP_MAX_SERVERS_PER_USER`), so nothing here can widen it.
+
+The first use of a service costs one to three more model steps; a loaded tool stays in the history and is not loaded again. Measured on Claude Haiku 5.5 with eleven connectors, the same eleven questions cost 66% less, and a conversation starts at about 25,000 tokens instead of 86,000.
+
+---
+
 ## Phase 4 — What a user can change, and how
 
 The **Tools** section of an agent's page switches **MCP tools only**, and in two directions: **disable** a tool the agent declares, or **enable** any other tool of the user's MCP servers for just this agent (their rows come from the bridge's stored snapshot of each server). Builtins show there but cannot be switched (they're managed as in Phase 3). The choices are rows in the bridge's `chat_db`, sent to the agents service on the next run's config. Matching is by the canonical cache key. One tool is switched with `POST …/tools/enabled` (`{toolKey, enabled}`); a server's switch flips all its tools with `PUT …/tools/enabled` (`{toolKeys, enabled}`, up to 500 keys), one manifest fetch and one transaction — an unknown key (404) or a builtin (400) refuses the whole batch and stores nothing.

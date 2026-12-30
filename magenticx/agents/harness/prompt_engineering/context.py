@@ -37,9 +37,12 @@ class PromptContext:
     has_user_setup: bool = False
     #: Cross-conversation recall is opted in.
     search_past_convs: bool = False
-    #: At least one of the agent's tools hands out source ids (it has an
-    #: extractor in ``harness.sources``), so citing them is worth explaining.
+    #: The run can reach tools that hand out source ids (they have an
+    #: extractor in ``harness.sources``), so citing them is explained.
     has_source_tools: bool = False
+    #: The tool list is fixed and the rest is reached through ``use_tool``
+    #: (plan 59): every agent built by ``build_deep_agent``.
+    tools_on_demand: bool = False
     #: The sandbox is enabled, so ``execute`` exists.
     sandbox_enabled: bool = False
     #: This agent has sub-agents, so the "only the orchestrator presents"
@@ -49,8 +52,9 @@ class PromptContext:
     has_subagents: bool = False
     #: ``ask_user`` is attached: an interactive run with a conversation.
     has_ask_user: bool = False
-    #: The canvas comment tools are attached (plan 44 v2): the conversation
-    #: has a canvas document and the run is not a background task.
+    #: The run may work on canvas comments (plan 44 v2): the agent the user
+    #: talks to, in a conversation. Said before there is any document too, so
+    #: that making the first one does not change the prompt.
     has_canvas_comments: bool = False
     #: The working method is stated (``method_prompt``): how to approach a
     #: task, use tools, check the result and stop, plus the one statement of
