@@ -4,6 +4,7 @@ Google is a stand-in; the tables, the switch and the sender are real.
 """
 from __future__ import annotations
 
+import asyncio
 from datetime import timedelta
 
 import pytest
@@ -14,7 +15,10 @@ import engine.automation.scheduled_tasks as scheduled_tasks
 import engine.automation.workflow_runs.transitions as transitions
 import engine.automation.workflow_runs.watchdog as watchdog
 import engine.inference.runs.finish as finish
+import engine.inference.runs.legs as legs
+import engine.inference.runs.manager as run_manager
 import engine.inference.runs.records as records
+import engine.inference.runs.stream as run_stream
 import engine.notifications.from_agent as from_agent
 import engine.notifications.sender as sender_module
 from core.auth.tokens import ACCESS_TYPE, mint_tokens, verify
@@ -625,6 +629,39 @@ async def test_an_agent_behind_a_command_has_none(monkeypatch, add_phone, run, s
     await add_phone()
     monkeypatch.setattr(from_agent, "is_hidden_agent", lambda _agent: True)
     await say(run, expect=403)
+
+
+async def test_a_schedules_run_says_that_its_agent_may(session_factory, run, seeded_agent, monkeypatch):
+    """Unlike the conversation tools; the run context is all the agents service has to go by."""
+    sent: list[dict] = []
+
+    async def upstream(self, run_id, run_meta, runtime, agent_url, request_payload):
+        sent.append(request_payload)
+        return "completed"
+
+    async def get_agent(_agent_id):
+        return seeded_agent
+
+    monkeypatch.setattr(run_manager.InferenceRunManager, "_do_stream", upstream)
+    monkeypatch.setattr(run_manager, "get_agent_by_id", get_agent)
+    for module in (run_manager, legs, run_stream):
+        monkeypatch.setattr(module, "SessionLocal", session_factory)
+    async with session_factory() as db:
+        row = await db.get(MessageTable, run)
+        conversation = await db.get(ConversationTable, row.conversation_id)
+        question = await db.scalar(select(MessageTable.id).where(
+            MessageTable.conversation_id == conversation.id, MessageTable.sender == "user"))
+        task = ScheduledTaskTable(user_id=conversation.user_id, prompt="p", schedule_kind="interval", schedule_spec={})
+        db.add(task)
+        await db.flush()
+        row.scheduled_task_id, row.parent_message_id, row.agent_id = task.id, question, seeded_agent.id
+        row.streaming_status = "queued"
+        await db.commit()
+    run_manager.InferenceRunManager.launch(run_manager.inference_run_manager, run)
+    await asyncio.wait_for(run_manager.inference_run_manager._tasks[run], timeout=5)
+    context = sent[0]["config"]["context"]
+    assert context["interactive"] is False and "manage_conversations" not in context
+    assert context["notify_user"] is True
 
 
 def test_an_agents_text_is_one_short_line_of_what_can_be_read():
