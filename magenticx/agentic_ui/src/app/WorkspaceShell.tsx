@@ -242,6 +242,7 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
   // import the shell, so they raise the event and the shell opens the panel.
   useEffect(() => {
     const onOpenSettings = (event: Event) => {
+      event.preventDefault(); // taken: `requestOpenSettings` answers true
       const tab = (event as CustomEvent<OpenSettingsDetail>).detail?.tab;
       openProfilePanel(typeof tab === "string" && tab ? tab : undefined);
     };

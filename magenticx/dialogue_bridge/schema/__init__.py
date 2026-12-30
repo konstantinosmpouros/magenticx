@@ -109,6 +109,7 @@ from schema.inference.runs import (
     ResumeActionDecisionIn,
 )
 from schema.internal.conversations import (
+    AgentCallIn,
     AgentConversationOut,
     AgentConversationsIn,
     AgentConversationsOut,
@@ -127,6 +128,15 @@ from schema.internal.conversations import (
 from schema.internal.memory import (
     MemoryMessageMatch,
     MemorySearchRequest,
+)
+from schema.internal.setup import (
+    SetupConnectorOut,
+    SetupConnectorState,
+    SetupItemOut,
+    SetupProviderOut,
+    SetupScheduleOut,
+    SetupWorkflowOut,
+    UserSetupOut,
 )
 from schema.agents.memories import (
     MemoryDetail,
@@ -427,6 +437,7 @@ __all__ = [
     "AsyncTaskStatus",
     "ConversationsFrame",
     "AgentConversationOut",
+    "AgentCallIn",
     "AgentConversationsIn",
     "AgentConversationsOut",
     "ConversationChangeIn",
@@ -545,6 +556,13 @@ __all__ = [
     "MemoryEntry",
     "MemoryMessageMatch",
     "MemorySearchRequest",
+    "SetupConnectorOut",
+    "SetupConnectorState",
+    "SetupItemOut",
+    "SetupProviderOut",
+    "SetupScheduleOut",
+    "SetupWorkflowOut",
+    "UserSetupOut",
     "MessageCompactionOut",
     "MessageIn",
     "MessageOut",

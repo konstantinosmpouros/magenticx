@@ -52,6 +52,10 @@ You can attach up to 5 files, 25 MB in total. You can also drop them on the mess
 
 Choose the microphone, speak, and choose **Use recording**. Your words are added to the message box, so you can correct them before you send. **Discard recording** throws them away. It needs OpenAI turned on.
 
+## Ask about magenticX itself
+
+The agent you talk to knows the app. Ask how something is done, or why something of yours does not work: "how do I get my new mail every morning?". It reads this guide, and it can look at what you have set up: your connectors, schedules, workflows, agents and providers. It never sees your keys, and looking changes nothing. A link in its answer opens the page it talks about.
+
 ## While the agent works
 
 You see each step as it happens. You can stop it, or send another message that waits in line. [Follow the work](/docs/guide/follow-the-work) explains the steps, plans, questions and helpers.

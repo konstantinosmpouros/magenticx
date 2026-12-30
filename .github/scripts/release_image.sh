@@ -40,8 +40,13 @@ if ! printf '%s' "$out" | grep -qiE "manifest unknown|no such manifest|not found
 fi
 
 # --- build, scan, push -------------------------------------------------------
+# The agents read the app's user guide, which lives with the frontend.
+contexts=()
+if [ "$service" = "agents" ]; then
+  contexts=(--build-context "user_guide=magenticx/agentic_ui/docs/src/content/docs")
+fi
 echo "Building $image"
-docker build --pull --platform linux/arm64 \
+docker build --pull --platform linux/arm64 "${contexts[@]}" \
   --build-arg APP_VERSION="$tag" \
   --label org.opencontainers.image.source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
   --label org.opencontainers.image.revision="$GITHUB_SHA" \

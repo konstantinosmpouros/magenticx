@@ -180,6 +180,7 @@ export function ToolStepBody({ tool, args: rawArgs, liveArgs, isMcp, hasMeta }: 
   switch (tool.name) {
     // A read is told by its title; there is nothing to open.
     case "read_file":
+    case "user_guide":
     case "forget":
     case "cancel_async_task":
     case "check_session":
@@ -233,6 +234,10 @@ export function ToolStepBody({ tool, args: rawArgs, liveArgs, isMcp, hasMeta }: 
       break;
     case LIST_CONVERSATIONS_TOOL:
       body = failed ? null : <ConversationListView tool={tool} />;
+      break;
+    // Written as short Markdown lists: what the agent saw of the user's own things.
+    case "user_setup":
+      body = failed || !tool.result ? null : <Prose content={tool.result} />;
       break;
     case "search_past_conversations":
       body = failed ? null : <PastChatsView tool={tool} />;

@@ -46,6 +46,9 @@ describe("titles", () => {
     ["forget", { name: "project-goals" }, 'Forgot "project-goals"'],
     ["search_past_conversations", { query: "budget" }, 'Searched past chats for "budget"'],
     ["view_image", { path: "/conversation/input/photo.jpg" }, "View photo.jpg"],
+    ["user_guide", { page: "guide/agent-tools" }, "Read the user guide: Agent tools"],
+    ["user_guide", { page: "/docs/mobile/index.md" }, "Read the user guide: Mobile"],
+    ["user_setup", {}, "Look at what you have set up"],
     ["create_skill", { name: "pdf-tools", description: "d", instructions: "i" }, 'Created skill "pdf-tools"'],
   ])("%s → %s", (name, args, title) => {
     expect(toolTitle(name, args)).toBe(title);
@@ -54,6 +57,7 @@ describe("titles", () => {
   it("falls back to the static label while arguments are still streaming", () => {
     expect(toolTitle("read_file", '{"file_')).toBe("Read a file");
     expect(toolTitle("view_image", null)).toBe("View image");
+    expect(toolTitle("user_guide", '{"pa')).toBe("Read the user guide");
   });
 
   it("clips long commands and queries", () => {

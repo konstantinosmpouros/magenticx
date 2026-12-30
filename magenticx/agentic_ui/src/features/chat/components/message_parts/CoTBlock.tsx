@@ -157,7 +157,7 @@ const toolStepIcon = (
 };
 
 /** Tools whose step is its row alone: a read is told by its title (a failed one adds its error line). */
-const TITLE_ONLY_TOOLS = new Set(["read_file"]);
+const TITLE_ONLY_TOOLS = new Set(["read_file", "user_guide"]);
 
 /** A failed step keeps its own design; only its glyph turns red. */
 const FailedToolIcon = ({ className }: { className?: string }) => (

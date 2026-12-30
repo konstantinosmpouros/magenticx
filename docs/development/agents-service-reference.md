@@ -639,7 +639,7 @@ Structured, async, per-request-context logging.
 
 ## 19. Integration points
 
-- **agents → dialogue_bridge** (reverse) — the `search_past_conversations` tool POSTs to `/v1/internal/memory/search`, and the conversation tools to `/v1/internal/conversations/{id}/start|list|change` (pooled mTLS + proxy header, §18); also the bridge calls `POST /embed` with the user's embedding model and key (it builds no model itself).
+- **agents → dialogue_bridge** (reverse) — the `search_past_conversations` tool POSTs to `/v1/internal/memory/search`, and the conversation tools to `/v1/internal/conversations/{id}/start|list|change`, `user_setup` to `…/setup` (pooled mTLS + proxy header, §18); also the bridge calls `POST /embed` with the user's embedding model and key (it builds no model itself).
 - **agents → dialogue_bridge** (reverse, plan 46) — `POST /v1/internal/credentials` `{user_id, task_id | workflow_run_id}` → `{mcp_access}` for a live background task or workflow run of that user (404 otherwise).
 - **agents → remote MCP servers** — only through `mcp_gateway` (`MCP_GATEWAY_URL`), one session per server per run.
 - **dialogue_bridge → agents** — `engine/inference/runs/run_request.py` builds `{run_config.configurable.thread_id, context:{user_id, conversation_id, run_id, use_memory, search_past_convs, interactive, personalization?, tool_config, effort?, model_overrides?, time_zone?, locale?, client?}, fork_from?}`, `engine/inference/runs/legs.py` adds the top-level `mcp_access` for that leg, and streams `POST /stream` (or `/resume`) over its pooled mTLS client with `internal_service_headers` + `Accept: text/event-stream`, parsing SSE bytes → Redis delta publish. A `RUN_ERROR` frame marks the run failed.

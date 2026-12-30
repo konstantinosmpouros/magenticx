@@ -70,6 +70,15 @@ The box has Python with the usual packages for data, charts, documents and image
 
 An agent can never delete a conversation. Scheduled tasks and workflows do not have these tools.
 
+## The app itself
+
+| Tool | What it does | Asks first |
+| --- | --- | --- |
+| `user_guide` | Reads a page of this guide, to tell you how something is done | No |
+| `user_setup` | Looks at what you have set up: connectors, schedules, workflows, agents and providers. Never your keys | No |
+
+Helpers, scheduled tasks and workflows do not have `user_setup`.
+
 ## Results and documents
 
 | Tool | What it does | Asks first |

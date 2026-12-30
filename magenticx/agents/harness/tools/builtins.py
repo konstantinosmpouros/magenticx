@@ -181,6 +181,10 @@ BUILTIN_TOOLS: tuple[BuiltinTool, ...] = (
                 category=ToolCategory.CHANGE),
     BuiltinTool("archive_conversations", "Conversations", hitl_default=True, availability=Availability.CONVERSATION,
                 category=ToolCategory.CHANGE),
+    # The app itself: its user guide, for every agent, and what the user has
+    # set up in it, with the conversation tools' gate. Both only read.
+    BuiltinTool("user_guide", "App"),
+    BuiltinTool("user_setup", "App", availability=Availability.CONVERSATION),
 )
 
 BUILTIN_BY_NAME: dict[str, BuiltinTool] = {t.name: t for t in BUILTIN_TOOLS}
@@ -202,7 +206,7 @@ def locked_gates() -> dict[str, bool]:
 #: background task's context never says it may).
 MAIN_ONLY_TOOLS: frozenset[str] = frozenset(
     {"ask_user", "start_conversation", "list_conversations", "rename_conversations", "pin_conversations",
-     "archive_conversations"}
+     "archive_conversations", "user_setup"}
 )
 
 

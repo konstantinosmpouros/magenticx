@@ -31,6 +31,10 @@ class PromptContext:
     has_default_skills: bool = False
     #: ``/platform_skills/`` is mounted (every deep agent's document skills, plan 44).
     has_platform_skills: bool = False
+    #: ``user_guide`` is attached: the image has the app's user guide.
+    has_user_guide: bool = False
+    #: ``user_setup`` is attached: what the user has set up can be looked at.
+    has_user_setup: bool = False
     #: Cross-conversation recall is opted in.
     search_past_convs: bool = False
     #: At least one of the agent's tools hands out source ids (it has an

@@ -84,6 +84,10 @@ const CONVERSATION_TITLES = Object.fromEntries(
   ].map((name) => [name, (args: ToolArgs | null) => conversationToolTitle(name, args)]),
 );
 
+/** A page of the user guide by its name: `guide/agent-tools` → "Agent tools". */
+export const guidePageName = (page: string): string =>
+  humaniseName(basename(page.split("#")[0].replace(/(?:\/index)?(?:\.md)?\/?$/, "")) || page);
+
 const TITLES: Record<string, (args: ToolArgs | null) => string | null> = {
   ...CONVERSATION_TITLES,
   read_file: (a) =>
@@ -134,6 +138,7 @@ const TITLES: Record<string, (args: ToolArgs | null) => string | null> = {
   list_comments: (a) => listCommentsTitle(str(a, "path"), str(a, "status")),
   add_comment: (a) =>
     str(a, "path") ? i18n.t("chat:toolTitle.commentedOn", { document: canvasDocumentTitle(str(a, "path")) }) : null,
+  user_guide: (a) => (str(a, "page") ? i18n.t("chat:toolTitle.readGuide", { page: guidePageName(str(a, "page")) }) : null),
   // The user's suggestions (plan 44, Phase 4.6). Args alone: worded as done;
   // a step with its state and result is titled by `reviewSuggestionsTitle`.
   review_suggestions: (a) => reviewSuggestionsTitle(a),

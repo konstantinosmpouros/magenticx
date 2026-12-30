@@ -13,6 +13,7 @@ from typing import Any, Optional
 from langgraph.types import Command
 
 from core.settings import settings
+from harness.filesystem import layout
 from harness.middlewares import steering_available
 from harness.personalization import build_personalization_prompt
 from harness.prompt_engineering import PromptContext
@@ -113,6 +114,14 @@ class PromptMixin:
             has_reference=self._has_reference,
             has_default_skills=self._has_default_skills,
             has_platform_skills=self.platform_skills_dir is not None,
+            has_user_guide=bool(layout.user_guide_pages()),
+            # The tool's own gate (``NativeToolContext.conversation_caller``).
+            has_user_setup=(
+                ctx.get("manage_conversations") is True
+                and bool(ctx.get("conversation_id") and ctx.get("run_id"))
+                and self.interactive
+                and self.async_task_id is None
+            ),
             search_past_convs=bool(ctx.get("search_past_convs")),
             # The same check SourcesMiddleware makes: the citing rule is stated
             # only when a web search tool will really hand out source ids.

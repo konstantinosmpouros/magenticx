@@ -21,9 +21,13 @@ here.
 """
 from __future__ import annotations
 
+from functools import cache
 from pathlib import Path
 
 from core.settings import settings
+
+#: Where the Dockerfile puts the user guide: beside the service's own code.
+_USER_GUIDE = Path(__file__).parents[2] / "user_guide"
 
 
 def safe_segment(value: str) -> str:
@@ -79,6 +83,21 @@ def platform_skills_root() -> Path | None:
     return root if cfg.platform_skills_enabled and root.is_dir() else None
 
 
+def user_guide_root() -> Path | None:
+    """The app's user guide (``guide/`` the website, ``mobile/`` the app), or
+    ``None`` where the image was built without it. The pages people read under
+    ``/docs``, copied in by the Dockerfile from ``agentic_ui/docs`` so there is
+    one guide and not two. Read by the ``user_guide`` tool."""
+    return _USER_GUIDE if _USER_GUIDE.is_dir() else None
+
+
+@cache
+def user_guide_pages() -> tuple[str, ...]:
+    """The guide's pages as ``guide/connectors``, in one fixed order. Read once: the image does not change."""
+    root = user_guide_root()
+    return tuple(sorted(page.relative_to(root).with_suffix("").as_posix() for page in root.rglob("*.md"))) if root else ()
+
+
 def global_skills_root() -> Path:
     """The admin-curated skills catalogue (``<category>/<skill>/SKILL.md``)."""
     return global_root() / "skills"
@@ -92,4 +111,6 @@ __all__ = [
     "global_skills_root",
     "platform_skills_root",
     "safe_segment",
+    "user_guide_pages",
+    "user_guide_root",
 ]

@@ -16,6 +16,12 @@ RUN apt-get update \
 
 COPY . .
 
+# The app's user guide, the same pages the website shows under /docs, for the
+# agent to read (`harness/filesystem/layout.py`). It lives with the frontend, so
+# the build names that folder: `--build-context user_guide=<agentic_ui/docs/src/content/docs>`.
+COPY --from=user_guide guide ./user_guide/guide
+COPY --from=user_guide mobile ./user_guide/mobile
+
 # Pre-create every persistent mount point with UID 1000 ownership so fresh
 # Docker named volumes inherit permissions the non-root container user can
 # write to. Without this, Docker creates the directory as root and the

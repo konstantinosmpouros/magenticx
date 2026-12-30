@@ -1,5 +1,6 @@
 import {
   Activity,
+  BookMarked,
   BookOpen,
   Bot,
   Brain,
@@ -50,6 +51,7 @@ import { mcpServerTitle } from "./mcpToolPresentation";
 import {
   asToolArgs,
   basename,
+  guidePageName,
   humaniseName,
   languageForPath,
   subagentName,
@@ -655,6 +657,19 @@ const BUILT_IN: Record<string, (a: ToolArgs) => Presented> = {
   rename_conversations: (a) => conversationPresented(RENAME_CONVERSATIONS_TOOL, a),
   pin_conversations: (a) => conversationPresented(PIN_CONVERSATIONS_TOOL, a),
   archive_conversations: (a) => conversationPresented(ARCHIVE_CONVERSATIONS_TOOL, a),
+  user_guide: (a) => ({
+    icon: BookMarked,
+    tone: "neutral",
+    verb: knownToolTitle("user_guide", null) ?? humaniseName("user_guide"),
+    subject: str(a, "page") ? { text: guidePageName(str(a, "page")), style: "plain" } : undefined,
+    meta: [],
+  }),
+  user_setup: (a) => ({
+    icon: toolIconFor("user_setup", a) ?? Wrench,
+    tone: "neutral",
+    verb: knownToolTitle("user_setup", a) ?? humaniseName("user_setup"),
+    meta: [],
+  }),
   search_past_conversations: (a) => ({
     icon: MessageSquareText,
     tone: "neutral",

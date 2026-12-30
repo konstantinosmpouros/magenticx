@@ -8,7 +8,7 @@ call them. They back the agent's read-only ``/conversation/input/`` folder
 those on the branch of the message the run answers (``message_id``). And the
 steering claim (SSE plan, phase 5): a run takes the message the user sent
 while it worked. And what an agent does with its user's conversations (plan 57):
-start one, list, rename, pin and archive them.
+start one, list, rename, pin and archive them, and see what that user has set up.
 """
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,6 +17,7 @@ from core.database import get_db
 from core.logging import get_logger, set_context
 from core.security.internal_trust import require_internal_caller
 from schema import (
+    AgentCallIn,
     AgentConversationsIn,
     AgentConversationsOut,
     ConversationsChangeIn,
@@ -27,7 +28,9 @@ from schema import (
     InterjectionsOut,
     StartConversationIn,
     StartedConversationOut,
+    UserSetupOut,
 )
+from engine.account.setup_overview import setup_for_agent
 from engine.inference.channel import publish_conversations
 from engine.inference.started_conversations import start_conversation
 from engine.inference.steering import claim_interjection
@@ -129,6 +132,21 @@ async def listConversationsForAgent(
     return await list_for_agent(
         db, body.user_id, conversation_id, words=body.words, archived=body.archived, page=body.page
     )
+
+
+@router.post(
+    "/{conversation_id}/setup",
+    response_model=UserSetupOut,
+    summary="Internal: the agent sees what its user has set up (names and states, never a key)",
+)
+async def userSetupForAgent(
+    conversation_id: str,
+    body: AgentCallIn,
+    db: AsyncSession = Depends(get_db),
+) -> UserSetupOut:
+    set_context(user_id=body.user_id, conversation_id=conversation_id)
+    await calling_run(db, body.user_id, conversation_id, body.run_id)
+    return await setup_for_agent(db, body.user_id)
 
 
 @router.post(

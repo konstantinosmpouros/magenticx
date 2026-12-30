@@ -54,6 +54,8 @@ from harness.tools.forget import build_forget_tool
 from harness.tools.memory_search import build_memory_search_tool
 from harness.tools.present_artifact import build_present_artifact_tool
 from harness.tools.remember import build_remember_tool
+from harness.tools.user_guide import USER_GUIDE_TOOL_NAME, build_user_guide_tool
+from harness.tools.user_setup import USER_SETUP_TOOL_NAME, build_user_setup_tool
 from harness.tools.view_image import build_view_image_tool
 
 
@@ -176,6 +178,8 @@ def register_native_tool(defn: NativeToolDef) -> NativeToolDef:
 #                            (``manage_conversations``) and the run is not a
 #                            background task; all but the list are changes, so
 #                            the approval mode decides whether they ask.
+#   user_guide             → always, where the image has the guide; a read.
+#   user_setup             → the conversation tools' gate; a read.
 
 register_native_tool(
     NativeToolDef(
@@ -379,6 +383,27 @@ for _name, _description, _build in (
             builder=lambda ctx, build=_build: build(ctx.conversation_caller) if ctx.conversation_caller else None,
         )
     )
+
+# The app's user guide: the same pages for every agent.
+register_native_tool(
+    NativeToolDef(
+        name=USER_GUIDE_TOOL_NAME,
+        description="Read a page of the app's user guide. Read only.",
+        auto_attach=True,
+        builder=lambda ctx: build_user_guide_tool(),
+    )
+)
+
+# What the user has set up in the app. The conversation tools' gate and caller:
+# only the agent the user talks to, where the bridge says so.
+register_native_tool(
+    NativeToolDef(
+        name=USER_SETUP_TOOL_NAME,
+        description="See the user's connectors, schedules, workflows, agents and providers. Read only.",
+        auto_attach=True,
+        builder=lambda ctx: build_user_setup_tool(ctx.conversation_caller) if ctx.conversation_caller else None,
+    )
+)
 
 
 # --- Public API -------------------------------------------------------------

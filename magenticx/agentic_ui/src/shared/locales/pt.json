@@ -662,6 +662,8 @@
       "start_conversation": "Iniciar uma conversa",
       "task": "Delegar a um subagente",
       "update_async_task": "Atualizar uma tarefa em segundo plano",
+      "user_guide": "Ler o guia do usuário",
+      "user_setup": "Ver o que você configurou",
       "view_image": "Ver imagem",
       "web_search": "Pesquisar na web",
       "workflow_agents": "Ver os agentes para o fluxo",

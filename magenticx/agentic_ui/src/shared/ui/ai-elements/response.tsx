@@ -1,12 +1,17 @@
 "use client";
 
+import { isAppLink, settingsSectionOf } from "@/shared/lib/appLinks";
 import { hideUnclosedCitationMarker } from "@/shared/lib/citations";
+import { APP_LINK_ELEMENT, remarkAppLinks } from "@/shared/lib/remarkAppLinks";
 import { CITATION_ELEMENT, remarkCitations } from "@/shared/lib/remarkCitations";
 import { endsInOpenCodeFence, prepareStreamingMarkdown } from "@/shared/lib/streaming-markdown";
 import { useCodeFenceThrottle } from "@/shared/hooks/useCodeFenceThrottle";
 import { useLazyRehypePlugins } from "@/shared/hooks/useLazyRehypePlugins";
+import { requestOpenSettings } from "@/shared/lib/consts";
+import { guarded } from "@/shared/lib/leaveGuard";
 import { cn } from "@/shared/lib/utils";
-import { type ComponentProps, memo, useMemo, useState } from "react";
+import { type ComponentProps, memo, type MouseEvent, type ReactNode, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { defaultRemarkPlugins, Streamdown, type MermaidConfig } from "streamdown";
 import { useTranslation } from "react-i18next";
 
@@ -25,8 +30,10 @@ type ResponseProps = ComponentProps<typeof Streamdown> & {
   citations?: boolean;
 };
 
-// Streamdown's own plugins (GFM, math) plus the citation markers.
-const CITATION_REMARK_PLUGINS = [...Object.values(defaultRemarkPlugins), remarkCitations];
+// Streamdown's own plugins (GFM, math) plus links to the app's own pages, and
+// in an agent's answer the citation markers.
+const REMARK_PLUGINS = [...Object.values(defaultRemarkPlugins), remarkAppLinks];
+const CITATION_REMARK_PLUGINS = [...REMARK_PLUGINS, remarkCitations];
 // `mx-citation` is not an HTML element, so it is not in react-markdown's
 // `Components` keys; the renderer still looks it up by tag name.
 const CITATION_COMPONENTS = { [CITATION_ELEMENT]: CitationElement } as Record<string, unknown>;
@@ -61,6 +68,28 @@ const defaultMermaidConfig: MermaidConfig = {
     noteTextColor: "#111827",
     noteBorderColor: "#f59e0b",
   },
+};
+
+/**
+ * A link to one of the app's own pages: it opens here, with the unsaved-changes
+ * question of the page it leaves. Settings opens as the panel it is, over the
+ * chat. A click with a modifier key still opens a new tab.
+ */
+const AppPageLink = ({ href, children }: { href?: string; children?: ReactNode }) => {
+  const navigate = useNavigate();
+  if (!isAppLink(href)) return <>{children}</>;
+  const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const section = settingsSectionOf(href);
+    if (section && requestOpenSettings(section)) return;
+    guarded(() => navigate(href))();
+  };
+  return (
+    <Link className="chat-markdown-link" to={href} onClick={onClick}>
+      {children}
+    </Link>
+  );
 };
 
 /**
@@ -102,7 +131,9 @@ const MarkdownLink = ({
 // token; a component defined inline would likewise remount every link.
 // `img`: a remote image is a link chip, never a broken picture with a download
 // button (the page only loads its own images; `MarkdownImage`).
-const BASE_COMPONENTS = { a: MarkdownLink, table: MarkdownTable, img: MarkdownImage };
+const BASE_COMPONENTS: Record<string, unknown> = {
+  a: MarkdownLink, table: MarkdownTable, img: MarkdownImage, [APP_LINK_ELEMENT]: AppPageLink,
+};
 const CITED_COMPONENTS = { ...BASE_COMPONENTS, ...CITATION_COMPONENTS };
 
 /** The default Mermaid theme merged with a caller's overrides. */
@@ -166,7 +197,7 @@ export const Response = memo(
           )}
           mermaidConfig={resolvedMermaidConfig}
           components={resolvedComponents as ComponentProps<typeof Streamdown>["components"]}
-          {...(citations ? { remarkPlugins: CITATION_REMARK_PLUGINS } : {})}
+          remarkPlugins={citations ? CITATION_REMARK_PLUGINS : REMARK_PLUGINS}
           {...props}
         >
           {typeof children === "string"

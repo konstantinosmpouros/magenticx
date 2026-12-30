@@ -15,9 +15,10 @@ export const PROVIDERS_TAB = "providers";
 
 export type OpenSettingsDetail = { tab: string };
 
-export const requestOpenSettings = (tab: string): void => {
-  if (typeof window === "undefined") return;
-  window.dispatchEvent(
-    new CustomEvent<OpenSettingsDetail>(OPEN_SETTINGS_EVENT, { detail: { tab } }),
+/** Ask for the panel; false where no shell is there to open it (a shared conversation's page). */
+export const requestOpenSettings = (tab: string): boolean => {
+  if (typeof window === "undefined") return false;
+  return !window.dispatchEvent(
+    new CustomEvent<OpenSettingsDetail>(OPEN_SETTINGS_EVENT, { detail: { tab }, cancelable: true }),
   );
 };

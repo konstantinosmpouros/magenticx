@@ -97,7 +97,7 @@ jobs:
 
       # ---------- CONTAINER ----------
       - name: Build agents image
-        run: docker build -t magenticx/agents:ci -f magenticx/agents/Dockerfile magenticx/agents
+        run: docker build -t magenticx/agents:ci -f magenticx/agents/Dockerfile --build-context user_guide=magenticx/agentic_ui/docs/src/content/docs magenticx/agents
 
       - name: Build dialogue_bridge image
         run: docker build -t magenticx/dialogue_bridge:ci -f magenticx/dialogue_bridge/Dockerfile magenticx/dialogue_bridge

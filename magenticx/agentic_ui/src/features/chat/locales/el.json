@@ -492,6 +492,7 @@
     "applied": "Εφαρμόστηκαν οι προτάσεις σας",
     "rejectedOn": "Απορρίφθηκαν οι προτάσεις σας στο {{document}}",
     "rejected": "Απορρίφθηκαν οι προτάσεις σας",
+    "readGuide": "Ανάγνωση του οδηγού χρήσης: {{page}}",
     "readCommentsOn": "Ανάγνωση των σχολίων στο {{document}}",
     "readComments": "Ανάγνωση των σχολίων",
     "withStatus": "{{base}} · {{status}}",

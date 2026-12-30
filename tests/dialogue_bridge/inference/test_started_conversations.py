@@ -26,7 +26,8 @@ from engine.inference.channel import channel_key, conversation_channel
 from engine.inference.runs.run_request import plan_run_history
 from engine.inference.started_conversations import MAX_PER_ANSWER, origins_waiting, return_results, start_conversation
 from engine.inference.tasks.wakeups import on_run_finished
-from schema import ConversationsChangeIn, StartConversationIn
+from router.internal import conversations as internal_conversations
+from schema import ConversationsChangeIn, StartConversationIn, UserSetupOut
 from utils.validators import validate_convId_full
 
 
@@ -405,3 +406,20 @@ async def test_bringing_back_a_nested_one_brings_its_parent(session_factory, see
 def test_only_a_rename_carries_a_new_title(action, item):
     with pytest.raises(ValidationError):
         ConversationsChangeIn(user_id="u", run_id="r", action=action, conversations=[item])
+
+
+async def test_what_the_user_has_set_up_is_only_for_an_answer_in_progress(
+    client, session_factory, seeded_user, seeded_agent, monkeypatch
+):
+    async def looked(_db, user_id):
+        assert user_id == seeded_user.id
+        return UserSetupOut(limit=50, agents=[{"id": "a", "name": "Writer"}])
+
+    monkeypatch.setattr(internal_conversations, "setup_for_agent", looked)
+    origin, run = await _chat(session_factory, seeded_user, seeded_agent)
+    url = f"/v1/internal/conversations/{origin}/setup"
+    internal = {settings.proxy.header_name: settings.proxy.internal_secret.get_secret_value()}
+    found = await client.post(url, json={"user_id": seeded_user.id, "run_id": run}, headers=internal)
+    assert (found.status_code, found.json()["agents"]) == (200, [{"id": "a", "name": "Writer"}])
+    assert (await client.post(url, json={"user_id": "someone", "run_id": run}, headers=internal)).status_code == 404
+    assert (await client.post(url, json={"user_id": seeded_user.id, "run_id": run})).status_code == 403

@@ -499,6 +499,7 @@
     "applied": "Ha aplicado tus sugerencias",
     "rejectedOn": "Ha rechazado tus sugerencias en {{document}}",
     "rejected": "Ha rechazado tus sugerencias",
+    "readGuide": "Leer la guía de usuario: {{page}}",
     "readCommentsOn": "Ha leído los comentarios de {{document}}",
     "readComments": "Ha leído los comentarios",
     "withStatus": "{{base}} · {{status}}",

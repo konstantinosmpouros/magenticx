@@ -3,7 +3,10 @@
 Without this section no agent knew the product around it. Asked "how do I
 connect my mail?" or "can this run every morning?", it answered from what other
 products look like, or said it could not. This is a short map: what each page is
-for, where it is, and what only the browser has.
+for, where it is, and what only the browser has. The details are read when they
+are needed: the user guide's pages (the ``user_guide`` tool) and what this user
+has set up (the ``user_setup`` tool). Neither text is here, so the section is the same
+for every user and stays in the provider's cache.
 
 **One section for both apps.** The user goes from the browser to the phone in
 the middle of a conversation. Two texts, one per app, would swap a part of the
@@ -89,10 +92,46 @@ _USE = """\
 - When something here would clearly save them work, such as a schedule for what
   they ask every week, say so in one sentence at the end of your answer. Once,
   never as an advertisement.
-- This is all you know of the app. If something is not here, say you are not
-  sure it exists; never invent a page, a button or a setting. You cannot see
-  their screen or what they have set up, and you cannot press these for them
-  unless one of your tools does it."""
+- {source}
+  If it is not there, say you are not sure it exists; never invent a page, a
+  button or a setting. You cannot see their screen, and you cannot press these
+  for them unless one of your tools does it."""
+
+_FROM_THE_GUIDE = """\
+Before you give steps, or say what something can or cannot do, read its page
+  with `user_guide`: this map only says where things are. One page is usually
+  enough, and to the user it is the user guide."""
+_FROM_THE_MAP = "This is all you know of the app."
+
+_SETUP = """\
+- When the answer depends on what they have set up (is their mail connected,
+  what runs every morning, why a connector does not answer), look with
+  `user_setup` first. Then say only what matters: "Gmail is not connected yet",
+  and how to."""
+_NO_SETUP = "- You cannot see what they have set up: ask."
+
+#: The pages an answer may link to. ``agentic_ui``'s ``shared/lib/appLinks.ts``
+#: opens them inside the app; the test holds each to its route or settings page.
+LINKS: dict[str, str] = {
+    "/plugins": "Connectors",
+    "/plugins?kind=skill": "Skills",
+    "/automations": "Schedules",
+    "/automations?view=workflows": "Workflows",
+    "/workflows/new": "a new workflow",
+    "/agents": "Agents",
+    "/agents/new": "a new agent",
+    "/artifacts": "Artifacts",
+}
+SETTINGS_LINKS = ("general", "notifications", "personalization", "voice", "usage", "data-controls",
+                  "security", "providers", "account")
+
+_LINKS = """\
+**Link the page you send them to**, once, as a Markdown link with the page's
+name: `[Connectors](/plugins)`. It opens there on the website; in the mobile app
+a page it does not have opens in the browser. Only these addresses, and the ones
+a tool gives you; never a full address with a domain:
+{pages}
+- `/settings/` and one of: {settings}"""
 
 #: The interface's own words in its other languages, for the names a translator
 #: would not guess ("Plugins" is "Πρόσθετα"). All of them, always: a list for the
@@ -126,11 +165,19 @@ def _names() -> str:
     )
 
 
+def _links() -> str:
+    pages = "\n".join(f"- `{path}` {name}" for path, name in LINKS.items())
+    return _LINKS.format(pages=pages, settings=", ".join(f"`{tab}`" for tab in SETTINGS_LINKS))
+
+
 def platform_prompt(context: PromptContext) -> str:
     """The map of the app for this run. Empty when no user reads the run in one."""
     if not context.has_conversation or context.is_subagent:
         return ""
-    return "\n\n".join((_HEADER, _INTRO, _MAP, _MOBILE, _USE, _names()))
+    use = _USE.format(source=_FROM_THE_GUIDE if context.has_user_guide else _FROM_THE_MAP)
+    use = "\n".join((use, _SETUP if context.has_user_setup else _NO_SETUP))
+    parts = (_HEADER, _INTRO, _MAP, _MOBILE, use, _links(), _names())
+    return "\n\n".join(part for part in parts if part)
 
 
-__all__ = ["NAMES", "NAMES_KEYS", "platform_prompt"]
+__all__ = ["LINKS", "NAMES", "NAMES_KEYS", "SETTINGS_LINKS", "platform_prompt"]

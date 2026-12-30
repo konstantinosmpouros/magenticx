@@ -49,7 +49,7 @@ def test_dict_to_message_preserves_multimodal_content(agents_service):
 #: Every flag a section may depend on that decides whether a tool exists.
 _TOOL_FLAGS = (
     "use_memory", "has_conversation", "search_past_convs", "sandbox_enabled", "has_subagents",
-    "has_ask_user", "has_canvas_comments",
+    "has_ask_user", "has_canvas_comments", "has_user_setup", "has_user_guide",
 )
 #: The flags that change wording only; flipped too, so no wording branch can
 #: smuggle a tool name in.
@@ -84,6 +84,10 @@ def _tools_for(context) -> set[str]:
         tools |= _ASYNC
     if context.has_canvas_comments:
         tools |= _CANVAS
+    if context.has_user_setup:
+        tools.add("user_setup")
+    if context.has_user_guide:
+        tools.add("user_guide")
     return tools
 
 

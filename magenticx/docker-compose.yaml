@@ -8,6 +8,8 @@ services:
     build:
       context: ./agents
       dockerfile: Dockerfile
+      additional_contexts:
+        user_guide: ./agentic_ui/docs/src/content/docs
     user: "1000:1000"
     security_opt:
       - no-new-privileges:true

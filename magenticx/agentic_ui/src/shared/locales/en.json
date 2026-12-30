@@ -657,6 +657,8 @@
       "start_conversation": "Start a conversation",
       "task": "Hand off to a sub-agent",
       "update_async_task": "Update a background task",
+      "user_guide": "Read the user guide",
+      "user_setup": "Look at what you have set up",
       "view_image": "View image",
       "web_search": "Search the web",
       "workflow_agents": "See the agents for the workflow",

@@ -35,7 +35,6 @@
 
 ## Agents
 
-- The agent knows the platform. Done: a short map of the pages in the prompt, what the mobile app has not, and where each message comes from. Left: one guide it reads when it needs the details, with a part for each app; what this user has set up (connectors, schedules, agents); links that open the right page.
 - Commands that run in the background: the agent starts a command or script (a build, a long job, a watcher), gets an id at once and goes on working or ends its turn, as Claude Code and Codex do. It can read the new output, wait for a line or for the end, send input, stop it, and be woken when the command ends or prints what it waits for (a monitor). The user sees it as an open terminal in the conversation panel and can stop it. Today `execute` blocks the step, each call is a fresh sandbox box and 300 s is the limit, so it needs a box that lives on for the conversation in `../sandbox`, with limits on time, number and memory, and a clean end when the conversation is deleted.
 - Faster listening in voice mode: today a turn ends after a 0.7 s silence measured by loudness, and only then is the whole recording sent to `gpt-transcribe`. Stream the microphone to `gpt-live-transcribe` on the user's own OpenAI key, so the text is ready when the person stops. OpenAI only: no other voice provider (decided 2026-12-28).
 

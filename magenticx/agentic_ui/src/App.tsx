@@ -11,6 +11,7 @@ import { WorkspaceShell } from "./app/WorkspaceShell";
 import { WelcomeOverlay } from "./app/WelcomeOverlay";
 import ChatView from "./pages/ChatView";
 import LegacyTasksRedirect from "./pages/LegacyTasksRedirect";
+import SettingsLink from "./pages/SettingsLink";
 import {
   loadAgentBuilderPage,
   loadAgentPage,
@@ -31,6 +32,7 @@ import {
 } from "./app/routeLoaders";
 import { PageFallback } from "@/shared/ui/page-fallback";
 import { CookieConsentBanner } from "@/shared/ui/cookie-consent-banner";
+import { SETTINGS_ROUTE } from "@/shared/lib/appLinks";
 import { hasCookieConsent } from "@/shared/lib/cookieConsentStorage";
 import { AUTOMATIONS_PATH, LEGACY_TASKS_PATH } from "@/features/automations/lib/routes";
 import { WORKFLOWS_PATH } from "@/features/workflows/lib/routes";
@@ -118,6 +120,8 @@ const App = () => {
                   <Route path={PLUGINS_PATH} element={<PluginsView />} />
                   <Route path={MCP_SERVER_ROUTE} element={<PluginsView />} />
                   <Route path={SKILL_ROUTE} element={<PluginsView />} />
+                  {/* A link to a Settings page: the panel, over the chat. */}
+                  <Route path={SETTINGS_ROUTE} element={<SettingsLink />} />
                   {/* The old Schedules URL, for one release: query kept. */}
                   <Route path={LEGACY_TASKS_PATH} element={<LegacyTasksRedirect />} />
                   {/* The workflow builder (plan 38, step 3): a new workflow, or one being edited. */}

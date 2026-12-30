@@ -492,6 +492,7 @@
     "applied": "Deine Vorschläge übernommen",
     "rejectedOn": "Deine Vorschläge für {{document}} abgelehnt",
     "rejected": "Deine Vorschläge abgelehnt",
+    "readGuide": "Benutzerhandbuch lesen: {{page}}",
     "readCommentsOn": "Kommentare in {{document}} gelesen",
     "readComments": "Kommentare gelesen",
     "withStatus": "{{base}} · {{status}}",

@@ -74,3 +74,24 @@ def test_only_an_agent_a_user_talks_to_gets_it(platform):
     assert platform.platform_prompt(pe.PromptContext()) == ""
     task = pe.PromptContext(has_conversation=True, is_subagent=True, working_method=True)
     assert "The App the User Is In" not in pe.compose_task_prompt("x", task)
+
+
+def test_every_address_it_links_to_is_a_page_of_the_app(platform):
+    app = (_FEATURES.parent / "App.tsx").read_text(encoding="utf-8")
+    routes = {"plugins": "PLUGINS_PATH", "automations": "AUTOMATIONS_PATH", "artifacts": "ARTIFACTS_PATH",
+              "workflows": "WORKFLOWS_PATH", "agents": '"/agents"'}
+    assert all(routes[path.split("?")[0].split("/")[1]] in app for path in platform.LINKS)
+    sidebar = _FEATURES / "settings" / "components" / "profile_parts" / "ProfileSidebar.tsx"
+    sections = re.findall(r'\{ id: "([a-z-]+)", label: "sections', sidebar.read_text(encoding="utf-8"))
+    assert set(platform.SETTINGS_LINKS) == set(sections) - {"storage", "safety"}
+
+
+def test_the_guide_and_the_setup_are_named_only_where_they_exist(platform):
+    pe = importlib.import_module("harness.prompt_engineering")
+    without = platform.platform_prompt(pe.PromptContext(has_conversation=True))
+    assert "`user_guide`" not in without and "`user_setup`" not in without
+    assert "You cannot see what they have set up" in without
+    full = platform.platform_prompt(pe.PromptContext(
+        has_conversation=True, has_user_setup=True, has_user_guide=True))
+    assert "`user_guide`" in full and "`user_setup`" in full
+    assert "{" not in full
