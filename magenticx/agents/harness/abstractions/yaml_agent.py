@@ -210,6 +210,7 @@ class YamlDeepAgent(DeepAgent):
             has_canvas_documents=self.has_canvas_documents,
             comment_writes=self.comment_writes,
             manage_conversations=self.context.get("manage_conversations") is True,
+            notify_user=self.context.get("notify_user") is True,
         )
 
     def _resolve_native_tools(self, refs: list[ToolRef]) -> list[Any]:

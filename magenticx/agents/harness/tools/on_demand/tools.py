@@ -19,7 +19,7 @@ from typing import Any
 from langchain_core.tools import StructuredTool, ToolException
 from pydantic import BaseModel, Field
 
-from harness.tools.on_demand.catalogue import BUILTIN_GROUPS, ToolCatalogue
+from harness.tools.on_demand.catalogue import BUILTIN_GROUPS, ToolCatalogue, absent_group
 from harness.tools.on_demand.names import DISCOVER_TOOLS_NAME, LOAD_TOOLS_NAME, USE_TOOL_NAME
 
 #: The most definitions one call may bring: a whole connector would be the cost this avoids.
@@ -79,7 +79,7 @@ def build_on_demand_tools(catalogue: ToolCatalogue) -> list[StructuredTool]:
             found = catalogue.find_source(source)
             if found is not None:
                 return catalogue.listing(found), _seen({found.key: len(found.tools)})
-            group = BUILTIN_GROUPS.get(source.strip().lower())
+            group = absent_group(source)
             if group is not None:
                 return group.absent, _seen({})
             return f"{source.strip()} is not connected.\n\n{catalogue.overview()}", _seen({})

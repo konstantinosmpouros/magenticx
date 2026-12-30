@@ -20,6 +20,7 @@ from langchain_core.utils.function_calling import convert_to_openai_tool
 from harness.tools.canvas_comments import ADD_TOOL_NAME, LIST_TOOL_NAME, REPLY_TOOL_NAME
 from harness.tools.canvas_suggestions import REVIEW_TOOL_NAME
 from harness.tools.conversations import CONVERSATION_TOOL_NAMES
+from harness.tools.notify_user import NOTIFY_USER_TOOL_NAME
 from utils.mcp_sessions import META_SERVER
 
 #: How long a tool's line may be: a server's description can be paragraphs.
@@ -61,12 +62,29 @@ BUILTIN_GROUPS: dict[str, BuiltinGroup] = {
     "skills": BuiltinGroup(
         "Skills", "write a new skill for the user", ("create_skill",), "Skills cannot be written in this run.",
     ),
+    "notify": BuiltinGroup(
+        "Notify the user", "send a notification to the user's phone while you work", (NOTIFY_USER_TOOL_NAME,),
+        "The user cannot be notified from this run.",
+    ),
 }
 _GROUP_OF = {name: key for key, group in BUILTIN_GROUPS.items() for name in group.tools}
 
 
 def _plain(text: Any) -> str:
     return " ".join(str(text or "").split())
+
+
+def _is_called(asked: str, *names: str) -> bool:
+    """Whether ``asked`` is one of ``names``, whatever the case and spacing."""
+    def bare(text: str) -> str:
+        return re.sub(r"[^a-z0-9]", "", text.lower())
+
+    return bare(asked) in {bare(name) for name in names}
+
+
+def absent_group(asked: str) -> BuiltinGroup | None:
+    """The built-in group meant by ``asked``, for a run that has none of its tools."""
+    return next((group for key, group in BUILTIN_GROUPS.items() if _is_called(asked, key, group.title)), None)
 
 
 def one_line(description: Any) -> str:
@@ -130,11 +148,7 @@ class ToolCatalogue:
     # -------------------------------------------------------------- discover
     def find_source(self, asked: str) -> Source | None:
         """The source meant by ``asked``: its title or key, whatever the case and spacing."""
-        wanted = re.sub(r"[^a-z0-9]", "", asked.lower())
-        for source in self.sources.values():
-            if wanted in {re.sub(r"[^a-z0-9]", "", text.lower()) for text in (source.key, source.title)}:
-                return source
-        return None
+        return next((s for s in self.sources.values() if _is_called(asked, s.key, s.title)), None)
 
     def overview(self) -> str:
         """The connectors and groups with how many tools each has."""
@@ -205,4 +219,4 @@ class ToolCatalogue:
         return [f"{'.'.join(map(str, error.path)) or 'arguments'}: {error.message[:200]}" for error in errors[:_MAX_PROBLEMS]]
 
 
-__all__ = ["BUILTIN_GROUPS", "BuiltinGroup", "Source", "ToolCatalogue", "one_line"]
+__all__ = ["BUILTIN_GROUPS", "BuiltinGroup", "Source", "ToolCatalogue", "absent_group", "one_line"]

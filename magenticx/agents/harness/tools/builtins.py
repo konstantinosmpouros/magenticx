@@ -8,7 +8,7 @@ Agents tab is not where their presence is decided either.
 
 That is why a builtin's approval is configurable and its enablement never is —
 with one exception: the **UX tools** (``ask_user``, ``present_artifact``,
-``write_todos``, ``render_chart`` and the canvas tools) never ask, in any mode:
+``write_todos``, ``render_chart``, ``notify_user`` and the canvas tools) never ask, in any mode:
 they only help the person follow the run, and ``ask_user`` *is* the human step,
 so an approval in front of it would ask twice.
 
@@ -163,6 +163,9 @@ BUILTIN_TOOLS: tuple[BuiltinTool, ...] = (
     BuiltinTool("present_artifact", "Output", availability=Availability.CONVERSATION, category=ToolCategory.UX),
     BuiltinTool("create_skill", "Skills", hitl_default=True, category=ToolCategory.CHANGE),
     BuiltinTool("ask_user", "Interaction", availability=Availability.CONVERSATION, category=ToolCategory.UX),
+    # A notification on the user's own phone: a chat or a scheduled run, when the
+    # bridge says so. It informs the person and changes nothing, so it never asks.
+    BuiltinTool("notify_user", "Interaction", availability=Availability.CONVERSATION, category=ToolCategory.UX),
     # The canvas comment tools (plan 44 v2): attached only when the
     # conversation has a canvas document (a per-run fact the catalog cannot
     # know, so it lists them under the conversation gate). Not gated by
@@ -215,11 +218,11 @@ def locked_gates() -> dict[str, bool]:
 
 #: Tools only the main agent has: only it talks to the person, so only it asks
 #: them a question (sub-agents are built without ``ask_user``,
-#: ``deep_agent.tools.without_ask_user``) or acts on their conversations (a
-#: background task's context never says it may).
+#: ``deep_agent.tools.without_ask_user``), acts on their conversations or
+#: notifies them (a background task's context never says it may).
 MAIN_ONLY_TOOLS: frozenset[str] = frozenset(
     {"ask_user", "start_conversation", "list_conversations", "rename_conversations", "pin_conversations",
-     "archive_conversations", "user_setup"}
+     "archive_conversations", "user_setup", "notify_user"}
 )
 
 

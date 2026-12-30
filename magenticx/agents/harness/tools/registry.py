@@ -52,6 +52,7 @@ from harness.tools.conversations.client import ConversationCaller
 from harness.tools.create_skill import build_create_skill_tool
 from harness.tools.forget import build_forget_tool
 from harness.tools.memory_search import build_memory_search_tool
+from harness.tools.notify_user import NOTIFY_USER_TOOL_NAME, build_notify_user_tool
 from harness.tools.present_artifact import build_present_artifact_tool
 from harness.tools.remember import build_remember_tool
 from harness.tools.user_guide import USER_GUIDE_TOOL_NAME, build_user_guide_tool
@@ -102,6 +103,10 @@ class NativeToolContext:
     # (plan 57): a chat with them, not private, not a trial. It checks again on
     # every call.
     manage_conversations: bool = False
+    # The bridge lets this run's agent notify its user's phone: a chat with them
+    # or a schedule's run, never a workflow's step or a trial. It checks again on
+    # every call, and counts them.
+    notify_user: bool = False
 
     @property
     def comments_available(self) -> bool:
@@ -117,6 +122,16 @@ class NativeToolContext:
         if not (self.manage_conversations and self.interactive and self.conversation_id and self.run_id):
             return None
         if self.async_task_id:
+            return None
+        return ConversationCaller(user_id=self.user_id, conversation_id=self.conversation_id, run_id=self.run_id)
+
+    @cached_property
+    def notify_caller(self) -> ConversationCaller | None:
+        """What ``notify_user`` calls the bridge with; None where the run may not have it.
+
+        Unlike the conversation tools, a schedule's run has it: nobody is watching that one.
+        """
+        if not (self.notify_user and self.conversation_id and self.run_id) or self.async_task_id:
             return None
         return ConversationCaller(user_id=self.user_id, conversation_id=self.conversation_id, run_id=self.run_id)
 
@@ -180,6 +195,10 @@ def register_native_tool(defn: NativeToolDef) -> NativeToolDef:
 #                            the approval mode decides whether they ask.
 #   user_guide             → always, where the image has the guide; a read.
 #   user_setup             → the conversation tools' gate; a read.
+#   notify_user            → attached where the bridge says so (``notify_user``:
+#                            a chat or a scheduled run) and the run is not a
+#                            background task; never asks (the bridge allows 3
+#                            for each answer, and only the user's own phone rings).
 
 register_native_tool(
     NativeToolDef(
@@ -402,6 +421,17 @@ register_native_tool(
         description="See the user's connectors, schedules, workflows, agents and providers. Read only.",
         auto_attach=True,
         builder=lambda ctx: build_user_setup_tool(ctx.conversation_caller) if ctx.conversation_caller else None,
+    )
+)
+
+# A notification on the user's own phone. Not HITL-gated: it reaches nobody else,
+# the bridge limits it, and in a scheduled run nobody is there to approve it.
+register_native_tool(
+    NativeToolDef(
+        name=NOTIFY_USER_TOOL_NAME,
+        description="Send the user a short notification on their phone, while the agent works.",
+        auto_attach=True,
+        builder=lambda ctx: build_notify_user_tool(ctx.notify_caller) if ctx.notify_caller else None,
     )
 )
 

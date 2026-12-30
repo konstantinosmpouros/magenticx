@@ -33,7 +33,7 @@ decides, so a server is never more or less careful than the mode the person
 picked.
 
 The **UX tools** (``ask_user``, ``present_artifact``, ``write_todos``,
-``render_chart``, the canvas tools) never ask, in any mode — ``ask_user`` is
+``render_chart``, ``notify_user``, the canvas tools) never ask, in any mode — ``ask_user`` is
 itself a question, and a question cannot need approval. The per-tool
 **Ask first** gates count only in ``ask_selected``: they are that mode's
 "selected tools". In ``ask_changes`` the mode alone decides, so one switch

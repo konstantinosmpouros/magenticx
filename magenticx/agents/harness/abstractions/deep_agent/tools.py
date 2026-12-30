@@ -98,6 +98,9 @@ class ToolsMixin:
         * the conversation tools (plan 57: start one, list, rename, pin,
           archive) need ``manage_conversations`` in the context, which the
           bridge sends only for a chat where the agent may act on them.
+        * ``notify_user`` (a notification on the user's phone) needs
+          ``notify_user`` in the context, which the bridge sends for a chat
+          and for a schedule's run.
         """
         ctx = self.context or {}
         user_id = ctx.get("user_id")
@@ -124,6 +127,7 @@ class ToolsMixin:
                 has_canvas_documents=self.has_canvas_documents,
                 comment_writes=self.comment_writes,
                 manage_conversations=ctx.get("manage_conversations") is True,
+                notify_user=ctx.get("notify_user") is True,
             )
         )
 
