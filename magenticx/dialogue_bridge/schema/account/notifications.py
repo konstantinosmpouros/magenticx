@@ -44,7 +44,7 @@ class NotificationSettingsIn(BaseModel):
     questions: Optional[StrictBool] = None
     schedules: Optional[StrictBool] = None
     workflows: Optional[StrictBool] = None
-    agents: Optional[StrictBool] = None
+    agents: StrictBool | None = None
 
 
 class PhoneOut(BaseModel):
