@@ -3,6 +3,7 @@
 * **Status consumer** — consumer group ``bridge`` on ``tasks:status``: each
   entry is mirrored into ``conversation_tasks`` and announced on its
   conversation channel (engine/inference/tasks/tasks.py ``apply_status_entry``).
+  A ``TASK_ACTIVITY`` entry (what a running task does now) is only announced.
 * **Outbox consumer** — the same group on ``tasks:outbox``: each entry wakes
   the orchestrator (engine/inference/tasks/wakeups.py ``handle_outbox_item``), in its own
   task so a 429 backoff never stalls the stream; at most
@@ -34,7 +35,8 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from core.logging import get_logger
 from core.settings import settings
-from schema import OutboxItem, TaskStatusEntry
+from schema import OutboxItem, TaskActivityEntry, TaskStatusEntry
+from engine.inference.channel import publish_task_activity
 from engine.inference.tasks.tasks import AgentsTaskError, apply_status_entry
 from engine.inference.tasks.streams import OUTBOX_STREAM, STATUS_STREAM, StreamEntry, consumer_name, task_streams
 from engine.inference.tasks.wakeups import handle_outbox_item, reconcile_once
@@ -49,6 +51,9 @@ _ERROR_BACKOFF_SECONDS = 2.0
 async def handle_status_entry(entry_id: str, data: Any) -> bool:
     """Mirror one status entry. True = ack it; False = leave it pending."""
     try:
+        if isinstance(data, dict) and data.get("event") == "TASK_ACTIVITY":
+            await publish_task_activity(TaskActivityEntry.model_validate(data))
+            return True
         entry = TaskStatusEntry.model_validate(data)
     except ValidationError:
         logger.warning("task_status_entry_invalid", "Dropped a malformed task status entry", entry_id=entry_id)

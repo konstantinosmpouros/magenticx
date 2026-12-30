@@ -30,8 +30,7 @@ normal pipeline, so it streams, persists and checkpoints like any other.
 
 The agents service is told the wake-up was handled (``POST /tasks/{id}/notified``)
 only once the run exists, or once the wake-up was deliberately skipped (the
-user stopped the task — plan 41 D8 —, the conversation is gone, a "Try it"
-trial, the account is being deleted, no branch to continue). Never on 409 or
+conversation is gone, a "Try it" trial, the account is being deleted, no branch to continue). Never on 409 or
 429: an unnotified row is what the safety nets look for.
 
 **When a run ends** (``on_run_finished``, registered with the run manager):
@@ -121,9 +120,6 @@ def _duration_ms(row: Optional[ConversationTaskTable], now: datetime) -> Optiona
 
 async def _wake_once(item: OutboxItem, session_factory: SessionFactory) -> tuple[WakeOutcome, Optional[InferenceRunOut]]:
     """One attempt at waking the orchestrator for ``item`` (see the module doc)."""
-    if item.cancelled_by_user:
-        # The user pressed Stop: they know already (D8).
-        return WakeOutcome.SKIPPED, None
     if item.message_id is not None and not await _still_unread(item):
         return WakeOutcome.SKIPPED, None
     async with session_factory() as db:
@@ -183,7 +179,7 @@ async def _wake_once(item: OutboxItem, session_factory: SessionFactory) -> tuple
                 "name": mirror.name if mirror is not None else (item.agent_slug or "task"),
                 "status": item.status or "running",
                 "duration_ms": _duration_ms(mirror, now) if item.kind == "settled" else None,
-                "text": item.message_text(),
+                "text": item.notice_text(),
                 "agent_kwargs": dict(item.notification.additional_kwargs),
             },
             created_at=now,

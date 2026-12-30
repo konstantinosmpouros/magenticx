@@ -21,6 +21,7 @@ from harness.async_tasks.notification import (
     build_notification,
     final_content,
     notification_payload,
+    report_of,
     text_preview,
 )
 from harness.async_tasks.payloads import jsonable, result_messages
@@ -154,6 +155,7 @@ class TaskSettlementMixin:
 
     async def outbox_item(self, task: Mapping[str, Any]) -> dict[str, Any]:
         """The ``OutboxItem`` (§14.2) for a settled depth-1 task."""
+        notification = notification_payload(await self.notification_for(task))
         return {
             "task_id": task["task_id"],
             "user_id": task["user_id"],
@@ -163,8 +165,8 @@ class TaskSettlementMixin:
             "agent_slug": task["agent_slug"],
             "interactive": bool(task.get("interactive", True)),
             "status": task["status"],
-            "cancelled_by_user": task.get("cancel_reason") == "user",
-            "notification": notification_payload(await self.notification_for(task)),
+            "report": report_of(notification["content"]),
+            "notification": notification,
         }
 
     async def pending_interrupts(self, task: Mapping[str, Any]) -> list[Any]:

@@ -21,6 +21,7 @@ python-multipart==0.0.31
 mcp==1.30.0
 langchain-mcp-adapters==0.1.13
 deepagents==0.7.34
+regex==2026.9.29  # searches with a time limit (harness/async_tasks/activity.py); also pulled in by tiktoken
 PyYAML==6.0.3  # directly used by the `remember` tool to (de)serialize memory entry yml
 starlette==1.3.1  # FastAPI 0.135.x allows Starlette 1.x (no upper cap since 0.133); 1.x is the first release patched for its advisories
 Pillow==13.0.0  # thumbnails for image tool results (harness/agui/previews.py); the model still gets the full image

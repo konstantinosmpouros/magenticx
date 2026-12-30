@@ -48,6 +48,8 @@ from schema import (
     QueuedMessageOut,
     QueueFrame,
     RunStartedFrame,
+    TaskActivityEntry,
+    TaskActivityFrame,
     TaskFrame,
     TaskOut,
 )
@@ -140,6 +142,12 @@ async def publish_task_frame(event: str, task: TaskOut) -> None:
     """A task's status change, as the conversation's tree should show it."""
     frame = TaskFrame(event=event, task=task).model_dump(mode="json")
     await conversation_channel.publish(task.conversation_id, frame)
+
+
+async def publish_task_activity(entry: TaskActivityEntry) -> None:
+    """What a running task does now, for its card on every screen with the conversation open."""
+    frame = TaskActivityFrame(task_id=entry.task_id, activity=entry.activity).model_dump(mode="json")
+    await conversation_channel.publish(entry.conversation_id, frame)
 
 
 async def publish_run_started(started: InferenceStartResponse, *, from_queue: bool = False) -> None:

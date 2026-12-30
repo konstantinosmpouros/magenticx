@@ -154,7 +154,6 @@ def _outbox(conv_id: str, user_id: str, **over) -> OutboxItem:
     item = {
         "task_id": "task-1", "user_id": user_id, "conversation_id": conv_id, "branch_thread_id": "T",
         "root_run_id": None, "agent_slug": "test-agent", "interactive": True, "status": "success",
-        "cancelled_by_user": False,
         "notification": {"content": [{"type": "text", "text": "researcher finished: 42"}],
                          "additional_kwargs": {"lc_source": "async_subagent", "task_id": "task-1"}},
     }
@@ -321,12 +320,13 @@ async def test_a_settled_task_wakes_the_orchestrator_on_its_own_branch(
         session_factory=session_factory)
     agents_service.on("POST", "/tasks/task-1/notified", httpx.Response(204))
 
-    outcome = await handle_outbox_item(_outbox(ids["conversation_id"], seeded_user.id), session_factory)
+    outcome = await handle_outbox_item(_outbox(ids["conversation_id"], seeded_user.id, report="It is 42."), session_factory)
 
     assert outcome is WakeOutcome.WOKEN
     assert len(launched) == 1
     async with session_factory() as s:
         notice = (await s.execute(select(MessageTable).where(MessageTable.kind == "task_notification"))).scalar_one()
+        assert notice.task_notice["text"] == "It is 42."
         # The user is on the edit branch (a2b is newer); the wake-up still goes to T.
         assert notice.parent_message_id == ids["a2"]
         assert (notice.sender, notice.content) == ("user", "researcher finished: 42")
@@ -379,23 +379,27 @@ async def test_a_run_cap_retries_then_defers(session_factory, seeded_user, seede
     assert agents_service.called("POST", "/tasks/task-1/notified") == []
 
 
-async def test_a_user_stop_never_wakes_but_is_marked_handled(
+async def test_a_user_stop_wakes_the_orchestrator(
     session_factory, seeded_user, seeded_agent, agents_service, launched
 ):
     ids = await _branchy_conversation(session_factory, seeded_user, seeded_agent)
     agents_service.on("POST", "/tasks/task-1/notified", httpx.Response(204))
-    item = _outbox(ids["conversation_id"], seeded_user.id, status="cancelled", cancelled_by_user=True)
-    assert await handle_outbox_item(item, session_factory) is WakeOutcome.SKIPPED
-    assert launched == []
+    agents_service.on("GET", "/tasks/task-1", httpx.Response(404))
+    item = _outbox(ids["conversation_id"], seeded_user.id, status="cancelled")
+    assert await handle_outbox_item(item, session_factory) is WakeOutcome.WOKEN
+    assert len(launched) == 1
+    async with session_factory() as s:
+        notice = await s.scalar(select(MessageTable).where(MessageTable.kind == "task_notification"))
+        assert notice.task_notice["status"] == "cancelled"
     assert len(agents_service.called("POST", "/tasks/task-1/notified")) == 1
 
 
 async def test_a_task_continued_after_a_user_stop_wakes_when_it_finishes(
     session_factory, seeded_user, seeded_agent, agents_service, launched
 ):
-    # The user stops it (no wake-up, marked handled); the orchestrator continues
-    # it with update_async_task; it finishes: that new outcome must wake the
-    # orchestrator — whether the "running again" entry arrives or is missed.
+    # The user stops it (the orchestrator is woken); it is continued with
+    # message_agent and finishes: that new outcome must wake the orchestrator
+    # again — whether the "running again" entry arrives or is missed.
     ids = await _branchy_conversation(session_factory, seeded_user, seeded_agent)
     conv_id = ids["conversation_id"]
     agents_service.on("POST", "/tasks/task-1/notified", httpx.Response(204))
@@ -406,9 +410,11 @@ async def test_a_task_continued_after_a_user_stop_wakes_when_it_finishes(
             {"event": event, "task": _task(conv_id, seeded_user.id, **over)}), session_factory=session_factory)
 
     await entry("TASK_SETTLED", status="cancelled", settled_at=stopped_at.isoformat() + "Z")
-    stop = _outbox(conv_id, seeded_user.id, status="cancelled", cancelled_by_user=True)
-    assert await handle_outbox_item(stop, session_factory) is WakeOutcome.SKIPPED
+    stop = _outbox(conv_id, seeded_user.id, status="cancelled")
+    assert await handle_outbox_item(stop, session_factory) is WakeOutcome.WOKEN
     async with session_factory() as s:
+        (await s.get(MessageTable, launched[0])).streaming_status = "completed"
+        await s.commit()
         assert (await s.get(ConversationTaskTable, "task-1")).notified_at is not None
 
     # The reopen entry is missed; only the new settle arrives.
@@ -418,14 +424,25 @@ async def test_a_task_continued_after_a_user_stop_wakes_when_it_finishes(
     async with session_factory() as s:
         assert (await s.get(ConversationTaskTable, "task-1")).notified_at is None
     assert await handle_outbox_item(_outbox(conv_id, seeded_user.id), session_factory) is WakeOutcome.WOKEN
-    assert len(launched) == 1
+    assert len(launched) == 2
+
+
+async def test_a_running_tasks_action_reaches_its_conversation_only():
+    entry = {"event": "TASK_ACTIVITY", "task_id": "task-1", "conversation_id": "conv-9",
+             "activity": {"kind": "tool", "name": "web_search", "args": {"query": "rome"}}}
+    assert await handle_status_entry("1-0", entry) is True
+    [frame] = await _channel("conv-9")
+    assert frame == {"type": "task_activity", "task_id": "task-1",
+                     "activity": {"kind": "tool", "name": "web_search", "args": {"query": "rome"}}}
+    # A malformed one is dropped, not tried again.
+    assert await handle_status_entry("2-0", {"event": "TASK_ACTIVITY", "task_id": "t"}) is True
 
 
 async def test_a_repeated_settle_announcement_stays_handled(
     session_factory, seeded_user, seeded_agent, agents_service
 ):
     # The agents service re-announces a stopped task's settle to book its usage:
-    # same settle time, so the user's Stop stays handled (no wake-up).
+    # same settle time, so the user's Stop stays handled (no second wake-up).
     ids = await _branchy_conversation(session_factory, seeded_user, seeded_agent)
     conv_id = ids["conversation_id"]
     agents_service.on("POST", "/tasks/task-1/notified", httpx.Response(204))
@@ -435,7 +452,7 @@ async def test_a_repeated_settle_announcement_stays_handled(
             conv_id, seeded_user.id, status="cancelled", settled_at=settled)}), session_factory=session_factory)
         if _ == 0:
             await handle_outbox_item(
-                _outbox(conv_id, seeded_user.id, status="cancelled", cancelled_by_user=True), session_factory)
+                _outbox(conv_id, seeded_user.id, status="cancelled"), session_factory)
     async with session_factory() as s:
         assert (await s.get(ConversationTaskTable, "task-1")).notified_at is not None
 
@@ -576,6 +593,9 @@ def test_a_share_never_carries_what_the_agents_wrote_each_other():
     notice = {"task_id": "t", "name": "r", "status": "running", "text": "secret", "agent_kwargs": {}}
     public = conversations_engine._public_task_notice(notice)
     assert public == {"task_id": "t", "name": "r", "status": "running", "duration_ms": None}
+    settled = {"type": "CUSTOM", "name": "TASK_SETTLED_INLINE", "value": {"task_id": "t", "status": "success", "text": "secret"}}
+    assert conversations_engine._public_events([settled])[0]["value"] == {"task_id": "t", "status": "success"}
+    assert settled["value"]["text"] == "secret"  # the owner's own row keeps it
 
 
 # ---------------------------------------------------------------------------

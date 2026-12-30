@@ -92,18 +92,20 @@ START_ASYNC_TASK_TOOL_NAME = "start_async_task"
 
 #: The two tools between agents (plan 56, ``harness.async_tasks.talk``).
 MESSAGE_AGENT_TOOL_NAME = "message_agent"
-CHECK_SESSION_TOOL_NAME = "check_session"
+CHECK_SUBAGENT_TOOL_NAME = "check_subagent"
 
 #: Deprecated gate keys a stored agent definition may still use, and the key
 #: they are rewritten to on load (``AgentSpec``): ``task`` was the blocking
-#: delegation tool, removed at plan 41's cut-over; the other two are deepagents'
-#: tools that ours replaced (plan 56). Stored per-user preferences were migrated
-#: by the bridge (``0046_async_tasks``, ``0096_agent_message_tools``); definitions
-#: are rewritten when read, so a gate an author set on an old name still gates.
+#: delegation tool, removed at plan 41's cut-over; the next two are deepagents'
+#: tools that ours replaced (plan 56), and ``check_session`` an earlier name of
+#: ours. Stored per-user preferences were migrated by the bridge
+#: (``0046_async_tasks``, ``0096_agent_message_tools``, ``0104_check_subagent``);
+#: definitions are rewritten when read, so a gate an author set on an old name still gates.
 DEPRECATED_GATE_KEYS: dict[str, str] = {
     "task": START_ASYNC_TASK_TOOL_NAME,
     "update_async_task": MESSAGE_AGENT_TOOL_NAME,
-    "check_async_task": CHECK_SESSION_TOOL_NAME,
+    "check_async_task": CHECK_SUBAGENT_TOOL_NAME,
+    "check_session": CHECK_SUBAGENT_TOOL_NAME,
 }
 
 #: deepagents' sandbox tool. Named once so the approval merge can force its
@@ -146,8 +148,8 @@ BUILTIN_TOOLS: tuple[BuiltinTool, ...] = (
     BuiltinTool(MESSAGE_AGENT_TOOL_NAME, "Delegation",
                 "Write to a sub-agent while it works, or put a finished one back to work. A sub-agent writes to the "
                 "agent that started it with the same tool.", category=ToolCategory.CHANGE),
-    BuiltinTool(CHECK_SESSION_TOOL_NAME, "Delegation",
-                "Look into a sub-agent's session: what it said, the tools it ran and what it is doing now."),
+    BuiltinTool(CHECK_SUBAGENT_TOOL_NAME, "Delegation",
+                "Look into a sub-agent's work: an overview of what it did, then any of it in full."),
     BuiltinTool("cancel_async_task", "Delegation", "Stop a background sub-agent.", category=ToolCategory.CHANGE),
     BuiltinTool("list_async_tasks", "Delegation", "List the background sub-agents and their status."),
     BuiltinTool("remember", "Memory", availability=Availability.USE_MEMORY, category=ToolCategory.CHANGE),
@@ -280,7 +282,7 @@ def resolve_availability(
 __all__ = [
     "BUILTIN_BY_NAME",
     "BUILTIN_TOOLS",
-    "CHECK_SESSION_TOOL_NAME",
+    "CHECK_SUBAGENT_TOOL_NAME",
     "MAIN_ONLY_TOOLS",
     "MESSAGE_AGENT_TOOL_NAME",
     "Availability",

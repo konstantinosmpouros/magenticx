@@ -168,14 +168,14 @@ def test_ask_changes_asks_for_changing_builtins_and_every_mcp_tool(ap):
     for name in ("write_file", "edit_file", "execute", "remember", "forget", "start_async_task",
                  "create_skill", "search", "drop_table"):
         assert _asks(policy, name, ap, "ask_changes"), name
-    for name in ("read_file", "ls", "glob", "grep", "view_image", "check_session", "search_past_conversations"):
+    for name in ("read_file", "ls", "glob", "grep", "view_image", "check_subagent", "search_past_conversations"):
         assert not _asks(policy, name, ap, "ask_changes"), name
     assert policy.decide("search", ap.Snapshot(mode=ap.ApprovalMode.ASK_CHANGES)) == (True, "mcp_tool")
 
 
 def test_always_ask_asks_for_everything_but_the_ux_tools(ap):
     policy = _policy(ap, tools=_MCP_TOOLS, approvals={"read_file": False, "search": False})
-    for name in ("read_file", "ls", "write_file", "execute", "check_session", "search", "drop_table"):
+    for name in ("read_file", "ls", "write_file", "execute", "check_subagent", "search", "drop_table"):
         assert _asks(policy, name, ap, "always_ask"), name
     for name in ("ask_user", "present_artifact", "write_todos", "render_chart", "add_comment"):
         assert not _asks(policy, name, ap, "always_ask"), name

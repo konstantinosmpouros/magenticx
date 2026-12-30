@@ -558,8 +558,8 @@ async def _task_action(db: AsyncSession, user_id: str, task_id: str, suffix: str
 
 
 async def cancel_task_for_user(db: AsyncSession, user_id: str, task_id: str) -> TaskOut:
-    """The Stop button: cancel the task and its whole subtree. A stop by the
-    user does not wake the orchestrator (plan 41 D8)."""
+    """The Stop button: cancel the task and its whole subtree. Its
+    settle wakes the orchestrator as any other does, to go on without it."""
     task = await _task_action(db, user_id, task_id, "/cancel", {"reason": "user"})
     logger.info("task_cancel_requested", "Background task stop requested", task_id=task_id)
     return task

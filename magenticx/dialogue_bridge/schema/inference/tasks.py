@@ -127,6 +127,27 @@ class TaskStatusEntry(BaseModel):
     task: TaskOut
 
 
+class TaskActivity(BaseModel):
+    """What a running task does now: its latest tool call, or that it writes.
+
+    The arguments only name the action on screen; the agents service has cut
+    them short.
+    """
+    model_config = ConfigDict(extra="ignore")
+
+    kind: Literal["tool", "writing"]
+    name: str = Field("", max_length=_NAME_MAX)
+    args: dict[str, Any] = Field(default_factory=dict)
+
+
+class TaskActivityEntry(BaseModel):
+    """One ``tasks:status`` stream entry about what a task does, not about its status."""
+    event: Literal["TASK_ACTIVITY"]
+    task_id: str = Field(..., min_length=1, max_length=_ID_MAX)
+    conversation_id: str = Field(..., min_length=1, max_length=_ID_MAX)
+    activity: TaskActivity
+
+
 class TaskNotification(BaseModel):
     """The HumanMessage the agents service built for the orchestrator: a settled
     task's notification, or a message from a task (plan 56)."""
@@ -157,7 +178,8 @@ class OutboxItem(BaseModel):
     agent_slug: Optional[str] = Field(None, max_length=_NAME_MAX)
     interactive: bool = True
     status: Optional[Literal["success", "error", "cancelled"]] = None
-    cancelled_by_user: bool = False
+    #: What a task that succeeded reported, in its own words.
+    report: Optional[str] = None
     notification: TaskNotification = Field(default_factory=TaskNotification)
 
     @model_validator(mode="after")
@@ -166,10 +188,13 @@ class OutboxItem(BaseModel):
             raise ValueError("a settled item needs its status, a message its message_id")
         return self
 
-    def message_text(self) -> Optional[str]:
-        """What the task wrote, for the notice row; None for a settle."""
+    def notice_text(self) -> Optional[str]:
+        """The task's own words for the notice row: its message, or its report
+        (None: it failed, was stopped, or an older agents service sent it)."""
+        if self.kind == "settled":
+            return self.report
         data = self.notification.additional_kwargs.get("lc_data")
-        text = data.get("text") if self.kind != "settled" and isinstance(data, dict) else None
+        text = data.get("text") if isinstance(data, dict) else None
         return text if isinstance(text, str) else None
 
     def notification_text(self) -> str:
@@ -225,6 +250,13 @@ class TaskFrame(BaseModel):
     type: Literal["task"] = "task"
     event: TaskStatusEvent
     task: TaskOut
+
+
+class TaskActivityFrame(BaseModel):
+    """What a running task does now, for its card's line. Live only: never stored."""
+    type: Literal["task_activity"] = "task_activity"
+    task_id: str
+    activity: TaskActivity
 
 
 class RunStartedFrame(BaseModel):

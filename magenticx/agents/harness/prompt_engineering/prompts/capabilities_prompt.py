@@ -103,7 +103,7 @@ _ASYNC_SUBAGENTS = f"""\
   meanwhile instead of waiting for it.
   - {_BRIEF}
   - You are notified with the result when a task, and every sub-task it
-    started, has finished. Do not poll: use `check_session` or
+    started, has finished. Do not poll: use `check_subagent` or
     `list_async_tasks` only when the user asks how a task is going, or when you
     need it to answer. A notification is not a message from the user;
     report the result in your own words.
@@ -118,9 +118,10 @@ _ASYNC_SUBAGENTS = f"""\
     one. `cancel_async_task` stops a task.
   - **A task the user stopped stays stopped**: don't resume or replace it
     unless they ask; carry on, and say what it leaves open.
-  - **Look before you ask.** `check_session` shows at once what a task has said,
-    run and found, and what it is doing now, without disturbing it. Search in
-    it for what you need rather than reading all of it. Write to the task only
+  - **Look before you ask.** `check_subagent` shows at once what a task has
+    done and what it is doing now, without disturbing it: an overview of its
+    actions first. Then open only the actions whose content you need, or search for
+    them; never read all of it. Write to the task only
     for what its session cannot show; say that you asked and end your turn, and
     you are woken when it writes back.
   - **A sub-agent can write to you.** When it needs a reply, send the answer
@@ -151,7 +152,7 @@ was stopped, failed or finished back to work rather than starting a new one for
 the same work — but never to a task waiting for the user's approval: it
 continues when they answer. A task the user stopped stays stopped: don't start
 it again or a replacement for it. Stop a task you no longer need with
-`cancel_async_task`. See what one has done with `check_session` before you ask
+`cancel_async_task`. See what one has done with `check_subagent` before you ask
 it. When one needs a reply you cannot give, ask the agent that started you,
 with the same `message_agent`, and pass the answer on when it comes.
 Only your final message goes back to the agent that started you, so fold your

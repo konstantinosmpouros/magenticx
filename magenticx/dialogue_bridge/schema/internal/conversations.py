@@ -1,6 +1,7 @@
 """Internal (agents → bridge) shapes for a conversation: its uploads (plan 36),
 the message the user sent while a run works (steering, SSE plan phase 5), and
 what an agent does with its user's conversations (plan 57)."""
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -62,9 +63,24 @@ class StartedConversationOut(BaseModel):
     title: str
 
 
+#: Where a conversation stands: it works on its own, it is stopped on something
+#: only the user can answer, or it has an answer they have not seen.
+AgentConversationState = Literal["working", "waiting", "unread"]
+
+
 class AgentConversationsIn(AgentCallIn):
-    """``list_conversations``: words to look for, the archive or the sidebar, a page."""
+    """``list_conversations``: what to look for, and a page. Everything given must hold together."""
     words: str = Field("", max_length=200)
+    #: Words of the name of an agent that answered in it.
+    agent: str = Field("", max_length=200)
+    #: Days in the user's own time zone, both included.
+    from_date: date | None = None
+    to_date: date | None = None
+    #: Which of its dates the days are about; the list is in the same order.
+    date_of: Literal["last_used", "created"] = "last_used"
+    state: AgentConversationState | None = None
+    pinned: bool | None = None
+    nested: bool | None = None
     archived: bool = False
     page: int = Field(1, ge=1, le=1000)
 
@@ -73,8 +89,12 @@ class AgentConversationOut(BaseModel):
     """A conversation as an agent sees it: never its content."""
     id: str
     title: str
-    created_at: UTCDateTime
-    last_used_at: UTCDateTime
+    #: The agent it is with.
+    agent: str | None = None
+    state: AgentConversationState | None = None
+    #: The user's own days.
+    created_on: date
+    last_used_on: date
     pinned: bool
     archived: bool
     #: The conversation it is nested under.

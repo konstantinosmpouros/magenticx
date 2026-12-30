@@ -32,6 +32,7 @@ from schema import (
 from engine.account.setup_overview import setup_for_agent
 from engine.conversations.live_rows import tell_screens
 from engine.inference.channel import publish_conversations
+from engine.inference.runs.manager import inference_run_manager
 from engine.inference.started_conversations import start_conversation
 from engine.inference.steering import claim_interjection
 from engine.conversations.manage import calling_run, change_for_agent, list_for_agent
@@ -129,9 +130,7 @@ async def listConversationsForAgent(
 ) -> AgentConversationsOut:
     set_context(user_id=body.user_id, conversation_id=conversation_id)
     await calling_run(db, body.user_id, conversation_id, body.run_id)
-    return await list_for_agent(
-        db, body.user_id, conversation_id, words=body.words, archived=body.archived, page=body.page
-    )
+    return await list_for_agent(db, body.user_id, conversation_id, body, paused_runs=inference_run_manager.paused_run_ids())
 
 
 @router.post(

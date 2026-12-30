@@ -345,6 +345,7 @@ The `conversations ↔ messages` cross-FK cycle is resolved via `use_alter` in t
 | `0101_connector_activity` | `connector_activity`: what an answer or a background task did with each connector, for "Recent activity" on its page ([connectors](../flows/connectors.md)) |
 | `0102_outlook_connector` | Outlook's catalogue entry, on our own server in `mcp_servers`, with its reviewed profile ([connectors](../flows/connectors.md)) |
 | `0103_remove_slack` | Slack leaves the catalogue: it never had an app to sign in with |
+| `0104_check_subagent` | Data only: stored approval choices follow `check_session` to its new name, `check_subagent` |
 
 Partial/`postgresql_where` and pgvector-opclass indexes are always hand-written (autogenerate blind spots). **No inference-run table exists** — the run is the `messages.streaming_*` columns, present since the baseline.
 

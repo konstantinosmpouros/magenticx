@@ -244,9 +244,11 @@ class AGUIEmitter:
         value = payload.model_dump(exclude_defaults=True) | {"name": name, "description": description}
         return self.custom(TASK_LAUNCHED_EVENT_TYPE, value, namespace)
 
-    def task_settled_inline(self, *, task_id: str, name: str, status: str, namespace: str | None = None) -> Event:
+    def task_settled_inline(self, *, task_id: str, name: str, status: str, text: str | None = None,
+                            namespace: str | None = None) -> Event:
         """A task's result was pulled into this busy run."""
-        return self.custom(TASK_SETTLED_INLINE_EVENT_TYPE, TaskSettledInlineEvent(task_id=task_id, name=name, status=status), namespace)
+        payload = TaskSettledInlineEvent(task_id=task_id, name=name, status=status, text=text)
+        return self.custom(TASK_SETTLED_INLINE_EVENT_TYPE, payload.model_dump(exclude_none=True), namespace)
 
     def task_message(self, value: dict[str, Any], *, namespace: str | None = None) -> Event:
         """A message from an agent one step away entered this run."""

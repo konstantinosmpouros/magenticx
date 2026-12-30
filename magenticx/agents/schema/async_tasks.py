@@ -70,7 +70,8 @@ class OutboxItem(BaseModel):
     agent_slug: str
     interactive: bool = True
     status: Literal["success", "error", "cancelled"] | None = None
-    cancelled_by_user: bool = False
+    #: What a task that succeeded reported, in its own words, for the user's screen.
+    report: str | None = None
     notification: TaskNotification
 
 

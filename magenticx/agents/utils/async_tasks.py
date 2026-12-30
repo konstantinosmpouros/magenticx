@@ -307,7 +307,7 @@ async def tasks_message_notified(message_id: str, body: TaskMessageNotifiedIn) -
 
 
 async def tasks_cancel(task_id: str, body: TaskCancelIn) -> TaskOut:
-    """The Stop button: the task and its subtree (D8: the orchestrator is not woken)."""
+    """The Stop button: the task and its subtree. What started it is told, and goes on without it."""
     runner = get_task_runner()
     task = await _users_task(runner, task_id, body.user_id)
     await runner.cancel(task["task_id"], body.reason)

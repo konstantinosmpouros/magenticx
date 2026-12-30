@@ -1,7 +1,7 @@
 """Stopping, resuming and recovering background tasks (plan 41 §3.8, §3.9).
 
 Part of :class:`harness.async_tasks.runner.TaskRunner`: a stop cancels a task
-and its whole subtree (and, from the user, wakes nobody — D8); an approval
+and its whole subtree (and, from the user, tells what started it); an approval
 answer resumes a waiting task with ``Command(resume=...)``; startup recovery
 turns the runs a restart cut into errors and settles their tasks without
 waking them.
@@ -40,8 +40,8 @@ class TaskControlMixin:
         """Stop a task and its whole subtree (§3.9). Returns how many were stopped.
 
         ``reason``: ``parent`` (its parent's ``cancel_async_task``; the parent
-        knows), ``user`` (the Stop button; D8: the orchestrator is not woken,
-        the outbox item says ``cancelled_by_user``), ``scope`` (conversation
+        knows), ``user`` (the Stop button: its parent, at any depth, is told
+        as of any settled task, so it goes on without it), ``scope`` (conversation
         delete, account purge; nobody is told).
         """
         cancelled = 0
@@ -64,33 +64,8 @@ class TaskControlMixin:
         logger.info("async_task_cancelled", "Background task stopped with its subtree", task_id=task_id,
                     reason=reason, cancelled=cancelled)
         if reason == "user" and cancelled:
-            stopped = await self.store.get_task(task_id)
-            if stopped is not None and stopped.get("parent_task_id"):
-                await self._user_stopped_child(stopped["parent_task_id"], task_id)
-            else:
-                await self._notify_parent(task_id)
+            await self._notify_parent(task_id)
         return cancelled
-
-    async def _user_stopped_child(self, parent_id: str, child_id: str) -> None:
-        """The user stopped a nested task: D8 at every depth, nobody is woken.
-
-        Woken with the stop, the parent would carry on and could start the
-        task again (and then wake the orchestrator). Instead the stop counts
-        as delivered, and a parent with nothing else working and no run of
-        its own settles with what it has — which, as any finished task, tells
-        its own parent.
-        """
-        await self.store.mark_notified(child_id)
-        follow_up: Callable[[], Awaitable[None]] | None = None
-        async with self._lock(parent_id):
-            parent = await self.store.get_task(parent_id)
-            if parent is None or parent["status"] in SETTLED_STATUSES or parent_id in self._active:
-                return  # a running parent reads the stop on its next step
-            if parent["status"] != "waiting_children":
-                return
-            follow_up = await self._evaluate(parent)
-        if follow_up is not None:
-            await follow_up()
 
     async def resume(self, task: Mapping[str, Any], decisions: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
         """Answer a waiting task's approval (§3.8): a ``resume`` run with ``Command(resume=...)``.

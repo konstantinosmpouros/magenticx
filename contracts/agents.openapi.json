@@ -9071,10 +9071,16 @@
             ],
             "title": "Status"
           },
-          "cancelled_by_user": {
-            "type": "boolean",
-            "title": "Cancelled By User",
-            "default": false
+          "report": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report"
           },
           "notification": {
             "$ref": "#/components/schemas/TaskNotification"

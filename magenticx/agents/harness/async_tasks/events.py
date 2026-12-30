@@ -5,7 +5,8 @@ Three kinds of stream, each entry one field ``data`` holding JSON:
 * ``task:{task_id}:events`` — the task's AG-UI events, exactly as the
   normalizer emits them for a top-level run; expires after the task settles;
 * ``tasks:status`` — ``{"event": TASK_STARTED|TASK_STATUS|TASK_SETTLED, "task": TaskOut}``
-  on every status change;
+  on every status change, and ``{"event": TASK_ACTIVITY, "task_id", "conversation_id",
+  "activity"}`` when a running task starts another action (``current_action``);
 * ``tasks:outbox`` — an ``OutboxItem`` when a depth-1 task's subtree settles.
 
 Redis is the doorbell, never the record: the task row is durable and the
@@ -21,6 +22,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 
@@ -131,6 +133,15 @@ class TaskStreamPublisher:
         await self._xadd(
             STATUS_STREAM, {"event": event, "task": task}, settings.async_tasks.streams_maxlen,
             log_event="task_status_write_failed", task_id=task.get("task_id"),
+        )
+
+    async def activity(self, task: Mapping[str, Any], activity: dict[str, Any]) -> None:
+        """One ``tasks:status`` entry: what a running task does now (its card's line)."""
+        await self._xadd(
+            STATUS_STREAM,
+            {"event": "TASK_ACTIVITY", "task_id": task["task_id"], "conversation_id": task["conversation_id"],
+             "activity": activity},
+            settings.async_tasks.streams_maxlen, log_event="task_activity_write_failed", task_id=task["task_id"],
         )
 
     async def outbox(self, item: dict[str, Any]) -> None:

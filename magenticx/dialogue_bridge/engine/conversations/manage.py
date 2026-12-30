@@ -10,28 +10,40 @@ changes nothing: what was approved is what is done.
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, status
-from sqlalchemy import exists, func, or_, select, update
+from sqlalchemy import ColumnElement, and_, case, exists, func, not_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from core.database import ConversationTable, MessageTable, UserPreferencesTable, UserTable
+from core.database import (
+    TASK_SETTLED_STATUSES,
+    ConversationTable,
+    ConversationTaskTable,
+    MessageTable,
+    UserPreferencesTable,
+    UserTable,
+)
 from core.settings import settings
 from engine.agents.catalog import get_agent_by_id, is_hidden_agent
 from engine.conversations.search import build_like_pattern, clean_search_query, in_sight
 from engine.inference.runs.decisions import run_is_interactive
 from schema import (
     AgentConversationOut,
+    AgentConversationsIn,
     AgentConversationsOut,
+    AgentConversationState,
     ConversationChangeIn,
     ConversationsChangeIn,
     ConversationsChangeOut,
     SkippedChangeOut,
 )
+from schema.base import known_time_zone
 
 #: One page of ``list_conversations``; also the most one call may change.
 PAGE_SIZE = 50
@@ -86,25 +98,69 @@ def _users_own(user_id: str) -> tuple:
     )
 
 
-def _for_agent(row: ConversationTable, current_id: str) -> AgentConversationOut:
+def _for_agent(
+    row: ConversationTable, current_id: str, zone: tzinfo, state: AgentConversationState | None = None
+) -> AgentConversationOut:
     """A conversation as an agent sees it."""
+    def day(value: datetime) -> date:
+        return value.replace(tzinfo=value.tzinfo or timezone.utc).astimezone(zone).date()
+
     return AgentConversationOut(
-        id=row.id, title=title_of(row), created_at=row.created_at, last_used_at=row.updated_at,
+        id=row.id, title=title_of(row), agent=row.agent_name, state=state,
+        created_on=day(row.created_at), last_used_on=day(row.updated_at),
         pinned=row.is_pinned, archived=row.is_archived, nested_under=row.nested_parent_id,
         current=row.id == current_id,
     )
 
 
+async def _zone_of(db: AsyncSession, user_id: str) -> tzinfo:
+    """The user's last known time zone: "yesterday" is theirs."""
+    name = known_time_zone(await db.scalar(select(UserTable.time_zone).where(UserTable.id == user_id)))
+    return ZoneInfo(name) if name else timezone.utc
+
+
+def _start_of(day: date, zone: tzinfo) -> datetime:
+    """When ``day`` begins for the user, as the database keeps time (UTC, no zone)."""
+    return datetime.combine(day, time.min, tzinfo=zone).astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def _said_in(*conditions: Any) -> ColumnElement[bool]:
+    return exists().where(MessageTable.conversation_id == ConversationTable.id, *conditions)
+
+
+def _in_state(paused_runs: Sequence[str]) -> dict[AgentConversationState, ColumnElement[bool]]:
+    """What makes a conversation working, waiting for the user, or unread; at most one holds."""
+    def task(*conditions: Any) -> ColumnElement[bool]:
+        return exists().where(ConversationTaskTable.conversation_id == ConversationTable.id, *conditions)
+
+    waiting = task(ConversationTaskTable.status == "waiting")
+    if paused_runs:
+        waiting = or_(waiting, _said_in(MessageTable.id.in_(paused_runs)))
+    busy = or_(
+        _said_in(MessageTable.streaming_status.in_(_ACTIVE)),
+        task(ConversationTaskTable.status.not_in(TASK_SETTLED_STATUSES)),
+    )
+    return {
+        "waiting": waiting,
+        "working": and_(busy, not_(waiting)),
+        "unread": and_(ConversationTable.is_unread.is_(True), not_(busy), not_(waiting)),
+    }
+
+
 async def list_for_agent(
-    db: AsyncSession, user_id: str, conversation_id: str, *, words: str, archived: bool, page: int
+    db: AsyncSession, user_id: str, conversation_id: str, asked: AgentConversationsIn, *,
+    paused_runs: Sequence[str] = (),
 ) -> AgentConversationsOut:
     """One page of the user's conversations, most recent first: titles and dates, never content.
 
     ``words`` looks in the titles; in the messages too only when the user lets
-    their agents search past conversations.
+    their agents search past conversations. ``paused_runs``: the answers that
+    wait for their user now, which only the run manager knows.
     """
-    where = [*_users_own(user_id), ConversationTable.is_archived.is_(True) if archived else in_sight()]
-    query = clean_search_query(words)
+    zone = await _zone_of(db, user_id)
+    states = _in_state(paused_runs)
+    where = [*_users_own(user_id), ConversationTable.is_archived.is_(True) if asked.archived else in_sight()]
+    query = clean_search_query(asked.words)
     if query:
         pattern = build_like_pattern(query)
         matches = [ConversationTable.title.ilike(pattern, escape="\\")]
@@ -112,26 +168,44 @@ async def list_for_agent(
             select(UserPreferencesTable.search_past_convs).where(UserPreferencesTable.user_id == user_id)
         )
         if searchable:
-            matches.append(exists().where(
-                MessageTable.conversation_id == ConversationTable.id,
-                MessageTable.content.ilike(pattern, escape="\\"),
-            ))
+            matches.append(_said_in(MessageTable.content.ilike(pattern, escape="\\")))
         where.append(or_(*matches))
+    agent = clean_search_query(asked.agent)
+    if agent:
+        # Its agent can change on the way, so any that answered in it counts.
+        pattern = build_like_pattern(agent)
+        where.append(or_(
+            ConversationTable.agent_name.ilike(pattern, escape="\\"),
+            _said_in(MessageTable.agent_name.ilike(pattern, escape="\\")),
+        ))
+    dated = ConversationTable.created_at if asked.date_of == "created" else ConversationTable.updated_at
+    if asked.from_date:
+        where.append(dated >= _start_of(asked.from_date, zone))
+    if asked.to_date and asked.to_date < date.max:
+        where.append(dated < _start_of(asked.to_date + timedelta(days=1), zone))
+    if asked.pinned is not None:
+        where.append(ConversationTable.is_pinned.is_(asked.pinned))
+    if asked.nested is not None:
+        parent = ConversationTable.nested_parent_id
+        where.append(parent.is_not(None) if asked.nested else parent.is_(None))
+    if asked.state:
+        where.append(states[asked.state])
     total = await db.scalar(select(func.count()).select_from(ConversationTable).where(*where)) or 0
+    stands = case(*((condition, name) for name, condition in states.items()), else_=None)
     rows = (
         await db.execute(
-            select(ConversationTable)
+            select(ConversationTable, stands)
             .where(*where)
-            .order_by(ConversationTable.updated_at.desc(), ConversationTable.id)
-            .offset((page - 1) * PAGE_SIZE)
+            .order_by(dated.desc(), ConversationTable.id)
+            .offset((asked.page - 1) * PAGE_SIZE)
             .limit(PAGE_SIZE)
         )
-    ).scalars().all()
+    ).all()
     return AgentConversationsOut(
         total=total,
-        page=page,
+        page=asked.page,
         pages=max(1, -(-total // PAGE_SIZE)),
-        conversations=[_for_agent(row, conversation_id) for row in rows],
+        conversations=[_for_agent(row, conversation_id, zone, state) for row, state in rows],
     )
 
 
@@ -203,8 +277,9 @@ async def change_for_agent(
     await db.commit()
     rows = await _reload(db, changes.touched)
     by_id = {row.id: row for row in rows}
+    zone = await _zone_of(db, user_id)
     done = [
-        _for_agent(by_id[item.id], conversation_id) for item in change.conversations if item.id in by_id
+        _for_agent(by_id[item.id], conversation_id, zone) for item in change.conversations if item.id in by_id
     ]
     return ConversationsChangeOut(done=done, skipped=changes.skipped), rows
 

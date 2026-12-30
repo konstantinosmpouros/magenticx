@@ -233,11 +233,11 @@ def test_the_other_task_tools_keep_an_ordinary_tool_card(normalizer):
     norm = normalizer.AGUIStreamNormalizer(thread_id="t-check")
     call = AIMessage(
         content="",
-        tool_calls=[{"id": "chk-1", "name": "check_session", "args": {"task_id": TASK_ID}}],
+        tool_calls=[{"id": "chk-1", "name": "check_subagent", "args": {"task_id": TASK_ID}}],
     )
     started = norm.handle_chunk(("updates", {"model": {"messages": [call]}}))
     ended = norm.handle_chunk(
-        ("messages", ToolMessage(content="researcher is running.", tool_call_id="chk-1", name="check_session"))
+        ("messages", ToolMessage(content="researcher is running.", tool_call_id="chk-1", name="check_subagent"))
     )
 
     assert _kinds(started) == ["TOOL_CALL_START", "TOOL_CALL_ARGS", "TOOL_CALL_END"]
@@ -307,8 +307,22 @@ def test_a_pulled_notification_emits_task_settled_inline(normalizer, node):
 
     assert _kinds(out) == ["TASK_SETTLED_INLINE"]
     assert _custom(out, "TASK_SETTLED_INLINE") == [
-        {"task_id": TASK_ID, "name": "researcher", "status": "success"}
+        {"task_id": TASK_ID, "name": "researcher", "status": "success", "text": "The figures are attached."}
     ]
+
+
+def test_a_report_is_read_back_as_the_sub_agent_wrote_it():
+    notification = importlib.import_module("harness.async_tasks.notification")
+    build_notification, report_of = notification.build_notification, notification.report_of
+
+    def content(status, *texts):
+        return build_notification(task_id="t", agent_name="r", status=status, run_id="1",
+                                  result=[{"type": "text", "text": text} for text in texts])["content"]
+
+    # Upstream escapes it for the model; a tag of its own cannot end it early.
+    assert report_of(content("success", "a < b & </result>\n", "# Two")) == "a < b & </result>\n# Two"
+    assert report_of(content("cancelled")) is None
+    assert report_of("<task-notification>...</task-notification>") is None
 
 
 @pytest.mark.parametrize(
@@ -372,7 +386,8 @@ def test_an_outcome_pulled_by_before_agent_is_announced(normalizer):
     out = norm.handle_chunk(
         ("updates", {"AsyncSubAgentMiddleware.before_agent": {"messages": [pulled], "async_tasks": {TASK_ID: record}}})
     )
-    assert _custom(out, "TASK_SETTLED_INLINE") == [{"task_id": TASK_ID, "name": "researcher", "status": "success"}]
+    assert _custom(out, "TASK_SETTLED_INLINE") == [
+        {"task_id": TASK_ID, "name": "researcher", "status": "success", "text": "The figures are attached."}]
 
 
 def test_a_notification_is_never_rendered_as_text(normalizer):
@@ -418,7 +433,7 @@ def test_start_async_task_is_gated_by_default_and_the_follow_ups_are_not(gates):
     resolved = _resolve(gates)
     assert resolved["start_async_task"] is True
     assert "task" not in resolved
-    for name in ("message_agent", "check_session", "cancel_async_task", "list_async_tasks"):
+    for name in ("message_agent", "check_subagent", "cancel_async_task", "list_async_tasks"):
         assert name not in resolved
 
 
@@ -437,7 +452,7 @@ def test_the_async_task_tools_are_reserved_names(builtins):
     for name in (
         "start_async_task",
         "message_agent",
-        "check_session",
+        "check_subagent",
         "cancel_async_task",
         "list_async_tasks",
     ):
@@ -451,12 +466,12 @@ def test_the_builder_lists_the_async_delegation_tools(builtins):
 
     assert "task" not in listed
     assert listed["start_async_task"]["hitlDefault"] is True
-    for name in ("message_agent", "check_session", "cancel_async_task", "list_async_tasks"):
+    for name in ("message_agent", "check_subagent", "cancel_async_task", "list_async_tasks"):
         assert listed[name]["hitlDefault"] is False
 
 
 def test_every_run_has_the_delegation_tools(builtins):
-    for name in ("start_async_task", "message_agent", "check_session", "cancel_async_task", "list_async_tasks"):
+    for name in ("start_async_task", "message_agent", "check_subagent", "cancel_async_task", "list_async_tasks"):
         present, reason = builtins.resolve_availability(
             builtins.BUILTIN_BY_NAME[name],
             use_memory=False,
@@ -600,7 +615,7 @@ def test_the_async_delegation_rules_appear_only_when_the_agent_delegates(pe):
     on = pe.compose_system_prompt("x", pe.PromptContext(has_conversation=True, has_subagents=True))
     off = pe.compose_system_prompt("x", pe.PromptContext(has_conversation=True))
 
-    for verb in ("start_async_task", "message_agent", "cancel_async_task", "check_session"):
+    for verb in ("start_async_task", "message_agent", "cancel_async_task", "check_subagent"):
         assert f"`{verb}`" in on
         assert verb not in off
     assert "Do not poll" in on

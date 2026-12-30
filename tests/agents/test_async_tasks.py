@@ -403,7 +403,7 @@ class RuleModel(BaseChatModel):
             if text.startswith("update:"):
                 return _call("message_agent", {"to": _last_task_id(messages), "message": text})
             if text.startswith("peek"):
-                return _call("check_session", {"task_id": _last_task_id(messages)})
+                return _call("check_subagent", {"task_id": _last_task_id(messages)})
             if text.startswith("ask:"):
                 return _call("message_agent", {"to": _last_task_id(messages), "message": text})
             if text.startswith("cancel"):
@@ -560,7 +560,9 @@ def tasks_by_name(env) -> dict[str, dict]:
 
 
 async def stream_entries(env, key: str) -> list[dict]:
-    return [json.loads(fields["data"]) for _id, fields in await env.redis.xrange(key)]
+    """A stream's entries, without what the cards are told a task does now."""
+    entries = [json.loads(fields["data"]) for _id, fields in await env.redis.xrange(key)]
+    return [entry for entry in entries if entry.get("event") != "TASK_ACTIVITY"]
 
 
 def mint(env, **overrides) -> str:
@@ -795,7 +797,7 @@ async def test_an_agent_gets_the_task_tools(env):
     agent = env.definition.build(config=_root_config(env))
     await agent.ensure_built()
     tools = _tool_names(agent)
-    assert {"start_async_task", "message_agent", "check_session", "cancel_async_task", "list_async_tasks"} <= tools
+    assert {"start_async_task", "message_agent", "check_subagent", "cancel_async_task", "list_async_tasks"} <= tools
     assert not {"check_async_task", "update_async_task"} & tools  # ours do both jobs
 
 
@@ -819,7 +821,7 @@ async def test_start_settles_and_rings_the_outbox(env):
     assert "researcher done" in researcher["result_preview"]
     outbox = await stream_entries(env, "tasks:outbox")
     assert [item["task_id"] for item in outbox] == [researcher["task_id"]]
-    assert outbox[0]["status"] == "success" and outbox[0]["cancelled_by_user"] is False
+    assert outbox[0]["status"] == "success"
     assert outbox[0]["notification"]["additional_kwargs"]["lc_source"] == "async_subagent"
     statuses = [e["event"] for e in await stream_entries(env, "tasks:status")]
     assert statuses[0] == "TASK_STARTED" and statuses[-1] == "TASK_SETTLED"
@@ -927,7 +929,7 @@ async def _named_status(env, name: str, status: str) -> bool:
     return row is not None and row["status"] == status
 
 
-async def test_a_user_stop_rings_the_outbox_marked_as_the_users(env):
+async def test_a_user_stop_tells_the_orchestrator_not_to_start_it_again(env):
     await turn(env, "research and wait")
     task_id = tasks_by_name(env)["researcher"]["task_id"]
     await until(lambda: _status(env, task_id, "running"))
@@ -937,16 +939,17 @@ async def test_a_user_stop_rings_the_outbox_marked_as_the_users(env):
     assert out.status == "cancelled"
     await settle(env)
     outbox = await stream_entries(env, "tasks:outbox")
-    assert outbox[-1]["task_id"] == task_id and outbox[-1]["cancelled_by_user"] is True
+    assert outbox[-1]["task_id"] == task_id and outbox[-1]["status"] == "cancelled"
+    told = "".join(block["text"] for block in outbox[-1]["notification"]["content"])
+    assert "The user stopped this subagent" in told and "do not start it again" in told
+    assert "Decide whether to start it again" not in told
     with pytest.raises(HTTPException) as refused:
         await utils.tasks_cancel(task_id, schema.TaskCancelIn(user_id="u-2"))
     assert refused.value.status_code == 404
 
 
-async def test_a_user_stop_of_a_nested_task_wakes_no_one(env):
-    # The regression: stopping a nested task woke its parent, which carried on
-    # (and could start the task again), finished and woke the orchestrator.
-    # Now the parent is not woken: with nothing else working, it settles.
+async def test_a_user_stop_of_a_nested_task_wakes_what_started_it(env):
+    # As at depth 1: its parent goes on without it, told not to start it again.
     await turn(env, "research delegate hold")
     await until(lambda: _named_status(env, "helper", "running"))
     rows = tasks_by_name(env)
@@ -961,11 +964,11 @@ async def test_a_user_stop_of_a_nested_task_wakes_no_one(env):
     researcher = env.store.tasks[researcher["task_id"]]
     assert researcher["status"] == "success"
     kinds = [r["kind"] for r in env.store.runs.values() if r["task_id"] == researcher["task_id"]]
-    assert kinds == ["start"]  # never woken for the stop
+    assert kinds == ["start", "wake"]
     assert env.store.tasks[helper["task_id"]]["parent_notified_at"] is not None
     # The researcher finished: that, as any finished task, tells the orchestrator.
     outbox = await stream_entries(env, "tasks:outbox")
-    assert outbox[-1]["task_id"] == researcher["task_id"] and outbox[-1]["cancelled_by_user"] is False
+    assert outbox[-1]["task_id"] == researcher["task_id"] and outbox[-1]["status"] == "success"
 
 
 async def test_a_task_node_is_built_with_its_own_platform_sections(env, monkeypatch):
@@ -1077,7 +1080,10 @@ async def test_a_wake_up_announces_a_second_result_it_pulls_in(env):
     async for frame in agent.astream({"messages": [await env.runner.notification_for(first)]}):
         events.extend(env.payloads.parse_sse_frames(frame))
     inline = [e["value"] for e in events if e.get("type") == "CUSTOM" and e.get("name") == "TASK_SETTLED_INLINE"]
-    assert inline == [{"task_id": second["task_id"], "name": "researcher", "status": "success"}]
+    # What the sub-agent wrote, as it wrote it: the same words the woken one's notice row carries.
+    report = (await env.runner.outbox_item(second))["report"]
+    assert report and "<result>" not in report
+    assert inline == [{"task_id": second["task_id"], "name": "researcher", "status": "success", "text": report}]
 
 
 async def test_restart_errors_the_task_and_an_update_reopens_it(env):
@@ -1230,13 +1236,13 @@ async def test_the_internal_api_routes(env, client, internal_headers):
 async def test_the_in_process_middleware_keeps_upstreams_tools(env):
     from_upstream = AsyncSubAgentMiddleware(async_subagents=[{"name": "r", "description": "d", "graph_id": "g", "url": "http://x"}])
     ours = env.client.AsyncTaskMiddleware(async_subagents=[{"name": "r", "description": "d", "graph_id": "g", "url": "http://x"}])
-    # All but the two that `check_session` and `message_agent` replaced (plan 56),
+    # All but the two that `check_subagent` and `message_agent` replaced (plan 56),
     # which its texts name instead.
     replaced = {"check_async_task", "update_async_task"}
     kept = [t for t in from_upstream.tools if t.name not in replaced]
     assert len(kept) == len(from_upstream.tools) - len(replaced)
     assert [t.name for t in ours.tools] == [t.name for t in kept]
-    renamed = importlib.import_module("harness.async_tasks.notification").with_our_tool_names
+    renamed = importlib.import_module("harness.async_tasks.notification").in_our_words
     assert [t.description for t in ours.tools] == [renamed(t.description) for t in kept]
     assert not any(name in t.description for t in ours.tools for name in replaced)
     # Its clients never leave the process.
@@ -1244,6 +1250,26 @@ async def test_the_in_process_middleware_keeps_upstreams_tools(env):
     assert isinstance(client.http.client._transport, httpx.ASGITransport)
     with pytest.raises(ValueError):
         ours._clients.get_sync("r")
+
+
+def test_a_card_is_told_each_new_action_once(agents_service):
+    action = importlib.import_module("harness.async_tasks.current_action").CurrentAction()
+
+    def told(*events):
+        return [doing for event in events if (doing := action.observe(event)) is not None]
+
+    def call(name, *pieces):
+        return [{"type": "TOOL_CALL_START", "toolCallId": "c", "toolCallName": name},
+                *({"type": "TOOL_CALL_ARGS", "toolCallId": "c", "delta": piece} for piece in pieces),
+                {"type": "TOOL_CALL_END", "toolCallId": "c"}]
+
+    text = {"type": "TEXT_MESSAGE_CONTENT", "delta": "Here"}
+    assert told({"type": "THINKING_TEXT_MESSAGE_CONTENT", "delta": "hm"}, text, text) == [{"kind": "writing"}]
+    # The arguments arrive in pieces; a file's content is cut, never sent whole.
+    [write] = told(*call("write_file", '{"file_path": "/a.md", ', '"content": "' + "x" * 5000 + '"}'))
+    assert write["name"] == "write_file" and write["args"]["file_path"] == "/a.md"
+    assert len(write["args"]["content"]) == 200
+    assert told(*call("ls", "not json"), text) == [{"kind": "tool", "name": "ls", "args": {}}, {"kind": "writing"}]
 
 
 def test_a_task_records_the_model_its_calls_went_to(agents_service):

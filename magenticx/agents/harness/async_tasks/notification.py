@@ -19,6 +19,7 @@ middleware. Three consumers:
 """
 from __future__ import annotations
 
+import html
 from collections.abc import Mapping, Sequence
 from typing import Any, Literal, TypeVar
 
@@ -34,19 +35,34 @@ TASK_NOTIFICATION_KIND = "task_notification"
 
 SettledStatus = Literal["success", "error", "cancelled"]
 
+#: What upstream tells the model about a stopped task. The only stop a model is
+#: notified of is the user's (its own ``cancel_async_task`` tells it at once), and
+#: these words invite it to start the task again.
+_UPSTREAM_CANCELLED = (
+    "The task's run was cancelled before it finished, outside your tools. "
+    "Decide whether to start it again, or tell the user."
+)
+_USER_STOPPED = (
+    "The user stopped this subagent before it finished. That is their decision: do not start it again, or give its "
+    "task to another, unless they ask. Go on with what you have, or tell the user where this leaves the work. "
+    "`check_subagent` shows what it had done by then, if you need it."
+)
+
 _T = TypeVar("_T")
 
 
-def with_our_tool_names(value: _T) -> _T:
+def in_our_words(value: _T) -> _T:
     """``value`` (a text, or a message upstream built) naming our tools where
-    upstream names the two that ours replaced (``client``). A sub-agent's own
-    result is part of such a message; the names mean the same there."""
+    upstream names the two that ours replaced (``client``), and saying what a
+    user's stop means. A sub-agent's own result is part of such a message; the
+    names mean the same there."""
     if isinstance(value, str):
-        return value.replace("check_async_task", "check_session").replace("update_async_task", "message_agent")
+        value = value.replace(_UPSTREAM_CANCELLED, _USER_STOPPED)
+        return value.replace("check_async_task", "check_subagent").replace("update_async_task", "message_agent")
     if isinstance(value, dict):
-        return {key: with_our_tool_names(item) for key, item in value.items()}
+        return {key: in_our_words(item) for key, item in value.items()}
     if isinstance(value, list):
-        return [with_our_tool_names(item) for item in value]
+        return [in_our_words(item) for item in value]
     return value
 
 
@@ -68,14 +84,14 @@ def build_notification(
     ``agent_name`` must be the name the parent knows the sub-agent by, and
     ``run_id`` the task's latest run, so the parent's middleware matches it to
     the task it tracks. A failure carries no detail (it could hold internals);
-    the parent looks into its session (``check_session``) for what went wrong.
+    the parent looks into its session (``check_subagent``) for what went wrong.
     """
     details: dict[str, Any] = {}
     if status == "success":
         details["result"] = list(result or [{"type": "text", "text": "(completed with no output messages)"}])
     elif status == "error":
         details["error"] = "The subagent failed."
-    return with_our_tool_names(_notification_message(_event(task_id, agent_name, status, run_id, **details)))
+    return in_our_words(_notification_message(_event(task_id, agent_name, status, run_id, **details)))
 
 
 def notification_payload(message: Mapping[str, Any]) -> dict[str, Any]:
@@ -115,6 +131,18 @@ def normalize_payload_messages(messages: Sequence[Any]) -> list[Any]:
     return [message_from_payload(m) if is_notification_payload(m) else m for m in messages]
 
 
+def report_of(content: Any) -> str | None:
+    """The sub-agent's report as it wrote it, read back from a notification's
+    content for the user's screen; ``None`` when it carries none (a failure, a stop)."""
+    texts = [str(b.get("text") or "") for b in content if isinstance(b, Mapping) and b.get("type") == "text"] \
+        if isinstance(content, list) else []
+    if "<result>\n" not in texts or "\n</result>\n" not in texts:
+        return None
+    body = texts[texts.index("<result>\n") + 1:texts.index("\n</result>\n")]
+    # Upstream escapes the sub-agent's words, so that they cannot close its tags.
+    return html.unescape("".join(body)).strip() or None
+
+
 def text_preview(blocks: Sequence[Mapping[str, Any]], limit: int) -> str | None:
     """The text of a result, cut to ``limit`` characters, or ``None`` when it has none."""
     text = "".join(str(b.get("text") or "") for b in blocks if isinstance(b, Mapping) and b.get("type") == "text")
@@ -133,7 +161,8 @@ __all__ = [
     "message_from_payload",
     "normalize_payload_messages",
     "notification_payload",
+    "report_of",
     "text_preview",
     "to_human_message",
-    "with_our_tool_names",
+    "in_our_words",
 ]

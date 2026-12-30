@@ -58,7 +58,7 @@ _WORDING_FLAGS = ("working_method", "is_subagent", "narrate_progress", "has_sour
 #: Tools every deep agent run has, whatever its flags: deepagents' file tools
 #: and to-do list, and `create_skill` (always attached, approval-gated).
 _ALWAYS = {"ls", "read_file", "write_file", "edit_file", "glob", "grep", "write_todos", "create_skill"}
-_ASYNC = {"start_async_task", "message_agent", "check_session", "cancel_async_task", "list_async_tasks"}
+_ASYNC = {"start_async_task", "message_agent", "check_subagent", "cancel_async_task", "list_async_tasks"}
 #: What every background task has to talk with the agent that started it (plan 56).
 _TASK_TALK = {"message_agent"}
 _CANVAS = {"list_comments", "reply_to_comment", "add_comment", "review_suggestions"}

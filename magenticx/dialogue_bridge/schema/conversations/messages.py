@@ -40,8 +40,8 @@ class TaskNoticeOut(BaseModel):
     notice row for a background task shows.
 
     ``status`` is how the task ended — or ``running`` when it did not: it only
-    wrote ``text`` to the orchestrator (plan 56), and the clients draw no
-    divider for that.
+    wrote to the orchestrator (plan 56). ``text`` is that message, or the
+    report of a task that succeeded.
 
     The stored record also keeps the notification's ``agent_kwargs`` for the
     agents service; only these keys ever leave the bridge.

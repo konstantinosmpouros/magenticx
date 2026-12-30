@@ -22,6 +22,7 @@ approval: the gates inside the task still ask the user.
 """
 from __future__ import annotations
 
+import asyncio
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Mapping, Sequence
@@ -29,7 +30,7 @@ from typing import Any
 
 from core.logging import get_logger
 from harness.agui.events import TASK_MESSAGE_EVENT_TYPE
-from harness.async_tasks.activity import SessionQuery, read_messages, render_session, steps_of
+from harness.async_tasks.activity import BadSearch, SessionQuery, read_messages, render_session, actions_of
 from harness.async_tasks.mail import NO_REPLY, mail_data, mail_message
 from harness.async_tasks.mail_store import Direction
 from harness.async_tasks.notification import notification_payload
@@ -61,12 +62,15 @@ class TaskMessagingMixin:
     """Writing, reading and delivering. Part of ``TaskRunner``: uses its store, publisher, locks and run tables."""
 
     # -- what the tools do -----------------------------------------------------
-    async def check_session(self, claims: LaunchClaims, task_id: str, query: SessionQuery) -> str:
+    async def check_subagent(self, claims: LaunchClaims, task_id: str, query: SessionQuery) -> str:
         """What one of the caller's own sub-agents has done so far."""
         task = await self._own_child(claims, task_id)
-        return render_session(
-            steps_of(await read_messages(task_id)), name=task["name"], status=task["status"], query=query
-        )
+        actions = actions_of(await read_messages(task_id))
+        try:
+            return await asyncio.to_thread(
+                render_session, actions, name=task["name"], status=task["status"], query=query)
+        except BadSearch as exc:
+            raise TaskRefused(400, str(exc)) from exc
 
     async def message_child(
         self, claims: LaunchClaims, task_id: str, text: str, *, may_continue: bool

@@ -102,14 +102,23 @@ def test_a_refusal_is_told_in_the_bridges_words(registry, bridge):
 
 def test_the_list_is_one_line_each(registry, bridge):
     answer, calls = bridge
-    row = {"title": "Trip", "created_at": "2026-12-01T10:00:00Z", "last_used_at": "2026-12-20T10:00:00Z"}
+    row = {"title": "Trip", "agent": "Omni", "created_on": "2026-12-01", "last_used_on": "2026-12-20"}
     answer["response"] = httpx.Response(200, json={"total": 2, "page": 1, "pages": 1, "conversations": [
-        {"id": "a", "pinned": True, "current": True, **row}, {"id": "b", "nested_under": "a", **row},
+        {"id": "a", "pinned": True, "current": True, **row}, {"id": "b", "nested_under": "a", "state": "waiting", **row},
     ]})
     out = _invoke(registry, "list_conversations", {"words": "trip"})
-    assert "- a | Trip | last used 2026-12-20, created 2026-12-01; this conversation; pinned" in out
-    assert out.endswith("nested under a")
-    assert calls[0][1] == {"user_id": "u1", "run_id": "r1", "words": "trip", "archived": False, "page": 1}
+    assert "- a | Trip | last used 2026-12-20, created 2026-12-01; this conversation; pinned; agent Omni" in out
+    assert out.endswith("nested under a; waiting for the user; agent Omni")
+    assert calls[0][1] == {"user_id": "u1", "run_id": "r1", "words": "trip"}
+
+
+def test_the_list_is_asked_by_more_than_words(registry, bridge):
+    answer, calls = bridge
+    answer["response"] = httpx.Response(200, json={"total": 0, "page": 1, "pages": 1, "conversations": []})
+    asked = {"agent": "Omni", "from_date": "2026-12-01", "to_date": "2026-12-20", "date_of": "created",
+             "state": "waiting", "pinned": False, "nested": True}
+    assert _invoke(registry, "list_conversations", asked) == "No conversations found."
+    assert calls[0][1] == {"user_id": "u1", "run_id": "r1", **asked}
 
 
 @pytest.mark.parametrize("name,extra,action", [

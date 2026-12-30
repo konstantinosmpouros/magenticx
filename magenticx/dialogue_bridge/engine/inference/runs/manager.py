@@ -156,6 +156,11 @@ class InferenceRunManager(RunLegs):
         task = self._tasks.get(run_id)
         return bool(task and not task.done())
 
+    def paused_run_ids(self) -> list[str]:
+        """The live runs that wait for their user's answer (an approval or a question)."""
+        return [run_id for run_id, runtime in self._runtimes.items()
+                if runtime.pending_interrupts > 0 and self.has_live_task(run_id)]
+
     def live_events(self, run_id: str) -> list[dict[str, Any]] | None:
         """The coalesced events of a run going on in this process (read only), or None for any other."""
         runtime = self._runtimes.get(run_id)

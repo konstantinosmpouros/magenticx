@@ -346,7 +346,7 @@ sequenceDiagram
 
 ### The agent tidies the conversations
 
-`list_conversations` gives titles and dates, never what was said. `rename_conversations`, `pin_conversations` and `archive_conversations` (and their undoing) change up to 50 at a time, through `engine/conversations/manage.py`, which uses the same functions as the row's menu. Each conversation is named by id and present title; one that does not match, or that the change does not suit (a nested one cannot be pinned, the open one cannot be archived), is skipped with a reason the agent reads. Nothing deletes a conversation.
+`list_conversations` finds them by words, by agent (any that answered there), by days of last use or of creation in the user's time zone, by where they stand (`working`, `waiting` for the user, `unread`), pinned or nested, or archived. It gives titles, dates and the agent, never what was said. Which answers are paused on the user is known only to the run manager (`paused_run_ids`). `rename_conversations`, `pin_conversations` and `archive_conversations` (and their undoing) change up to 50 at a time, through `engine/conversations/manage.py`, which uses the same functions as the row's menu. Each conversation is named by id and present title; one that does not match, or that the change does not suit (a nested one cannot be pinned, the open one cannot be archived), is skipped with a reason the agent reads. Nothing deletes a conversation.
 
 The screens with that conversation open follow at once through the `conversations` frame of its channel (`mergeChangedConversations` in `useScreenSync.ts`); any other hears each changed row on the person's own stream ([the list is live too](inference-streaming.md#the-list-is-live-too)).
 

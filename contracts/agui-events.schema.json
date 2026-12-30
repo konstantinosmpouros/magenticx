@@ -1085,7 +1085,7 @@
       "type": "object"
     },
     "TaskSettledInlineEvent": {
-      "description": "A task's result was pulled into this busy run instead of waking it.\n\ndeepagents' pull path adds a notification message to the running agent's\nstate before its next model call; this event is how the run's timeline\nshows that moment (\"researcher finished\"). Only settled outcomes are\nannounced — a task that paused for approval is not finished.",
+      "description": "A task's result was pulled into this busy run instead of waking it.\n\ndeepagents' pull path adds a notification message to the running agent's\nstate before its next model call; this event is how the run's timeline\nshows that moment (\"Received report from Researcher\"). Only settled outcomes\nare announced — a task that paused for approval is not finished.\n``text`` is the report, of a task that succeeded and wrote one.",
       "properties": {
         "task_id": {
           "title": "Task Id",
@@ -1103,6 +1103,18 @@
           ],
           "title": "Status",
           "type": "string"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Text"
         }
       },
       "required": [

@@ -32,6 +32,7 @@ from harness.agui.cards import is_card_tool, read_card_event
 from harness.agui.emitter import AGUIEmitter, Event, encode
 from harness.agui.previews import image_previews
 from harness.async_tasks.mail import mail_data_of
+from harness.async_tasks.notification import report_of
 from harness.conversation_files.paths import (
     InvalidPath,
     image_link_filename,
@@ -218,6 +219,11 @@ def _merge_parts(parts: list[tuple[str, str]]) -> list[tuple[str, str]]:
         else:
             merged.append((key, text))
     return merged
+
+
+def reasoning_text(msg: Any) -> str:
+    """All of a message's thoughts as one text, a blank line between them."""
+    return "\n\n".join(text for _key, part in _merge_parts(reasoning_parts(msg)) if (text := part.strip()))
 
 
 def _messages_of(value: Any) -> list[Any]:
@@ -928,6 +934,7 @@ class AGUIStreamNormalizer:
         self._settled_inline.add((task_id, run_id, status))
         self._add(out, self.emitter.task_settled_inline(
             task_id=task_id, name=str(event.get("agent_name") or ""), status=status,
+            text=report_of(msg.get("content") if isinstance(msg, Mapping) else getattr(msg, "content", None)),
         ))
 
     # ------------------------------------------------- plan, usage, compaction

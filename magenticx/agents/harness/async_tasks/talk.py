@@ -5,7 +5,8 @@ Two tools, the same for the orchestrator and for every sub-agent:
 * ``message_agent`` — one message into the other's conversation, down to a
   sub-agent or up to the agent that started this one; only the direction
   changes;
-* ``check_session`` — search the session of one of your own sub-agents.
+* ``check_subagent`` — look into the work of one of your own sub-agents: an
+  overview first, then the actions you choose. Never another conversation.
 
 Both act as the run they were built for: the caller comes from the signed
 launch claims bound here, never from an argument, so a model can only name a
@@ -21,7 +22,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Mapping
 from datetime import datetime, timezone
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import psycopg
 from fastapi import HTTPException
@@ -33,14 +34,14 @@ from langgraph.types import Command
 from pydantic import BaseModel, Field
 
 from core.logging import get_logger
-from harness.async_tasks.activity import MAX_STEPS, SessionQuery
+from harness.async_tasks.activity import MAX_OPEN, MAX_ACTIONS, SessionQuery
 from harness.async_tasks.current import get_task_runner
 from harness.async_tasks.mail import mail_ids, mail_message
 from harness.async_tasks.notification import to_human_message
 from harness.async_tasks.run_state import TaskRefused
 from harness.async_tasks.token import LaunchClaims
 from harness.tools.builtins import (
-    CHECK_SESSION_TOOL_NAME,
+    CHECK_SUBAGENT_TOOL_NAME,
     MESSAGE_AGENT_TOOL_NAME,
     has_finished,
 )
@@ -54,20 +55,26 @@ _TASK_ID = "the exact task_id returned by `start_async_task`"
 _TEXT = Field(description="What you want it to know, do or answer, complete in itself. At most 4,000 characters.")
 
 
-class CheckSessionIn(BaseModel):
-    """Every field but ``task_id`` narrows what is shown; together they all apply."""
-    task_id: str = Field(description=f"Whose session to look into: {_TASK_ID}.")
+class CheckSubagentIn(BaseModel):
+    """``actions`` opens those; every other field narrows the overview, and together they all apply."""
+    task_id: str = Field(description=f"Which of your sub-agents: {_TASK_ID}.")
+    actions: list[Annotated[int, Field(ge=1)]] | None = Field(default=None, max_length=MAX_OPEN, description=(
+        f"Open these actions in full, by their numbers in the overview, at most {MAX_OPEN}: a tool's whole arguments "
+        "and result, a thought, a message. Leave it out for the overview."))
     search: str | None = Field(default=None, max_length=200, description=(
-        "Only steps that contain all of these words, in a text, a tool's arguments or its result."))
-    show: Literal["all", "tools", "text", "errors"] = Field(default="all", description=(
-        "`tools`: only the tools it ran. `text`: only what it said and received. `errors`: only tools that failed."))
+        "Only actions where this regular expression matches, in a text, a tool's arguments or its result, with the "
+        "words around the match. Case and accents do not matter. `price|cost` finds either."))
+    show: Literal["all", "messages", "thoughts", "tools", "errors"] = Field(default="all", description=(
+        "`messages`: only what it received and said. `thoughts`: only its thoughts. `tools`: only the tools it ran. "
+        "`errors`: only tools that failed."))
     tool: str | None = Field(default=None, max_length=100, description="Only the runs of this tool, e.g. `write_file`.")
     start: Literal["end", "beginning"] = Field(default="end", description=(
-        "Which end to look from: `end` for the latest steps first, `beginning` for how it started."))
-    page: int = Field(default=1, ge=1, description="The next page, further from the end you started at.")
-    limit: int = Field(default=10, ge=1, le=MAX_STEPS, description="Steps per page.")
-    step: int | None = Field(default=None, ge=1, description=(
-        "Open only the step with this number, whole: for a long one, `page` turns its pages."))
+        "Which end to look from: `end` for the latest actions first, `beginning` for how it started."))
+    offset: int = Field(default=0, ge=0, description=(
+        "Overview: how many actions to skip from that end. `limit: 10` shows the last ten, `limit: 10, offset: 30` ten "
+        "further back."))
+    limit: int = Field(default=30, ge=1, le=MAX_ACTIONS, description="Overview: how many actions to list.")
+    page: int = Field(default=1, ge=1, description="With `actions` only: the next part, when they are too long for one look.")
 
 
 class MessageChildIn(BaseModel):
@@ -121,8 +128,8 @@ def talk_tools(claims: LaunchClaims, *, has_children: bool) -> list[BaseTool]:
     """The tools of one run: towards its sub-agents, its parent, or both."""
     has_parent = claims.caller_task_id is not None
 
-    async def check_session(task_id: str, **query: Any) -> str:
-        return await _call(get_task_runner().check_session(claims, task_id.strip(), SessionQuery(**query)))
+    async def check_subagent(task_id: str, **query: Any) -> str:
+        return await _call(get_task_runner().check_subagent(claims, task_id.strip(), SessionQuery(**query)))
 
     async def message_agent(
         message: str, runtime: ToolRuntime, to: str = PARENT, needs_reply: bool = False
@@ -144,11 +151,11 @@ def talk_tools(claims: LaunchClaims, *, has_children: bool) -> list[BaseTool]:
     tools: list[BaseTool] = []
     if has_children:
         tools.append(_tool(
-            check_session, CHECK_SESSION_TOOL_NAME,
-            "Look into the session of one of your own sub-agents, running or finished: what it received and said, "
-            "every tool it ran with its arguments and result, and what it is doing now. Search it as you need: from "
-            "either end, by words, by kind of step, by tool, or one step in full. Instant, and the sub-agent does not "
-            "notice.", CheckSessionIn))
+            check_subagent, CHECK_SUBAGENT_TOOL_NAME,
+            "Look into the work of one of your own sub-agents, running or finished. First you get an overview, one "
+            "short entry for each action in order: what it received, thought and said, each tool it ran, how it went "
+            "and how much came back, and what it is doing now. Then open with `actions` only those whose content you "
+            "need, or find them with `search`. Instant, and the sub-agent does not notice.", CheckSubagentIn))
     if has_children or has_parent:
         ways = [_MESSAGE_DOWN] if has_children else []
         ways += [_MESSAGE_UP] if has_parent else []

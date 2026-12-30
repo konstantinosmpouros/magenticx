@@ -19,6 +19,7 @@ from harness.abstractions.deep_agent.agent import DeepAgent
 from harness.agent_registry.lookup import definition_candidates
 from harness.agui.events import TOKEN_USAGE_EVENT_TYPE
 from harness.async_tasks import metrics
+from harness.async_tasks.current_action import CurrentAction
 from harness.async_tasks.payloads import input_message, message_dict, parse_sse_frames
 from harness.async_tasks.run_context import task_context
 from harness.async_tasks.run_state import (
@@ -132,6 +133,7 @@ class TaskExecutionMixin:
                 await self._set_status(fresh, "running")
         payload = {"messages": [input_message(m) for m in inputs]}
         usage = RunUsage()
+        action = CurrentAction()
         failed = False
         timeout = asyncio.timeout(settings.async_tasks.run_timeout_seconds)
         try:
@@ -148,6 +150,8 @@ class TaskExecutionMixin:
                         if event.get("type") == "RUN_ERROR":
                             failed = True
                         await self.publisher.task_event(task_id, event)
+                        if (doing := action.observe(event)) is not None:
+                            await self.publisher.activity(task, doing)
         except TimeoutError:
             return RunOutcome(status="timeout", error=RUN_TIMED_OUT, usage=usage.totals)
         # ``BaseAgent.astream`` ends quietly when cancelled, so a stop and the
@@ -264,15 +268,14 @@ class TaskExecutionMixin:
         parent's own state is the truth: a child it records as finished was
         delivered; a settled child it does not record was not, and is taken
         back so ``_evaluate`` wakes the parent with it. A child the parent
-        stopped itself (``cancel_reason="parent"``) needs no telling, nor does one
-        the user stopped (``"user"``: D8, a Stop wakes nobody).
+        stopped itself (``cancel_reason="parent"``) needs no telling.
         """
         for child in await self.store.children(task_id):
             if child["status"] not in SETTLED_STATUSES:
                 continue
             if child["task_id"] in seen:
                 await self.store.mark_notified(child["task_id"])
-            elif child.get("parent_notified_at") is not None and child.get("cancel_reason") not in ("parent", "user"):
+            elif child.get("parent_notified_at") is not None and child.get("cancel_reason") != "parent":
                 await self.store.clear_notified(child["task_id"])
                 logger.info(
                     "async_task_delivery_taken_back", "A child's result never reached its parent; it will be woken",

@@ -27,7 +27,7 @@ from engine.inference.runs.run_request import plan_run_history
 from engine.inference.started_conversations import MAX_PER_ANSWER, origins_waiting, return_results, start_conversation
 from engine.inference.tasks.wakeups import on_run_finished
 from router.internal import conversations as internal_conversations
-from schema import ConversationsChangeIn, StartConversationIn, UserSetupOut
+from schema import AgentConversationsIn, ConversationsChangeIn, StartConversationIn, UserSetupOut
 from utils.validators import validate_convId_full
 
 
@@ -301,9 +301,9 @@ LONG_AGO = datetime(2026, 1, 2, 3, 4, 5)
 
 async def _rows(session_factory, user, agent, *titles, **over) -> list[str]:
     async with session_factory() as s:
-        rows = [ConversationTable(user_id=user.id, agent_id=agent.id, title=title, updated_at=LONG_AGO,
+        rows = [ConversationTable(user_id=user.id, agent_id=agent.id, title=title,
                                   last_message_at=LONG_AGO, last_message_preview="secret words",
-                                  **{"is_private": False, **over})
+                                  **{"is_private": False, "updated_at": LONG_AGO, **over})
                 for title in titles]
         s.add_all(rows)
         await s.commit()
@@ -316,29 +316,74 @@ async def _change(session_factory, user, current, action, *items):
         return await change_for_agent(s, user.id, current, body)
 
 
+async def _listed(s, user, current, paused_runs=(), **asked):
+    body = AgentConversationsIn(user_id=user.id, run_id="r", **asked)
+    return await list_for_agent(s, user.id, current, body, paused_runs=paused_runs)
+
+
 async def test_the_list_has_titles_and_dates_never_content(session_factory, seeded_user, seeded_agent):
     current, _run = await _chat(session_factory, seeded_user, seeded_agent)
     hotels, _other = await _rows(session_factory, seeded_user, seeded_agent, "Hotels", "")
     await _rows(session_factory, seeded_user, seeded_agent, "Private", is_private=True)
     await _rows(session_factory, seeded_user, seeded_agent, "Old", is_archived=True)
     async with session_factory() as s:
-        page = await list_for_agent(s, seeded_user.id, current, words="", archived=False, page=1)
+        page = await _listed(s, seeded_user, current, words="", archived=False)
         assert {row.title for row in page.conversations} == {"Trip", "Hotels", "Untitled chat"}
         assert [row.title for row in page.conversations if row.current] == ["Trip"]
         assert "secret" not in page.model_dump_json()
-        found = await list_for_agent(s, seeded_user.id, current, words="hotel", archived=False, page=1)
+        found = await _listed(s, seeded_user, current, words="hotel", archived=False)
         assert [row.id for row in found.conversations] == [hotels]
-        archived = await list_for_agent(s, seeded_user.id, current, words="", archived=True, page=1)
+        archived = await _listed(s, seeded_user, current, words="", archived=True)
         assert [row.title for row in archived.conversations] == ["Old"]
+
+
+async def test_the_list_is_narrowed_by_agent_dates_and_place(session_factory, seeded_user, seeded_agent):
+    current, _run = await _chat(session_factory, seeded_user, seeded_agent)
+    await _rows(session_factory, seeded_user, seeded_agent, "Old one", "New one", created_at=datetime(2026, 1, 10, 23, 30),
+                updated_at=datetime(2026, 1, 10, 23, 30))
+    await _rows(session_factory, seeded_user, seeded_agent, "Pinned", is_pinned=True, is_unread=True,
+                          updated_at=_now())
+    nested, = await _rows(session_factory, seeded_user, seeded_agent, "Nested", nested_parent_id=current,
+                          updated_at=_now())
+    async with session_factory() as s:
+        # Half past eleven in the evening of the 10th in UTC is the 11th for the user.
+        (await s.get(UserTable, seeded_user.id)).time_zone = "Europe/Athens"
+        (await s.get(ConversationTable, nested)).agent_name = "Coder"
+        await s.commit()
+
+        async def titles(**asked):
+            return {row.title for row in (await _listed(s, seeded_user, current, **asked)).conversations}
+
+        assert await titles(agent="cod") == {"Nested"}
+        assert await titles(from_date="2026-01-11", to_date="2026-01-11") == {"Old one", "New one"}
+        assert await titles(to_date="2026-01-10") == set()
+        assert await titles(from_date="2026-01-12") == {"Trip", "Pinned", "Nested"}
+        assert await titles(to_date="2026-01-11", date_of="created", words="old") == {"Old one"}
+        assert await titles(pinned=True) == {"Pinned"} == await titles(state="unread")
+        assert await titles(nested=True) == {"Nested"} and "Nested" not in await titles(nested=False)
+        old, = (await _listed(s, seeded_user, current, words="Old one")).conversations
+        assert old.last_used_on.isoformat() == "2026-01-11"
+
+
+async def test_the_list_says_which_work_and_which_wait_for_the_user(session_factory, seeded_user, seeded_agent):
+    current, run = await _chat(session_factory, seeded_user, seeded_agent)
+    async with session_factory() as s:
+        async def titles(paused, state):
+            page = await _listed(s, seeded_user, current, paused_runs=paused, state=state)
+            assert all(row.state == state for row in page.conversations)
+            return [row.title for row in page.conversations]
+
+        assert await titles([], "working") == ["Trip"] and await titles([], "waiting") == []
+        assert await titles([run], "waiting") == ["Trip"] and await titles([run], "working") == []
 
 
 async def test_content_is_searched_only_when_the_user_allows_it(session_factory, seeded_user, seeded_agent):
     current, _run = await _chat(session_factory, seeded_user, seeded_agent)
     async with session_factory() as s:
-        assert (await list_for_agent(s, seeded_user.id, current, words="Plan my", archived=False, page=1)).total == 0
+        assert (await _listed(s, seeded_user, current, words="Plan my", archived=False)).total == 0
         s.add(UserPreferencesTable(user_id=seeded_user.id, search_past_convs=True))
         await s.commit()
-        assert (await list_for_agent(s, seeded_user.id, current, words="Plan my", archived=False, page=1)).total == 1
+        assert (await _listed(s, seeded_user, current, words="Plan my", archived=False)).total == 1
 
 
 async def test_changes_keep_the_place_in_the_list_and_can_be_undone(session_factory, seeded_user, seeded_agent):

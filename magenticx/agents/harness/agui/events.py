@@ -90,12 +90,14 @@ class TaskSettledInlineEvent(BaseModel):
 
     deepagents' pull path adds a notification message to the running agent's
     state before its next model call; this event is how the run's timeline
-    shows that moment ("researcher finished"). Only settled outcomes are
-    announced — a task that paused for approval is not finished.
+    shows that moment ("Received report from Researcher"). Only settled outcomes
+    are announced — a task that paused for approval is not finished.
+    ``text`` is the report, of a task that succeeded and wrote one.
     """
     task_id: str
     name: str
     status: Literal["success", "error", "cancelled"]
+    text: Optional[str] = None
 
 
 class TaskMessageEvent(BaseModel):

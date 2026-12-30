@@ -573,7 +573,7 @@ def _message_to_share_snapshot(message: MessageTable) -> dict:
         "thinkingTime": message.reasoning_time_seconds,
         "error": message.is_error,
         "errorMessage": message.error_message,
-        "rawEvents": deepcopy(message.raw_events) or [],
+        "rawEvents": _public_events(message.raw_events),
         # The run's start/end, so a shared answer shows its "Worked for ..." time.
         "startedAt": message.streaming_started_at.isoformat() if message.streaming_started_at else None,
         "completedAt": message.streaming_completed_at.isoformat() if message.streaming_completed_at else None,
@@ -584,6 +584,16 @@ def _message_to_share_snapshot(message: MessageTable) -> dict:
         "kind": message.kind,
         "taskNotice": _public_task_notice(message.task_notice) if message.kind else None,
     }
+
+
+def _public_events(events: Any) -> list:
+    """An answer's events for a share, without the reports its sub-agents gave it."""
+    public = deepcopy(events) or []
+    for event in public:
+        value = event.get("value") if isinstance(event, dict) and event.get("name") == "TASK_SETTLED_INLINE" else None
+        if isinstance(value, dict):
+            value.pop("text", None)
+    return public
 
 
 def _public_task_notice(notice: Any) -> dict | None:
