@@ -2,8 +2,7 @@
  * Splits a sequence of rendered blocks into runs of presented files and
  * everything else: consecutive `artifact` blocks share one row of tiles
  * (`ArtifactTileRow`), which wraps, rather than stacking one tile per line.
- * Pure, so the run timeline (`TimelineSequence`) and a folded answer group's
- * deliverables (`DeliverableFlow`) group the same way.
+ * Pure.
  */
 import type { TimelineBlock } from "@/shared/lib/types";
 

@@ -16,7 +16,8 @@ import {
   subagentName,
   toolTitle,
 } from "./toolPresentation";
-import { oneToolUsed, stepDone, stepsSummary } from "./workSummary";
+import { formatWorkedDuration } from "./workedRow";
+import { workSummary } from "./workSummary";
 
 /** Longest live title before it is clipped with an ellipsis. */
 const MAX_TITLE = 72;
@@ -61,39 +62,55 @@ export const isOnlyHeadline = (text: string): boolean => Boolean(thoughtHeadline
  */
 type NameThought = (text: string) => string | null;
 
-/** A finished block's header: never words that the opened block repeats under it. */
-const finishedThought: NameThought = (text) => (isOnlyHeadline(text) ? "" : thoughtHeadline(text));
-
 /** A running block's header: its thought stands right under it, so only a headline names it. */
 const liveThought: NameThought = (text) => (text.trim() ? thoughtHeadline(text) || null : "");
 
-/** A step that failed or was turned down: it must not name the finished block. */
+/** A step that failed or was turned down. */
 const isFailedStep = (item: ThinkingBlockItem): boolean =>
   item.kind === "tool" && (stepFailed(item) || item.approval?.status === "rejected");
 
+/** Anything done in it, not only thoughts (and the agent's own questions, which have their words). */
+const isWorkItem = (item: ThinkingBlockItem): boolean =>
+  item.kind === "tool" || item.kind === "delegation" || (item.kind === "hitl" && !item.questions);
+
+export type WorkTitle = {
+  /** "Worked for 9s", or "Thought for 4s" when it only thought. */
+  label: string;
+  /** What was done, counted; null when there is nothing to count. */
+  detail: string | null;
+};
+
 /**
- * What a finished chain of thought keeps as its title: what it did. Several
- * things done are counted ("Read 3 files, used 2 tools", `stepsSummary`);
- * one alone is named ("Read report.pdf", a command's description), or counted
- * when its tool has no words of its own ("Used 1 tool"), whatever was thought
- * after it. A block that only thought keeps
- * its last thought's headline, never the thought's own first words: they are
- * what the opened block shows. Failed or rejected steps are skipped (a failed
- * update must not read "Update a background task"); a block of nothing but
- * failures says what could not be done ("Couldn't start the analyst
- * sub-agent"). Null when nothing names it; the caller falls back to "Thought
- * for Xs".
+ * What a finished stretch of work says (`CoTBlock`): with a tool in it,
+ * "Worked for 9s" and beside it what it did, counted; with thoughts alone, "Thought for 4s". Never a thought's own
+ * words, which the opened row shows. When nothing in it went through, what
+ * could not be done stands in place of the counts ("Couldn't start the
+ * analyst sub-agent").
  */
-export const finalCoTTitle = (items: readonly ThinkingBlockItem[], originOf?: McpToolOriginOf | null): string | null => {
-  const summary = stepsSummary(items);
-  if (summary) return summary;
-  const done = items.filter(stepDone);
-  const title = stepTitle(done.length ? done : items.filter((item) => !isFailedStep(item)), true, finishedThought, originOf);
-  if (title) return title;
+export function workTitle(
+  items: readonly ThinkingBlockItem[],
+  ms: number | null,
+  originOf?: McpToolOriginOf | null,
+): WorkTitle {
+  const duration = formatWorkedDuration(ms);
+  if (!items.some(isWorkItem)) {
+    return {
+      label: duration ? i18n.t("chat:cot.thoughtForTitle", { duration }) : i18n.t("chat:cot.reasoning"),
+      detail: null,
+    };
+  }
+  return {
+    label: duration ? i18n.t("chat:worked.workedFor", { duration }) : i18n.t("chat:worked.worked"),
+    detail: workSummary(items, originOf) ?? failedTitle(items),
+  };
+}
+
+function failedTitle(items: readonly ThinkingBlockItem[]): string | null {
   const failed = [...items].reverse().find(isFailedStep);
   if (!failed || failed.kind !== "tool") return null;
-  return clipTitle(failureLead(failed, asToolArgs(parseToolArgs(failed.argsText)), toolTitle(failed.name, parseToolArgs(failed.argsText))));
-};
+  const args = parseToolArgs(failed.argsText);
+  return clipTitle(failureLead(failed, asToolArgs(args), toolTitle(failed.name, args)));
+}
 
 /**
  * What a live chain of thought says it is doing: its latest step, while the
@@ -105,22 +122,21 @@ export const finalCoTTitle = (items: readonly ThinkingBlockItem[], originOf?: Mc
  * the caller keeps its generic "Reasoning...".
  */
 export const liveCoTTitle = (items: readonly ThinkingBlockItem[], originOf?: McpToolOriginOf | null): string | null =>
-  stepTitle(items, false, liveThought, originOf, true);
+  stepTitle(items, liveThought, originOf, true);
 
 /**
  * `liveCoTTitle` for a place that shows the title alone (a card of the agent
  * map): a thought without a headline gives its first line.
  */
 export const latestStepTitle = (items: readonly ThinkingBlockItem[], originOf?: McpToolOriginOf | null): string | null =>
-  stepTitle(items, false, thoughtTitle, originOf);
+  stepTitle(items, thoughtTitle, originOf);
 
 /**
- * The latest step's title, worded as in progress or (``done``) as done.
+ * The latest step's title, worded as in progress.
  * ``asAction``: a running tool by what it does, not by its step's title.
  */
 function stepTitle(
   items: readonly ThinkingBlockItem[],
-  done: boolean,
   nameThought: NameThought,
   originOf?: McpToolOriginOf | null,
   asAction = false,
@@ -147,7 +163,6 @@ function stepTitle(
       const look = item.name === DISCOVER_TOOLS ? lookTitle(args, item.result, originOf ?? null) : null;
       const known = look ?? knownToolTitle(item.name, args);
       if (known) return clipTitle(known);
-      if (done) return oneToolUsed();
       // A connector's tool, named as its step is: "Using Charts · Render team charts".
       const origin = originOf?.(item.name);
       if (origin) {
@@ -160,9 +175,8 @@ function stepTitle(
       return clipTitle(i18n.t("chat:cotTitle.using", { name }));
     }
     if (item.kind === "delegation") {
-      if (!item.type) return done ? i18n.t("chat:cotTitle.delegatedAny") : i18n.t("chat:cotTitle.delegatingAny");
-      const name = subagentName(item.type);
-      return done ? i18n.t("chat:cotTitle.delegatedTo", { name }) : i18n.t("chat:cotTitle.delegatingTo", { name });
+      if (!item.type) return i18n.t("chat:cotTitle.delegatingAny");
+      return i18n.t("chat:cotTitle.delegatingTo", { name: subagentName(item.type) });
     }
     return null; // an approval or a question: the caller has its own words for those
   }

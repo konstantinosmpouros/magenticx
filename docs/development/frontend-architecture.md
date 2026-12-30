@@ -102,8 +102,8 @@ src/
                    #   canvasOpener (the context ChatView provides so ArtifactCard's tile can open a
                    #   presented `.md` in the canvas; absent on a share, so no canvas there —
                    #   the user bubble's CanvasEditChip, plan 44 Phase 4.3, opens through it too),
-                   #   workedRow (the answer's "Worked for …" row: block split, duration, title,
-                   #   foldedDeliverables — what a folded group's head draws under it),
+                   #   workedRow (the answer's "Worked for …" rows: which blocks share one, their
+                   #   time), cotTitle + workSummary (what a row says),
                    #   artifactRuns (consecutive presented files → one wrapping row of tiles),
                    #   thumbnailContext (the chat body's ThumbnailStore for the artifact tiles;
                    #   ChatBody provides it, null on a share),
@@ -111,7 +111,7 @@ src/
                    #   images are saved on it, see § Images in an answer's Markdown)
       hooks/       #   useChatEffects, useActiveRunBranchSnap, useConversationRail,
                    #   useScreenSync (level with the user's other screens; useLiveSidebar: the list, live),
-                   #   useKeyboardShortcuts, useTaskClock, useRunDuration, useWorkedGroups, useConversationSources,
+                   #   useKeyboardShortcuts, useTaskClock, useWorkingAnswer, useConversationSources,
                    #   useAnswerSources
       handlers/    #   conversations, messages, shortcuts, ui
     inference/     # the AG-UI run engine: agui, timeline, inference, hitl(+context),

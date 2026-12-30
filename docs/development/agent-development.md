@@ -646,8 +646,9 @@ Order is fixed in the composer, not at call sites:
 7. efficient file work
 8. working out loud — short updates between tool calls, for every run in a
    conversation (`narrate_progress`); a background task (`is_subagent`) gets
-   the task-panel wording. It also says that the chat folds everything before
-   the last step into the "Worked for …" row, so a result never goes in an update
+   the task-panel wording. It also says that every update stays in the finished
+   answer (only thoughts and tools fold), so they are few and short,
+   and that the answer comes once, whole, at the end, after the last sub-agent has reported
 9. messages the user sends while the agent works — how to treat one read
    mid-task (`reads_interjections`: the steering middleware is on)
 10. the app the user is in (`has_conversation`) — each page of the website and

@@ -137,7 +137,7 @@ sequenceDiagram
 
 **What is read** (`engine/inference/spoken_answer.py`), in three steps:
 
-1. `answer_text` — the answer as the chat shows it, not all of `messages.content`: the top-level text after the run's last step (a thought or a tool call) from `messages.raw_events`, the same split as the chat's "Worked for …" row (`splitWorkedBlocks`). A plain reply is all its text; a row without events falls back to `content`.
+1. `answer_text` — the answer itself, not all of `messages.content`: the top-level text after the run's last step (a thought or a tool call) from `messages.raw_events`. The notes the agent wrote between its steps stay in view in the chat, but are not read out. A plain reply is all its text; a row without events falls back to `content`.
 2. `speakable` — what only makes sense to the eye is passed over and the reading goes on after it: fenced blocks (code, Mermaid diagrams, charts), tables, display formulas (a short plain one such as `E=mc^2` is said), rules, HTML tags, emoji. A link reads as its text and an image as its description; bare URLs, citation markers and Markdown marks are dropped. An answer of only such blocks is a `400` before anything is paid, shown as "Nothing to read".
 3. `capped` — at most `SPEECH_READ_ALOUD_MAX_CHARS` (20,000), ended at a sentence, then "the rest of the answer is in the chat" (Greek after Greek text).
 

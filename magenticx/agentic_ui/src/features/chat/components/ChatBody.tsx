@@ -25,7 +25,7 @@ import { HEADER_UNDERLAP, findStreamAnchor, spotWithContent, streamScrollTarget 
 import { isMessageNotice } from "@/features/chat/lib/agentTalk";
 import { groupAnswers } from "@/features/chat/lib/answerGroups";
 import { workingPlan } from "@/features/chat/lib/conversationPlans";
-import { useWorkedGroups } from "@/features/chat/hooks/useWorkedGroups";
+import { useWorkingAnswer } from "@/features/chat/hooks/useWorkingAnswer";
 import { useMessageDeepLink } from "@/features/chat/hooks/useMessageDeepLink";
 import { useStableHandlers } from "@/shared/hooks/useStableHandlers";
 import { useSessionUserId } from "@/shared/hooks/useSessionUserId";
@@ -331,9 +331,8 @@ export default function ChatBody({
   // The assistant messages that answer one user turn together (an orchestrator's
   // reply plus one reply per finished background task): one action bar each.
   const answerGroups = React.useMemo(() => groupAnswers(messages), [messages]);
-  // Each group's one "Worked for …" row: its head draws every member's steps
-  // and the task notices between them; those notices then have no row here.
-  const workedGroups = useWorkedGroups({
+  // The answer still being worked on, if any.
+  const workingAnswer = useWorkingAnswer({
     messages,
     places: answerGroups,
     streamingMessageId,
@@ -341,11 +340,11 @@ export default function ChatBody({
     isStreaming: Boolean(isStreaming),
   });
 
-  // The latest answer's plan, only while that answer works.
-  const livePlan = React.useMemo(() => {
-    const group = [...workedGroups.views.values()].find((view) => view.latest);
-    return group && workedGroups.liveMembers.has(group.headId) ? workingPlan(group) : null;
-  }, [workedGroups]);
+  // The plan of an answer, only while it works.
+  const livePlan = React.useMemo(
+    () => (workingAnswer ? workingPlan(workingAnswer) : null),
+    [workingAnswer],
+  );
 
   // The rail lists the user's questions; a wake-up's notice row (plan 41) is
   // not one.
@@ -1103,16 +1102,15 @@ export default function ChatBody({
               // A wake-up's input row (plan 41): a compact notice, never a
               // user bubble — no edit, copy or branch controls.
               if (message.kind === "task_notification") {
-                if (workedGroups.foldedNoticeIds.has(message.id)) return null;
                 // A message between agents whose text this view does not carry (a shared conversation).
                 if (isMessageNotice(message.taskNotice) && !message.taskNotice?.text) return null;
                 return (
                   <div
                     key={rowKeys[index]}
                     data-message-id={message.id}
-                    // Pulled into the column's gap (space-y-4 / md:space-y-6), so
-                    // the marker sits close to the answers around it.
-                    className="animate-message-in -my-2 md:-my-4"
+                    // The parts of one answer stand as close as the blocks inside
+                    // one (`!mt-*` beats the column's space-y sibling selector).
+                    className="animate-message-in !mt-3"
                   >
                     <TaskNoticeRow message={message} />
                   </div>
@@ -1132,7 +1130,7 @@ export default function ChatBody({
               // A grouped answer's bar switches between alternatives of the
               // whole answer: the siblings of its first message.
               const answerGroup = answerGroups.get(message.id);
-              const folded = workedGroups.foldedMembers.get(message.id);
+              const continuesAnswer = answerGroup !== undefined && answerGroup.group.head.id !== message.id;
               const groupParentId = answerGroup?.group.head.parentMessageId ?? null;
               const groupBranchData = answerGroup
                 ? {
@@ -1154,11 +1152,9 @@ export default function ChatBody({
                   // `empty:hidden`: the live reply renders nothing before its
                   // first block, and its row then takes no room (or gap), so the
                   // answer starts where the thinking orb sits.
-                  // A member folded into its group's Worked row drops the
-                  // column gap (`!mt-*` beats the space-y sibling selector), so
-                  // the group reads as one answer under one row: only its last
-                  // message, the answer, keeps a small one.
-                  className={cn("animate-message-in space-y-2 empty:hidden", folded && (folded.isTail ? "!mt-3" : "!mt-0"))}
+                  // A later message of an answer (a sub-agent woke the agent)
+                  // goes on where the one before it stopped, without the column's gap.
+                  className={cn("animate-message-in space-y-2 empty:hidden", continuesAnswer && "!mt-3")}
                 >
                   <ChatMessage
                     message={message}
@@ -1212,11 +1208,6 @@ export default function ChatBody({
                     }}
                     answerGroup={answerGroup}
                     groupBranchData={groupBranchData}
-                    workedGroup={workedGroups.views.get(message.id)}
-                    foldedInto={
-                      folded ? (folded.isTail ? "tail" : "middle") : undefined
-                    }
-                    flat={workedGroups.liveMembers.has(message.id)}
                   />
                   {compactingMessageId === message.id ? (
                     <CompactionMarker trigger="manual" status="running" />

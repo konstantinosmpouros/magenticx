@@ -1,19 +1,19 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  finalCoTTitle,
   isOnlyHeadline,
   latestStepTitle,
   liveCoTTitle,
   thoughtTitle,
   withoutThoughtTitle,
+  workTitle,
 } from "@/features/chat/lib/cotTitle";
 import { i18n } from "@/shared/lib/i18n";
 import type { ThinkingBlockItem } from "@/shared/lib/types";
 
 /**
  * A live chain of thought names its latest step in its header (a thought's
- * headline, the tool in use); a finished one says what was done, counted.
+ * headline, the tool in use); a finished one says how long it took and what was done, counted.
  */
 
 const thought = (text: string): ThinkingBlockItem => ({ kind: "thought", id: `t-${text}`, text });
@@ -85,104 +85,89 @@ const done = (name: string, args: Record<string, unknown> = {}, state = "output-
     result: name === "write_file" ? `Updated file ${args.file_path}` : "ok",
   }) as unknown as ThinkingBlockItem;
 
-describe("finalCoTTitle — several things done are counted", () => {
-  it("counts by kind, in the order they came up, whatever was thought after", () => {
+describe("workTitle — a finished stretch says how long it took and what was done", () => {
+  it("is Worked with a tool in it, counted by kind in the order they came up", () => {
     expect(
-      finalCoTTitle([
-        thought("**Planning**"),
-        done("read_file", { file_path: "/a.md" }),
-        done("execute", { command: "ls" }),
-        done("read_file", { file_path: "/b.md" }),
-        done("execute", { command: "pwd" }),
-        done("message_agent", { to: "task-1" }),
-        done("message_agent", { to: "task-2" }),
-        thought("**All set**"),
-      ]),
-    ).toBe("Read 2 files, ran 2 commands, messaged 2 agents");
+      workTitle(
+        [
+          thought("**Planning**"),
+          { kind: "delegation", id: "d", taskId: "tc-1", type: "fact-checker" },
+          done("tav__search", { q: "a" }),
+          done("tav__search", { q: "b" }),
+          done("read_file", { file_path: "/a.md" }),
+          done("execute", { command: "ls" }),
+          done("web_search", { query: "x" }),
+          thought("**All set**"),
+        ],
+        72_000,
+      ),
+    ).toEqual({ label: "Worked for 1m 12s", detail: "1 sub-agent, 2 MCP tools, 1 file read, 1 command, 1 web search" });
   });
 
-  it("counts a file or an agent once, however often it was used", () => {
-    expect(
-      finalCoTTitle([
-        done("read_file", { file_path: "/a.md", offset: 0 }),
-        done("read_file", { file_path: "/a.md", offset: 100 }),
-        done("write_file", { file_path: "/b.md" }),
-      ]),
-    ).toBe("Read 1 file, wrote 1 file");
+  it("is Thought with thoughts alone, and never says their words", () => {
+    expect(workTitle([thought("**Choosing**\n\nx"), thought("Then I answer.")], 4_000)).toEqual({ label: "Thought for 4s", detail: null });
+    expect(workTitle([thought("**Choosing**")], null)).toEqual({ label: "Reasoning", detail: null });
   });
 
-  it("names the one thing done, not the thought after it", () => {
-    expect(finalCoTTitle([done("read_file", { file_path: "/a.md" }), thought("**All set**")])).toBe("Read a.md");
+  it("counts a file once, however often it was used", () => {
+    expect(
+      workTitle(
+        [
+          done("read_file", { file_path: "/a.md", offset: 0 }),
+          done("read_file", { file_path: "/a.md", offset: 100 }),
+          done("write_file", { file_path: "/b.md" }),
+        ],
+        null,
+      ).detail,
+    ).toBe("1 file read, 1 file write");
   });
 
   it("leaves out what failed, the agent's own to-do list and a file shown, which has its tile", () => {
-    expect(
-      finalCoTTitle([
-        done("write_todos"),
-        done("present_artifact", { path: "/a.md" }),
-        done("read_file", { file_path: "/a.md" }),
-        done("read_file", { file_path: "/b.md" }),
-        done("execute", { command: "x" }, "output-error"),
-      ]),
-    ).toBe("Read 2 files");
+    const items = [
+      done("write_todos"),
+      done("present_artifact", { path: "/a.md" }),
+      done("read_file", { file_path: "/a.md" }),
+      done("read_file", { file_path: "/b.md" }),
+      done("execute", { command: "x" }, "output-error"),
+    ];
+    expect(workTitle(items, null).detail).toBe("2 file reads");
+    expect(workTitle(items.slice(0, 2), 3_000)).toEqual({ label: "Worked for 3s", detail: null });
   });
 
-  it("keeps the accent of a Greek first letter", async () => {
+  it("totals the other tools, and never lists their names", () => {
+    expect(workTitle([done("read_async_task"), done("ask_async_task"), done("ls")], null).detail).toBe("2 tools, 1 file search");
+  });
+
+  it("knows a connector's tool by the list of servers too", () => {
+    const originOf = () => ({ serverName: "Charts", tool: "x", logo: null, site: null, readOnly: true, destructive: false }) as never;
+    expect(workTitle([done("render_team_chart")], null, originOf).detail).toBe("1 MCP tool");
+  });
+
+  it("speaks the reader's language", async () => {
     await i18n.changeLanguage("el");
-    expect(
-      finalCoTTitle([done("message_agent", { to: "task-1" }), done("message_agent", { to: "task-2" })]),
-    ).toBe("Έστειλε μήνυμα σε 2 πράκτορες");
-  });
-
-  it("totals the other tools, a connector's among them, and never lists their names", () => {
-    expect(finalCoTTitle([done("read_async_task"), done("ask_async_task"), done("ls")])).toBe("Used 2 tools, searched files");
-    expect(finalCoTTitle([done("tav__search", { q: "a" }), done("tav__search", { q: "b" })])).toBe("Used 2 tools");
+    expect(workTitle([done("tav__search", { q: "a" }), done("tav__search", { q: "b" })], 9_000)).toEqual({
+      label: "Εργάστηκε για 9s".replace("9s", i18n.t("chat:duration.s", { s: 9 })),
+      detail: "2 εργαλεία MCP",
+    });
   });
 });
 
 describe("a thought's words never stand twice", () => {
   const plain = thought("I'm weighing whether to ask the writer.\n\nThen I answer.");
 
-  it("does not name a block, running or done, by a thought without a headline", () => {
-    expect(finalCoTTitle([plain])).toBeNull();
+  it("does not name a running block by a thought without a headline", () => {
     expect(liveCoTTitle([plain])).toBeNull();
     expect(liveCoTTitle([tool("read_file", { file_path: "/a.pdf" }), plain])).toBeNull();
   });
 
-  it("keeps an earlier headline of the finished block", () => {
-    expect(finalCoTTitle([thought("**Choosing**\n\nx"), plain])).toBe("Choosing");
-  });
-
-  it("names no finished block by a thought that is only its headline", () => {
+  it("knows a thought that is only its headline", () => {
     expect(isOnlyHeadline("**Found it**\n")).toBe(true);
     expect(isOnlyHeadline("**Found it**\n\nHere.")).toBe(false);
     expect(isOnlyHeadline("Found it")).toBe(false);
-    expect(finalCoTTitle([thought("**Found it**")])).toBeNull();
   });
 
   it("gives the first line where the title stands alone", () => {
     expect(latestStepTitle([plain])).toBe("I'm weighing whether to ask the writer.");
-  });
-});
-
-describe("finalCoTTitle — the last step names the finished block", () => {
-  it("is the last thought's headline when the block ends on a thought", () => {
-    expect(finalCoTTitle([tool("read_file", { file_path: "/a.pdf" }), thought("**Settled on the plan**\n\nx")])).toBe(
-      "Settled on the plan",
-    );
-  });
-
-  it("says what a tool did when the block ends on a tool", () => {
-    expect(finalCoTTitle([thought("**Planning**\n\nx"), tool("read_file", { file_path: "/a.pdf" })])).toBe("Read a.pdf");
-    expect(finalCoTTitle([thought("**Planning**\n\nx"), tool("fetch_weather")])).toBe("Used 1 tool");
-    expect(
-      finalCoTTitle([{ kind: "delegation", id: "d", taskId: "tc-1", type: "fact-checker" }]),
-    ).toBe("Delegated to the fact-checker sub-agent");
-  });
-
-  it("skips an empty thought and is null for an empty block", () => {
-    expect(finalCoTTitle([thought("**Found it**\n\nIt is here."), thought("")])).toBe("Found it");
-    expect(finalCoTTitle([])).toBeNull();
   });
 });
 

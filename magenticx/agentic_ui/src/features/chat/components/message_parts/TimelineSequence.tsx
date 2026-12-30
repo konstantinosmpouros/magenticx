@@ -9,13 +9,15 @@ import type {
   RunTimeline,
   SubagentBlock,
   SubagentRunStatus,
+  ThinkingBlock,
   TimelineBlock,
 } from "@/shared/lib/types";
 import { ArtifactTileRow } from "./ArtifactCard";
 import { BLOCK_REGISTRY, type BlockRenderContext } from "./block-registry";
+import { CoTBlock } from "./CoTBlock";
 import { useStableHandlers } from "@/shared/hooks/useStableHandlers";
 import { withAgentTalk } from "@/features/chat/lib/agentTalk";
-import { splitWholeBlocks, splitWorkedBlocks } from "@/features/chat/lib/workedRow";
+import { stretchMs, workedMs, workStretches } from "@/features/chat/lib/workedRow";
 import { artifactRuns } from "@/features/chat/lib/artifactRuns";
 
 /**
@@ -47,27 +49,12 @@ type TimelineSequenceProps = {
   /** The background task whose own timeline this is (its drill-down): "the parent" is who started it. */
   ownerTaskId?: string;
   /**
-   * The chat answer's "Worked for …" row (AgentRunTimeline): given, the blocks
-   * up to the run's last step render inside what it returns and only the
-   * answer after them renders below it (`splitWorkedBlocks`). Each block is
-   * still built here, against the whole sequence, so its live state and Done
-   * sentinel do not depend on the split. Left out (the agent map, the side
-   * panels), the blocks render as one flat sequence.
+   * The answer is done: each stretch of thoughts and tools between two things
+   * that stay in view is one row (`workStretches`). Left out while it works,
+   * and in the agent map and the side panels: every thinking block is then a
+   * row of its own.
    */
-  stepsFrame?: (steps: ReactNode[]) => ReactNode;
-  /**
-   * One message of an answer group whose row its head draws: render only the
-   * blocks inside the row (the head draws them there) or only those outside
-   * it (the message's own place). `whole`: a member before the group's last,
-   * all of whose blocks go inside but its deliverables (`splitWholeBlocks`).
-   */
-  only?: "inside" | "outside";
-  whole?: boolean;
-  /**
-   * Blocks drawn elsewhere, by id: a folded group's later member leaves the
-   * deliverables its head draws together under the row (`foldedDeliverables`).
-   */
-  skip?: ReadonlySet<string>;
+  fold?: boolean;
 };
 
 // The timeline construction object: walks the folded block sequence, computes
@@ -86,10 +73,7 @@ export function TimelineSequence({
   onPreviewAttachment,
   subagentLinks,
   ownerTaskId,
-  stepsFrame,
-  only,
-  whole = false,
-  skip,
+  fold = false,
 }: TimelineSequenceProps) {
   // Sub-agent cards stay inline for good — while the run streams and after it
   // settles (also on reload), each with its final status. Only a `task` call
@@ -193,19 +177,22 @@ export function TimelineSequence({
     return -1;
   }, [renderBlocks]);
 
-  const splits = Boolean(stepsFrame) || only !== undefined;
   // Ended (or its pause expired): no question of it can still be waiting.
   const settled = Boolean(timeline.terminalStatus) || timeline.pauseExpiredAfter !== undefined;
-  const split = useMemo(
-    () =>
-      !splits
-        ? null
-        : whole
-          ? splitWholeBlocks(renderBlocks, settled)
-          : splitWorkedBlocks(renderBlocks, settled),
-    [splits, whole, renderBlocks, settled],
+  const parts = useMemo(
+    () => (fold ? workStretches(renderBlocks, settled) : renderBlocks.map((_, index) => ({ shown: index }))),
+    [fold, renderBlocks, settled],
   );
-
+  const ended =
+    timeline.terminalStatus === "cancelled" || timeline.terminalStatus === "failed"
+      ? timeline.terminalStatus
+      : undefined;
+  // Where a run that did not complete says so: on its last work.
+  const lastWork = fold ? (parts.flatMap((part) => ("work" in part ? [part.work] : [])).at(-1) ?? []) : [lastThinkingIndex];
+  /** A thinking block's own time; the run's stored thinking time stands in for a last one that left none. */
+  const blockMs = (block: ThinkingBlock, isLast: boolean): number | null =>
+    workedMs(block, timeline.timing) ??
+    (isLast && typeof fallbackThinkingSeconds === "number" ? fallbackThinkingSeconds * 1000 : null);
   let subagentIndex = -1;
   const nodes = renderBlocks.map((block, index) => {
     if (block.kind === "subagent") subagentIndex += 1;
@@ -228,14 +215,9 @@ export function TimelineSequence({
       subagentStatusOf: statusOf,
       onOpenDelegation,
       ownerTaskId,
-      doneStatus:
-        timeline.terminal && isLast
-          ? timeline.terminalStatus
-          : !isLastBlock
-            ? "completed"
-            : undefined,
+      ms: block.kind === "thinking" ? blockMs(block, isLast) : undefined,
+      ended: lastWork.includes(index) ? ended : undefined,
       runStatus: runLive ? "live" : timeline.terminal ? timeline.terminalStatus : undefined,
-      fallbackDurationSeconds: isLast ? fallbackThinkingSeconds : null,
       open,
       onOpenChange: togglerFor(expandKey),
       message,
@@ -247,42 +229,45 @@ export function TimelineSequence({
     return <Fragment key={block.id}>{BLOCK_REGISTRY[block.kind](block, ctx)}</Fragment>;
   });
 
-  // Presented files that end up next to each other (in the order shown, so
-  // deliverables lifted out of the "Worked for" row join the ones after it)
-  // share one row of tiles that wraps, instead of stacking one per line.
-  const place = (indexes: number[]): ReactNode[] =>
-    artifactRuns(
-      skip ? indexes.filter((index) => !skip.has(renderBlocks[index].id)) : indexes,
-      (index) => renderBlocks[index],
-    ).map((run) =>
-      run.kind === "single" ? (
-        nodes[run.item]
-      ) : (
-        <ArtifactTileRow key={`artifacts:${renderBlocks[run.items[0]].id}`}>
-          {run.items.map((index) => nodes[index])}
-        </ArtifactTileRow>
-      ),
+  /** One stretch of work as one row: its thinking blocks' steps in one chain of thought. */
+  const stretch = (indexes: readonly number[]): ReactNode => {
+    if (indexes.length === 1) return nodes[indexes[0]];
+    const blocks = indexes.map((index) => renderBlocks[index]).filter((block): block is ThinkingBlock => block.kind === "thinking");
+    const expandKey = `${runId}:${blocks[0].id}`;
+    const open = expandedThinking[expandKey] ?? false;
+    openByKeyRef.current[expandKey] = open;
+    return (
+      <CoTBlock
+        key={blocks[0].id}
+        block={{ kind: "thinking", id: blocks[0].id, items: blocks.flatMap((block) => block.items) }}
+        runId={runId}
+        isLiveActive={false}
+        ms={stretchMs(blocks.map((block, at) => blockMs(block, indexes[at] === lastThinkingIndex)))}
+        ended={lastWork.includes(indexes[0]) ? ended : undefined}
+        open={open}
+        onOpenChange={togglerFor(expandKey)}
+        onOpenDelegation={onOpenDelegation}
+      />
     );
-  const all = () => place(renderBlocks.map((_, index) => index));
-  // A question that waited past its command's limit (the bridge cancelled the run): a
-  // plain line under the answer says so, since there may be no card to carry it.
-  const expired =
-    timeline.pauseExpiredAfter !== undefined ? (
-      <PauseExpiredNote key="pause-expired" seconds={timeline.pauseExpiredAfter} />
-    ) : null;
+  };
 
-  if (only) {
-    // No step at all: nothing goes inside, the whole answer stays outside.
-    const part = split ? (only === "inside" ? split.steps : split.final) : null;
-    if (!part) return only === "inside" ? null : <>{all()}{expired}</>;
-    return <>{place(part)}{only === "inside" ? null : expired}</>;
-  }
-  if (!split || !stepsFrame) return <>{all()}{expired}</>;
+  // Presented files that stand next to each other share one row of tiles that
+  // wraps, instead of stacking one per line.
+  const drawn = artifactRuns(parts, (part) => renderBlocks["work" in part ? part.work[0] : part.shown]).map((run) =>
+    run.kind === "single" ? (
+      "work" in run.item ? stretch(run.item.work) : nodes[run.item.shown]
+    ) : (
+      <ArtifactTileRow key={`artifacts:${run.items.map((part) => ("work" in part ? "" : renderBlocks[part.shown].id))[0]}`}>
+        {run.items.map((part) => ("work" in part ? null : nodes[part.shown]))}
+      </ArtifactTileRow>
+    ),
+  );
   return (
     <>
-      {stepsFrame(place(split.steps))}
-      {place(split.final)}
-      {expired}
+      {drawn}
+      {/* A question that waited past its command's limit (the bridge cancelled the run):
+          a plain line under the answer says so, since there may be no card to carry it. */}
+      {timeline.pauseExpiredAfter !== undefined ? <PauseExpiredNote seconds={timeline.pauseExpiredAfter} /> : null}
     </>
   );
 }

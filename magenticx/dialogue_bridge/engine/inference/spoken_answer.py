@@ -2,14 +2,13 @@
 
 An answer's stored text (``messages.content``) is everything the agent wrote
 in the run, including the progress notes it wrote between its steps ("I'll try
-a more specific search…") — the chat folds those into the "Worked for …" row
-and shows only what comes after the last step as the answer
-(``agentic_ui`` ``lib/workedRow.ts``: ``splitWorkedBlocks``). Reading the notes
-aloud made the user sit through the agent's working.
+a more specific search…"). The chat keeps those notes in view between the
+folded steps, but reading them aloud made the user sit through the agent's
+working.
 
 So :func:`answer_text` takes the answer's own text from its stored AG-UI events
 (``messages.raw_events``): the top-level text after the last step — a thought or
-a tool call, the same steps the row folds. An answer with no step (a plain
+a tool call. An answer with no step (a plain
 reply) is all its text; one with no events (older rows) falls back to
 ``content``.
 
@@ -33,7 +32,7 @@ from collections.abc import Iterable
 from typing import Any
 
 #: Events that start a step: a thought or a tool call. Text before the last one
-#: is the agent's working, folded into the "Worked for …" row.
+#: is the agent's working, which is not read aloud.
 _STEP_TYPES = frozenset({
     "THINKING_START", "THINKING_TEXT_MESSAGE_START", "REASONING_START", "REASONING_MESSAGE_START",
     "TOOL_CALL_START",

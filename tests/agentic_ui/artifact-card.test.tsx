@@ -8,12 +8,11 @@ vi.mock("@/shared/ui/ai-elements/response", () => ({
   Response: ({ children }: { children?: unknown }) => <div>{String(children ?? "")}</div>,
 }));
 
-import { AgentRunTimeline } from "@/features/chat/components/AgentRunTimeline";
 import { ArtifactCard } from "@/features/chat/components/message_parts/ArtifactCard";
 import { TimelineSequence } from "@/features/chat/components/message_parts/TimelineSequence";
 import { ChatThumbnailContext } from "@/features/chat/lib/thumbnailContext";
 import { ThumbnailStore } from "@/shared/lib/thumbnailStore";
-import type { ArtifactBlock, MessageOut, RunTimeline, TimelineBlock, WorkedGroupView } from "@/shared/lib/types";
+import type { ArtifactBlock, MessageOut, RunTimeline } from "@/shared/lib/types";
 
 /**
  * A presented file in the run timeline is a small "paper thumbnail" tile: a
@@ -195,61 +194,5 @@ describe("a run's presented files", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toHaveClass("flex-wrap");
     expect(within(rows[0]).getAllByTestId("artifact-tile")).toHaveLength(3);
-  });
-});
-
-describe("a folded answer group's presented files", () => {
-  // The live bug: an orchestrator's reply plus two background-task wake-ups,
-  // each wake-up presenting one story. Each member drew its own deliverables
-  // in its own place, so the two tiles stacked one per message.
-  const thinking = (id: string) =>
-    ({ kind: "thinking", id, items: [{ kind: "thought", id: `${id}-t`, text: "Working" }] }) as TimelineBlock;
-  const content = (id: string, text: string) => ({ kind: "content", id, text }) as TimelineBlock;
-  const settled = (blocks: TimelineBlock[]) =>
-    ({ blocks, plan: null, interrupts: [], subagentCount: 0, terminal: true, terminalStatus: "completed" }) as unknown as RunTimeline;
-  const member = (id: string, name: string) =>
-    ({
-      id,
-      attachments: [{ id: `att-${id}`, name, mime: "text/markdown", size: 9800, blobId: `blob-${id}`, origin: "generated", presented: true }],
-    }) as unknown as MessageOut;
-
-  it("share one wrapping row under the head, drawn once", () => {
-    const head = member("m-head", "none.md");
-    const sailor = member("m-sailor", "sailor.md");
-    const baker = member("m-baker", "baker.md");
-    const headTimeline = settled([thinking("h1"), content("h2", "Started both writers.")]);
-    const sailorTimeline = settled([thinking("s1"), { ...block("sailor.md", "text/markdown", "s2"), title: "The Lantern Below the Tide" }]);
-    const bakerTimeline = settled([
-      thinking("b1"),
-      { ...block("baker.md", "text/markdown", "b2"), title: "The Bread That Remembered" },
-      content("b3", "The baker story is shared above."),
-    ]);
-    const group: WorkedGroupView = {
-      headId: "m-head",
-      memberIds: ["m-head", "m-sailor", "m-baker"],
-      latest: true,
-      folded: true,
-      segments: [
-        { kind: "member", message: head, isTail: false, timeline: headTimeline, isStreaming: false },
-        { kind: "member", message: sailor, isTail: false, timeline: sailorTimeline, isStreaming: false },
-        { kind: "member", message: baker, isTail: true, timeline: bakerTimeline, isStreaming: false },
-      ],
-    };
-    const common = { isStreaming: false, expandedThinking: {}, onToggleThinking: () => {}, onDownloadAttachment: vi.fn() };
-    render(
-      <>
-        <AgentRunTimeline {...common} timeline={headTimeline} runId="m-head" message={head} workedGroup={group} />
-        <AgentRunTimeline {...common} timeline={sailorTimeline} runId="m-sailor" message={sailor} foldedInto="middle" />
-        <AgentRunTimeline {...common} timeline={bakerTimeline} runId="m-baker" message={baker} foldedInto="tail" />
-      </>,
-    );
-    const rows = screen.getAllByTestId("artifact-tile-row");
-    expect(rows).toHaveLength(1);
-    expect(within(rows[0]).getAllByTestId("artifact-tile")).toHaveLength(2);
-    // Each tile still belongs to its own message: both are ready to download.
-    expect(within(rows[0]).getByRole("button", { name: "Download The Lantern Below the Tide" })).toBeInTheDocument();
-    expect(within(rows[0]).getByRole("button", { name: "Download The Bread That Remembered" })).toBeInTheDocument();
-    expect(screen.getAllByTestId("artifact-tile")).toHaveLength(2);
-    expect(screen.getByText("The baker story is shared above.")).toBeInTheDocument();
   });
 });

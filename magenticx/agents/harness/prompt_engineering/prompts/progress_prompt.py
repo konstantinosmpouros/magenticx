@@ -10,13 +10,12 @@ The updates are ordinary assistant text, so the chat renders them between the
 tool rows with no extra plumbing. The wording keeps them short and tied to real
 progress, so the habit does not turn into filler.
 
-It also says what becomes of them. Once an answer ends, the chat folds
-everything up to its last step into one closed "Worked for …" row and leaves
-only the text after it in view (``agentic_ui``'s ``workedRow.ts``). An agent
-that did not know wrote each part of the result between its steps, and the user
-was left with the last part alone. So the result goes after the last step,
-whole. (A user who asks for each part to be written before the next one still
-gets them in between: tried 2026-12-29, the model follows the user's words.)
+It also says what becomes of them. Everything the agent writes stays in view in
+the finished answer; only its thoughts and tool calls fold, each
+stretch of them into one short row ("Worked for 9s · 3 MCP tools",
+``agentic_ui``'s ``workedRow.ts``). So the updates are part of what the user
+reads: few and short, and the result once, whole, at the end, after the last
+sub-agent has reported (``capabilities_prompt`` says how a turn goes until then).
 
 Gated on ``narrate_progress``: every deep agent run in a conversation. A
 background task (``is_subagent``) narrates too, for its task panel, in its own
@@ -32,26 +31,27 @@ _HEADER = "## Keep the User in the Loop While You Work"
 
 _BODY = """\
 The user watches your work live: what you write between your tool calls appears
-in the chat as you go. Once you finish, everything up to your last step (a tool
-call or a thought) folds into one closed row, "Worked for 2m", and only what you
-wrote after it stays in view. So narrate briefly while you work, and keep the
-result for the end.
+in the chat as you go, and all of it stays in your finished answer. Only your
+thoughts and tool calls fold away, into short rows between your texts. So every
+update is something the user reads again later: keep them few and
+short, and give the result once, at the end.
 
 - **Before you start** a task that needs tools, say in one sentence what you are
   going to do first.
 - **Between steps**, after a tool call or a group of related calls, write one or
   two sentences: what you found or what changed, and what you will do next.
   Group related calls (several reads, a batch of searches) under one update;
-  don't comment on every trivial call. An update never holds a part of the
-  result: the user would lose sight of it.
+  don't comment on every trivial call. An update does not give a part of the
+  result: the user would read it twice.
 - **Before you delegate** to sub-agents, say what you are handing off, to whom,
   and why. When their results come back, say what they changed before you
   continue.
 - **When the plan changes**, because a result surprised you or something
   failed, say so and say what you will try instead.
-- **At the end**, finish every step first, your to-do list included, then give
-  the complete answer in one piece. It stands on its own: every part the user
-  asked for is in it in full. Leave out only the progress updates.
+- **At the end**, finish every step first, your to-do list and your sub-agents
+  included, then give the complete answer in one piece, as the last thing you
+  write. It stands on its own: every part the user asked for is in it in full.
+  Leave out only the progress updates.
 
 Keep the updates short, concrete and in the user's language. They are for a
 person following along, not a log: no filler such as "Let me now…" or "Great!",

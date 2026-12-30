@@ -61,10 +61,12 @@ export type BlockRenderContext = {
   onOpenDelegation?: (taskId: string) => void;
   /** The background task whose own timeline this is; absent in an answer of the main agent. */
   ownerTaskId?: string;
-  doneStatus?: TimelineTerminalStatus;
+  /** How long a thinking block took, without its waits on the user (`workedMs`); null when unknown. */
+  ms?: number | null;
+  /** Set on the run's last work when it did not complete. */
+  ended?: "cancelled" | "failed";
   /** The whole run: still going, or how it ended (a Workflow builder card reads it). */
   runStatus?: "live" | TimelineTerminalStatus;
-  fallbackDurationSeconds?: number | null;
   open: boolean;
   onOpenChange: () => void;
   // Threaded from ChatMessage so an inline artifact block can reconcile to the
@@ -165,8 +167,8 @@ export const BLOCK_REGISTRY: Record<
       block={block as ThinkingBlock}
       runId={ctx.runId}
       isLiveActive={ctx.isLiveActive}
-      doneStatus={ctx.doneStatus}
-      fallbackDurationSeconds={ctx.fallbackDurationSeconds}
+      ms={ctx.ms ?? null}
+      ended={ctx.ended}
       open={ctx.open}
       onOpenChange={ctx.onOpenChange}
       onOpenDelegation={ctx.onOpenDelegation}

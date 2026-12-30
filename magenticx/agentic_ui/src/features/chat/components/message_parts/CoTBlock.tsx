@@ -5,8 +5,6 @@ import { type ComponentType, memo, useEffect, useMemo, useRef, useState } from "
 import { motion, useReducedMotion } from "framer-motion";
 import {
   Check,
-  CheckCircle2,
-  CircleSlash,
   Clock,
   MessageCircleQuestion,
   Network,
@@ -41,10 +39,10 @@ import {
 } from "@/features/chat/lib/toolPresentation";
 import { useCommentThreadRef } from "@/features/chat/hooks/useCommentThreadRef";
 import {
-  finalCoTTitle,
   isOnlyHeadline,
   liveCoTTitle,
   withoutThoughtTitle,
+  workTitle,
 } from "@/features/chat/lib/cotTitle";
 import { FadingLine } from "./FadingLine";
 import { ToolStepBody } from "./ToolCallViews";
@@ -68,7 +66,6 @@ import type {
   ThinkingBlock,
   TimelineDelegation,
   TimelineHitlApproval,
-  TimelineTerminalStatus,
   TimelineToolExecution,
 } from "@/shared/lib/types";
 
@@ -76,24 +73,6 @@ import type {
 // its ordered items — thoughts, tool executions (carrying their own HITL
 // approval lifecycle), and resolved HITL records — ending in the Done sentinel
 // once the run is terminal.
-
-const formatThinkingDuration = (seconds?: number | null) => {
-  if (typeof seconds !== "number" || Number.isNaN(seconds) || seconds < 0) {
-    return null;
-  }
-  if (Math.round(seconds) < 1) return null; // "0s" says nothing
-  const minutes = Math.floor(seconds / 60);
-  const rest = Math.round(seconds % 60);
-  return minutes > 0
-    ? i18n.t("chat:duration.ms", { m: minutes, s: rest })
-    : i18n.t("chat:duration.s", { s: rest });
-};
-
-const blockDurationSeconds = (block: ThinkingBlock): number | null => {
-  if (typeof block.startedAt !== "number" || typeof block.endedAt !== "number") return null;
-  const seconds = (block.endedAt - block.startedAt) / 1000;
-  return seconds >= 0 ? seconds : null;
-};
 
 const toolDurationLabel = (tool: TimelineToolExecution): string | undefined => {
   if (typeof tool.startedAt !== "number" || typeof tool.endedAt !== "number") return undefined;
@@ -604,27 +583,16 @@ const TimelineDelegationItem = memo(
 );
 TimelineDelegationItem.displayName = "TimelineDelegationItem";
 
-const DONE_SENTINELS: Record<
-  TimelineTerminalStatus,
-  { icon: typeof CheckCircle2; label: string; className: string }
-> = {
-  completed: { icon: CheckCircle2, label: "Done", className: "text-emerald-500" },
-  cancelled: { icon: CircleSlash, label: "Stopped", className: "text-muted-foreground" },
-  failed: { icon: XCircle, label: "Failed", className: "text-destructive" },
-};
-
 type ThinkingBlockViewProps = {
+  /** The steps: one thinking block, or a whole stretch of work merged into one (TimelineSequence). */
   block: ThinkingBlock;
   runId: string;
   // The run is streaming and this block is still receiving items.
   isLiveActive: boolean;
-  // Sentinel closing the block: blocks the inference moved past (content or
-  // sub-agent followed) get "completed" even mid-stream; the run's last
-  // thinking block gets the terminal status. The still-open last block gets
-  // nothing — never derived from THINKING_END, so a HITL-paused run can't
-  // look complete.
-  doneStatus?: TimelineTerminalStatus;
-  fallbackDurationSeconds?: number | null;
+  /** How long it took, without the waits on the user; null when unknown. */
+  ms?: number | null;
+  /** The run ended here without completing: said beside what was done. */
+  ended?: "cancelled" | "failed";
   open: boolean;
   onOpenChange: () => void;
   // Opens a sub-agent this block's agent delegated to (the agent map's
@@ -637,30 +605,26 @@ export const CoTBlock = memo(
     block,
     runId,
     isLiveActive,
-    doneStatus,
-    fallbackDurationSeconds,
+    ms = null,
+    ended,
     open,
     onOpenChange,
     onOpenDelegation,
   }: ThinkingBlockViewProps) => {
     const { t } = useTranslation("chat");
-    const durationLabel = formatThinkingDuration(
-      blockDurationSeconds(block) ?? fallbackDurationSeconds ?? null,
-    );
-    // MCP steps are titled by their server ("Used Charts · Render team charts").
+    // MCP steps are titled by their server ("Charts · Render team charts").
     const mcpOriginOf = useMcpToolOriginOf();
     // While the block runs, its header says what the latest step is doing —
     // a thought's headline, the tool in use — the way a live chain of thought
-    // reads. Once done it says what was done ("Read 3 files, ran 2 commands";
-    // a thought's headline when it only thought) with the time it took after
-    // it; "Thought for Xs" when no step names it: a plain thought never does,
-    // its words would stand twice, in the header and under it.
-    const finalTitle = useMemo(
-      () => (isLiveActive ? null : finalCoTTitle(block.items, mcpOriginOf)),
-      [isLiveActive, block.items, mcpOriginOf],
+    // reads. Once done it says "Worked for 9s" and what was done, counted, or
+    // "Thought for 4s" when it only thought (`workTitle`).
+    const title = useMemo(
+      () => (isLiveActive ? null : workTitle(block.items, ms, mcpOriginOf)),
+      [isLiveActive, block.items, ms, mcpOriginOf],
     );
-    // The duration fades in only when this block finishes in front of the
-    // user; a block that was already done when it mounted shows it at once.
+    const detail = [title?.detail, ended ? t(`worked.${ended}`) : null].filter(Boolean).join(" · ");
+    // The counts fade in only when this block finishes in front of the user;
+    // a block that was already done when it mounted shows them at once.
     const reduceMotion = useReducedMotion();
     const wasLive = useRef(isLiveActive);
     const finishedLive = wasLive.current && !isLiveActive;
@@ -693,16 +657,12 @@ export const CoTBlock = memo(
           0,
         )
       : 0;
-    // ...nor a "Done" to close: the answers are the whole record. (A run that
-    // failed or stopped there still says so.)
-    const sentinel =
-      doneStatus && !(askedOnly && doneStatus === "completed") ? DONE_SENTINELS[doneStatus] : null;
-    if (!block.items.length && !sentinel && !isLiveActive) return null;
+    if (!block.items.length && !ended && !isLiveActive) return null;
 
     // One step, drawn the same in the open block and in the collapsed peek.
     const renderItem = (item: (typeof block.items)[number], index: number, inPeek = false) => {
       const isLastItem = index === block.items.length - 1;
-      const isLastRendered = inPeek || (isLastItem && !sentinel);
+      const isLastRendered = inPeek || isLastItem;
       if (item.kind === "thought") {
         return (
           <ChainOfThoughtStep
@@ -793,40 +753,32 @@ export const CoTBlock = memo(
             />
           ) : askedOnly ? (
             t("cot.asked", { count: askedCount })
-          ) : finalTitle ? (
+          ) : (
+            // The spaces between the parts are for the button's accessible name; the flex gap does the spacing.
             <span className="flex min-w-0 items-baseline gap-1.5">
-              <FadingLine text={finalTitle} />
-              {durationLabel ? (
-                <motion.span
-                  initial={finishedLive && !reduceMotion ? { opacity: 0, x: -4 } : false}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ duration: 0.3, ease: "easeOut", delay: 0.1 }}
-                  className="shrink-0 font-normal tabular-nums text-muted-foreground/70"
-                  aria-label={t("cot.thoughtFor", { duration: durationLabel })}
-                >
-                  · {durationLabel}
-                </motion.span>
+              <span className="shrink-0 tabular-nums">{title?.label}</span>
+              {detail ? (
+                <>
+                  {" "}
+                  <motion.span
+                    initial={finishedLive && !reduceMotion ? { opacity: 0, x: -4 } : false}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.3, ease: "easeOut", delay: 0.1 }}
+                    className="flex min-w-0 font-normal text-muted-foreground/70"
+                  >
+                    <FadingLine text={`· ${detail}`} />
+                  </motion.span>
+                </>
               ) : null}
             </span>
-          ) : durationLabel ? (
-            t("cot.thoughtForTitle", { duration: durationLabel })
-          ) : (
-            t("cot.reasoning")
           )}
         </ChainOfThoughtHeader>
         <ChainOfThoughtPeek stepKey={peekItem ? peekItem.id : null}>
           {peekItem ? renderItem(peekItem, lastIndex, true) : null}
         </ChainOfThoughtPeek>
         <ChainOfThoughtContent className="space-y-5">
+          {/* Only what was really done, one under the other: no closing "Done" row. */}
           {block.items.map((item, index) => renderItem(item, index))}
-          {sentinel ? (
-            <ChainOfThoughtStep
-              icon={sentinel.icon}
-              label={sentinel.label}
-              hideConnector
-              className={cn("text-sm font-medium", sentinel.className)}
-            />
-          ) : null}
         </ChainOfThoughtContent>
       </ChainOfThought>
     );

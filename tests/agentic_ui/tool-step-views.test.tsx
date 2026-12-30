@@ -8,7 +8,7 @@ vi.mock("@/shared/ui/ai-elements/response", () => ({
 }));
 
 import { CoTBlock } from "@/features/chat/components/message_parts/CoTBlock";
-import { finalCoTTitle, liveCoTTitle } from "@/features/chat/lib/cotTitle";
+import { liveCoTTitle, workTitle } from "@/features/chat/lib/cotTitle";
 import {
   commandPhrase,
   commandPrograms,
@@ -123,12 +123,13 @@ describe("the block's title", () => {
       state: "output-error",
       result: "Unknown async subagent type `data-analyst`. Available types: researcher",
     });
-    expect(finalCoTTitle([thought, failedStart])).toBe("Starting the analyst");
-    expect(finalCoTTitle([failedStart])).toBe("Couldn't start the data-analyst sub-agent");
+    expect(workTitle([thought, failedStart], 22_000)).toEqual({
+      label: "Worked for 22s",
+      detail: "Couldn't start the data-analyst sub-agent",
+    });
   });
 
-  it("names a command by its description and a streaming write by its file", () => {
-    expect(finalCoTTitle([step("execute", { command: "python a.py", description: "build the report" })])).toBe("Build the report");
+  it("names a streaming write by its file", () => {
     const streaming = step("write_file", "", {
       state: "input-streaming",
       argsText: String.raw`{"file_path": "/out/summary.md", "content": "# S`,
@@ -214,8 +215,8 @@ describe("the step views", () => {
         result: "..F\n[stderr]\nFAILED test_retry\n[Wrote /conversation/output/report.xml (2 KB).]\n[Command failed with exit code 1]",
       }),
     ]);
-    // The panel's header and the block's header both say what it was for.
-    expect(screen.getAllByText("Run the test suite")).toHaveLength(2);
+    // The panel's header says what it was for; the block's header only counts.
+    expect(screen.getByText("Run the test suite")).toBeInTheDocument();
     expect(screen.getByText("python")).toBeInTheDocument();
     expect(screen.getByText("exit 1")).toBeInTheDocument();
     expect(screen.getByText("cd output && python -m pytest -q")).toBeInTheDocument();
@@ -283,6 +284,13 @@ describe("a running thinking block", () => {
     const thought = { kind: "thought" as const, id: "t1", text: "Done thinking." };
     render(<CoTBlock block={block(thought)} runId="run-1" isLiveActive={false} open={false} onOpenChange={() => {}} />);
     expect(document.querySelector('[aria-live="polite"]')).toBeNull();
+  });
+
+  it("closes with its last real step: no \"Done\" row under it", () => {
+    const thought = { kind: "thought" as const, id: "t1", text: "One more look." };
+    render(<CoTBlock block={block(thought)} runId="run-1" isLiveActive={false} ms={4000} open onOpenChange={() => {}} />);
+    expect(screen.getByRole("button", { name: "Thought for 4s" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.queryByText("Done")).toBeNull();
   });
 });
 

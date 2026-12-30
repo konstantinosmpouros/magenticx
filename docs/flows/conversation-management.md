@@ -342,7 +342,7 @@ sequenceDiagram
 - **Where.** Under the conversation it was started from. From a nested one it goes beside it, under the same parent, since there is one level.
 - **Limits.** 3 for each message of the user, the answer's wake-ups included, in every approval mode. A conversation an agent opened cannot open more until the user writes in it.
 - **The result.** When it is at rest (no answer running, nothing queued, no background task) its newest answer goes back once, as a `task_notification` row whose `task_notice` carries `conversation_id`, and wakes the first agent ([async-subagents](async-subagents.md)). `start_result_at` marks it sent. While the first conversation is busy it waits; the reconcile loop also looks for one left behind. The text says it comes from the system and is never the user's approval.
-- **In the answer.** One row that stays under the "Worked for" row, with the title and where it stands (working, waiting for you, finished), read from the sidebar's own row; it opens the conversation. The notice row opens it too. In a shared view neither can be clicked.
+- **In the answer.** One row that always stays in view, with the title and where it stands (working, waiting for you, finished), read from the sidebar's own row; it opens the conversation. The notice row opens it too. In a shared view neither can be clicked.
 
 ### The agent tidies the conversations
 
@@ -468,7 +468,7 @@ However many sub-agents wait, the composer shows **one line** (`ComposerTaskNoti
 
 ### The plan under the working answer
 
-While the latest answer works, its plan stands at the foot of the chat (`plan/LivePlan.tsx`, drawn by `ChatBody`): the same steps as the Plan tab, live, foldable to one line with the step in progress. It stays between two runs of the same answer, while its background agents work, and goes when the answer ends, is stopped, or a new message starts another one (`workingPlan` in `lib/conversationPlans.ts`, over `useWorkedGroups`' `liveMembers`). After that the plan is in the panel only.
+While the latest answer works, its plan stands at the foot of the chat (`plan/LivePlan.tsx`, drawn by `ChatBody`): the same steps as the Plan tab, live, foldable to one line with the step in progress. It stays between two runs of the same answer, while its background agents work, and goes when the answer ends, is stopped, or a new message starts another one (`workingPlan` in `lib/conversationPlans.ts`, over `useWorkingAnswer`). After that the plan is in the panel only.
 
 ---
 

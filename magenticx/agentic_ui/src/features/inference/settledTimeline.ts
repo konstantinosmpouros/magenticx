@@ -2,9 +2,8 @@ import { foldTimeline } from "./timeline";
 import type { MessageOut, RunTimeline } from "@/shared/lib/types";
 
 // The timeline of a settled answer, folded from its persisted event log once
-// and shared by everyone who draws it: the message itself (useRunTimeline) and
-// the head of its answer group, whose "Worked for …" row shows every member's
-// steps (useWorkedGroups). Keyed on the event-log array, which only changes
+// and shared by everyone who reads it: the message itself (useRunTimeline) and
+// the plan of the answer still being worked on (useWorkingAnswer). Keyed on the event-log array, which only changes
 // when the bridge sends new state; a timeline is never mutated, so sharing one
 // is safe.
 

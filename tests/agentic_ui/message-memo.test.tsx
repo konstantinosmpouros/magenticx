@@ -128,26 +128,20 @@ describe("useStableHandlers", () => {
   });
 });
 
-describe("a part of an answer folded into its Worked row", () => {
+describe("a part of an answer that a sub-agent's report goes on with", () => {
   const head = { ...message, id: "a1", sender: "ai", content: "Started." };
-  const tail = { ...message, id: "a3", sender: "ai", content: "Done." };
-  const part = { ...message, id: "a2", sender: "ai", content: "One is ready." };
-  const members = [head, part, tail];
-  const show = (shown: typeof part, foldedInto: "middle" | "tail") => {
-    const answerGroup = { group: { head, tail, members }, isTail: foldedInto === "tail" };
-    const all = { ...props(), message: shown, answerGroup, foldedInto };
+  const tail = { ...message, id: "a2", sender: "ai", content: "Done." };
+  const show = (shown: typeof head) => {
+    const answerGroup = { group: { head, members: [head, tail] }, isTail: shown === tail };
+    const all = { ...props(), message: shown, answerGroup };
     return render(<ChatMessage {...(all as unknown as Props)} />, { wrapper }).container;
   };
 
-  it("takes no room when it is not the last, or each one adds to a gap above the answer", () => {
-    const row = show(part, "middle");
-    expect(row.querySelector(".border-0")).not.toBeNull();
-    expect(row.querySelector("div.text-sm.hidden")).not.toBeNull();
-  });
-
-  it("keeps the action bar's line under the last one", () => {
-    const row = show(tail, "tail");
-    expect(row.querySelector("div.text-sm.hidden")).toBeNull();
-    expect(row.querySelector("button")).not.toBeNull();
+  it("has the action bar only under the last one", () => {
+    expect(show(head).querySelector("div.text-sm.hidden")).not.toBeNull();
+    cleanup();
+    const last = show(tail);
+    expect(last.querySelector("div.text-sm.hidden")).toBeNull();
+    expect(last.querySelector("button")).not.toBeNull();
   });
 });

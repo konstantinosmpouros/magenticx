@@ -6,7 +6,7 @@ import {
   type FoldedPlan,
 } from "@/features/inference/planTiming";
 import type { PlanSnapshot } from "@/features/inference/agui";
-import type { MessageOut, PlanStepTiming, RunTimeline, WorkedGroupView } from "@/shared/lib/types";
+import type { MessageOut, PlanStepTiming, RunTimeline } from "@/shared/lib/types";
 
 // The plan panel (the conversation panel's Full plan): the checklist the deep agent keeps
 // with `write_todos`, per answer on the branch the user sees.
@@ -241,11 +241,9 @@ export function collectPlanAnswers(
  * live, so the step in progress stays so between two of its runs, while its
  * background tasks work.
  */
-export function workingPlan(group: Pick<WorkedGroupView, "segments">): PlanAnswer | null {
-  const inputs = group.segments.flatMap((segment): PlanAnswerInput[] =>
-    segment.kind === "member"
-      ? [{ messageId: segment.message.id, number: 1, question: "", plan: timelinePlan(segment.timeline), live: true }]
-      : [],
+export function workingPlan(members: readonly { messageId: string; timeline: RunTimeline }[]): PlanAnswer | null {
+  const inputs = members.map(
+    ({ messageId, timeline }): PlanAnswerInput => ({ messageId, number: 1, question: "", plan: timelinePlan(timeline), live: true }),
   );
   return buildConversationPlans(inputs).current;
 }

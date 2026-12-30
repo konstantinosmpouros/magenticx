@@ -1,11 +1,11 @@
 import type { RunTiming } from "@/shared/lib/types";
 
-// How long a run worked, kept by the timeline fold (reduceTimelineEvents) as
-// it walks the event log — live frame by frame, and in one pass on a reload,
-// so both give the same figure.
+// When a run sat waiting on the user, kept by the timeline fold
+// (reduceTimelineEvents) as it walks the event log — live frame by frame, and
+// in one pass on a reload, so both give the same figure. The chat takes these
+// waits out of how long a stretch of work took (`workedMs`).
 //
-// Work is the span from the first event to the last, less the time the run sat
-// waiting on the user. A wait opens when the run gains a pending interrupt (an
+// A wait opens when the run gains a pending interrupt (an
 // approval or an `ask_user` question, top-level or inside a sub-agent's
 // envelope — the fold's own `interrupts` list decides) and closes when none is
 // pending any more (the BRIDGE_HITL_RESOLVED markers). A resumed leg's
@@ -17,7 +17,7 @@ type RawEvent = Record<string, unknown>;
 
 /** A run that has seen no events yet. */
 export function createRunTiming(): RunTiming {
-  return { firstAt: null, lastAt: null, waitMs: 0, waitingSince: null };
+  return { lastAt: null, waits: [], waitingSince: null };
 }
 
 const stampOf = (value: unknown): number | null =>
@@ -36,7 +36,6 @@ export function advanceRunTiming(
 ): void {
   const at = stampOf(event.timestamp);
   const endAt = stampOf(event.timestampEnd) ?? at;
-  if (at !== null && (timing.firstAt === null || at < timing.firstAt)) timing.firstAt = at;
   if (endAt !== null && (timing.lastAt === null || endAt > timing.lastAt)) timing.lastAt = endAt;
 
   if (timing.waitingSince === null) {
@@ -47,7 +46,8 @@ export function advanceRunTiming(
   }
   if (pendingAfter === 0 || event.type === "RUN_STARTED") {
     const closedAt = at ?? timing.lastAt;
-    if (closedAt !== null) timing.waitMs += Math.max(0, closedAt - timing.waitingSince);
+    // A new list: the one before belongs to the state the last frame drew.
+    if (closedAt !== null) timing.waits = [...timing.waits, { from: timing.waitingSince, to: closedAt }];
     timing.waitingSince = null;
   }
 }

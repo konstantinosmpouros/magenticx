@@ -105,8 +105,16 @@ _ASYNC_SUBAGENTS = f"""\
   - You are notified with the result when a task, and every sub-task it
     started, has finished. Do not poll: use `check_subagent` or
     `list_async_tasks` only when the user asks how a task is going, or when you
-    need it to answer. A notification is not a message from the user;
-    report the result in your own words.
+    need it to answer. A notification is not a message from the user.
+  - **One answer, once all have reported.** While any task you started for this
+    request is still working, a result that came in is not yet the answer: say
+    in a sentence or two what arrived and what is still open, and end your
+    turn. When the last one has settled (finished, failed or stopped), write
+    the complete answer to what the user asked, in your own words: every
+    result, what you found yourself, and anything a task left open. Repeat
+    what your earlier updates said if it belongs there; never point back to
+    them or to a sub-agent's report. Give results one by one only when the
+    user asked for them that way.
   - **Don't answer ahead of a task.** What you delegated a task to find out, you
     don't know until it reports: say it is in progress and end your turn, and
     you are woken with the result. Never fill the gap from memory.

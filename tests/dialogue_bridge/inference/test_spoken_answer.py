@@ -1,9 +1,8 @@
-"""Read aloud says the answer the chat shows — not the agent's working notes,
-and never an address.
+"""Read aloud says the agent's answer — not its working notes, and never an
+address.
 
-The chat folds everything up to the agent's last step (a thought, a tool call)
-into its "Worked for …" row and shows the text after it as the answer
-(agentic_ui ``splitWorkedBlocks``). Read aloud speaks exactly that text, with
+The answer is the text after the agent's last step (a thought, a tool call).
+Read aloud speaks exactly that text, with
 links read as their text, images as their description, and URLs, citation
 markers and Markdown marks left out.
 """

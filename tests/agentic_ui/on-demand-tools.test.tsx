@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/shared/ui/ai-elements/response", () => ({ Response: () => null }));
 
 import { TimelineToolItem } from "@/features/chat/components/message_parts/CoTBlock";
-import { finalCoTTitle } from "@/features/chat/lib/cotTitle";
+import { latestStepTitle } from "@/features/chat/lib/cotTitle";
 import type { McpToolOrigin } from "@/features/chat/lib/mcpToolDirectory";
 import { McpToolOriginContext } from "@/features/chat/lib/mcpToolOriginContext";
 import type { TimelineToolExecution } from "@/shared/lib/types";
@@ -52,7 +52,7 @@ describe("the agent looking up its own tools", () => {
 
   it("names the service in the header as in the row, however the agent wrote it", () => {
     const look = (result: string) =>
-      finalCoTTitle(
+      latestStepTitle(
         [{ kind: "tool", id: "t", name: "discover_tools", state: "output-available", argsText: '{"source":"Github"}', result }] as never,
         originOf,
       );

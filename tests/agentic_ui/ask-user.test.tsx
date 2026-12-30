@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { splitWorkedBlocks } from "@/features/chat/lib/workedRow";
+import { workStretches } from "@/features/chat/lib/workedRow";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -168,7 +168,7 @@ describe("ask_user in the timeline", () => {
     // The question and its answer are the conversation: their own block, never folded into the agent's work.
     expect(asked.items.map((item) => item.kind)).toEqual(["hitl"]);
     expect(after.items.map((item) => item.kind)).toEqual(["thought"]);
-    expect(splitWorkedBlocks(state.blocks)).toEqual({ steps: [0, 2], final: [1] });
+    expect(workStretches(state.blocks, false)).toEqual([{ work: [0] }, { shown: 1 }, { work: [2] }]);
   });
 
   it("stores the answers on resolution", () => {

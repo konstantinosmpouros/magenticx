@@ -278,13 +278,24 @@ def test_the_agent_the_user_talks_to_narrates_between_tool_calls(pe, full):
     assert out.index("## Keep the User in the Loop While You Work") < out.index("## How To Talk To This User")
 
 
-def test_the_agent_knows_that_only_the_text_after_its_last_step_stays_in_view(pe, full):
-    # The chat folds all before the last step into one closed row. An agent that
-    # wrote its result between the steps left the user with the last part alone.
+def test_the_agent_knows_that_all_it_writes_stays_in_view(pe, full):
+    # The chat folds only thoughts and tools. Updates stay in the
+    # answer, so they are few and short, and the result is given once.
     out = dict(pe.platform_sections(full))["progress"]
-    assert "only what you\nwrote after it stays in view" in out
-    assert "An update never holds a part of the\n  result" in out
-    assert "every part the user\n  asked for is in it in full" in out
+    assert "all of it stays in your finished answer" in out
+    assert "folds into one closed row" not in out
+    assert "An update does not give a part of the\n  result" in out
+    assert "every part the user asked for is in it in full" in out
+
+
+def test_the_answer_comes_once_when_every_sub_agent_has_reported(pe, full):
+    # Each report wakes the agent for a turn of its own: without this it gave
+    # the user the answer in pieces, one per report.
+    sections = dict(pe.platform_sections(full))
+    assert "your to-do list and your sub-agents\n  included" in sections["progress"]
+    capabilities = sections["capabilities"]
+    assert "**One answer, once all have reported.**" in capabilities
+    assert "When the last one has settled (finished, failed or stopped), write\n    the complete answer" in capabilities
 
 
 def test_a_run_without_narration_gets_no_progress_section(pe):

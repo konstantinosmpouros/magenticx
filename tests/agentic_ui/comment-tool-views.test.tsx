@@ -22,7 +22,7 @@ import {
   toolMeta,
   toolTitle,
 } from "@/features/chat/lib/toolPresentation";
-import { liveCoTTitle, finalCoTTitle } from "@/features/chat/lib/cotTitle";
+import { liveCoTTitle } from "@/features/chat/lib/cotTitle";
 import { toolIcon, toolIconFor } from "@/shared/lib/consts";
 import type { CanvasComment, MessageOut, ThinkingBlock, TimelineToolExecution } from "@/shared/lib/types";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
@@ -369,12 +369,9 @@ describe("review_suggestions step", () => {
     expect(toolTitle("review_suggestions", reject)).toBe("Rejected your suggestions on brief");
   });
 
-  it("titles the thinking block while it runs and once it is done", () => {
+  it("titles the thinking block while it runs", () => {
     const running = step("review_suggestions", accept, { state: "input-available" });
     expect(liveCoTTitle([running])).toBe("Reviewing your suggestions…");
-    expect(finalCoTTitle([step("review_suggestions", accept, { result: APPLIED })])).toBe(
-      "Applied your suggestions on brief",
-    );
   });
 
   it("has an icon for each decision", () => {

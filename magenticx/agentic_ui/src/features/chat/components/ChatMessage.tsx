@@ -11,7 +11,6 @@ import type {
   MessageOut,
   RunTimeline,
   ThinkingState,
-  WorkedGroupView,
 } from "@/shared/lib/types";
 import type { LucideIcon } from "lucide-react";
 import { Loader2, Plus, Square } from "lucide-react";
@@ -95,12 +94,6 @@ type ChatMessageProps = {
   /** The branch switcher the group's bar shows: the alternatives of the whole
    *  answer, which a "Try again" creates at the group's first message. */
   groupBranchData?: BranchData;
-  /** This answer heads its group: it draws the group's one "Worked for …" row. */
-  workedGroup?: WorkedGroupView;
-  /** A later member of a folded group: its head's row holds its steps. */
-  foldedInto?: "middle" | "tail";
-  /** Its answer is still working: steps render flat, the row comes once it is done. */
-  flat?: boolean;
 };
 
 type BranchData = {
@@ -154,9 +147,6 @@ function ChatMessageView({
   branchData,
   answerGroup,
   groupBranchData,
-  workedGroup,
-  foldedInto,
-  flat,
 }: ChatMessageProps) {
   const { t } = useTranslation("chat");
   const format = useFormatters();
@@ -216,11 +206,7 @@ function ChatMessageView({
             ? "cursor-pointer hover:ring-2 hover:ring-primary/30 focus-ring"
             : ""
         }`
-    : cn(
-        "bg-gradient-card text-card-foreground bg-transparent shadow-none border-transparent w-full max-w-full",
-        // Its steps are in the head's row: it takes no room, or every such part adds to an empty gap.
-        foldedInto === "middle" && "border-0",
-      );
+    : "bg-gradient-card text-card-foreground bg-transparent shadow-none border-transparent w-full max-w-full";
 
   /**
    * Open the editor on a click in the bubble, unless the click was really
@@ -274,9 +260,6 @@ function ChatMessageView({
   // Fork and the rest act on this (last) message so nothing is left out.
   const group = isAi && answerGroup && answerGroup.group.members.length > 1 ? answerGroup : null;
   const carriesActionBar = !group || group.isTail;
-  // The bar's line; a folded group has it only under its last message, so that
-  // nothing but the tail's own margin (ChatBody) is between the row and the answer.
-  const drawsFooter = carriesActionBar || !(foldedInto || workedGroup?.folded);
   const groupHead = group?.group.head;
   const handleGroupRetry =
     onRetryMessage && groupHead ? () => onRetryMessage(groupHead) : onRetryMessage;
@@ -407,9 +390,6 @@ function ChatMessageView({
               onDownloadAttachment={onDownloadAttachment}
               onLoadAttachment={onLoadAttachment}
               onPreviewAttachment={onPreviewAttachment}
-              workedGroup={workedGroup}
-              foldedInto={foldedInto}
-              flat={flat}
             />
           ) : null}
 
@@ -417,7 +397,7 @@ function ChatMessageView({
               long as they run — whatever the chat has done since. */}
           {isAi ? <MessageTaskTree message={message} timeline={timeline ?? null} /> : null}
 
-          <div className={cn("text-sm", !drawsFooter && "hidden")}>
+          <div className={cn("text-sm", !carriesActionBar && "hidden")}>
             {isUser ? (
               isEditing ? (
                 <motion.div
