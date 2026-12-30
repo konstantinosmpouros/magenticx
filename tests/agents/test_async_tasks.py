@@ -1086,6 +1086,28 @@ async def test_a_wake_up_announces_a_second_result_it_pulls_in(env):
     assert inline == [{"task_id": second["task_id"], "name": "researcher", "status": "success", "text": report}]
 
 
+async def test_a_task_stopped_at_its_approval_is_never_told_as_finished(env):
+    # Two tasks wait for an approval and the user stops both: the wake-up for
+    # one pulls the other in, whose last run ended well, at the pause.
+    await turn(env, "research danger one")
+    await turn(env, "research danger two")
+    await settle(env)
+    first, second = sorted(env.store.tasks.values(), key=lambda r: r["_seq"])
+    assert first["status"] == second["status"] == "waiting"
+    for task in (first, second):
+        await env.runner.cancel(task["task_id"], "user")
+    rows = [env.store.tasks[task["task_id"]] for task in (first, second)]
+    agent = env.definition.build(config=_root_config(env))
+    events = []
+    async for frame in agent.astream({"messages": [await env.runner.notification_for(rows[0])]}):
+        events.extend(env.payloads.parse_sse_frames(frame))
+    inline = [e["value"] for e in events if e.get("type") == "CUSTOM" and e.get("name") == "TASK_SETTLED_INLINE"]
+    assert inline == [{"task_id": second["task_id"], "name": "researcher", "status": "cancelled"}]
+    state = await agent.compiled.aget_state(agent.run_config)
+    told = [_text(m) for m in state.values["messages"] if second["task_id"] in _text(m) and "stopped" in _text(m)]
+    assert told and "do not start it again" in told[-1]
+
+
 async def test_restart_errors_the_task_and_an_update_reopens_it(env):
     await turn(env, "research and wait")
     task_id = tasks_by_name(env)["researcher"]["task_id"]

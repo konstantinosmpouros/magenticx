@@ -109,10 +109,18 @@ def thread_status(task: Mapping[str, Any]) -> str:
 
 
 def run_view(task: Mapping[str, Any], run: Mapping[str, Any], latest_run_id: str | None) -> RunOut:
-    """A run as an Agent Protocol run, masked while its task's subtree is unsettled."""
+    """A run as an Agent Protocol run, masked while its task's subtree is unsettled.
+
+    A task stopped between runs (while it waited for an approval, its children
+    or a reply) keeps a last run that ended well: it reads ``interrupted``, as a
+    run stopped midway does, or the parent is told the task finished.
+    """
     run_status = str(run["status"])
-    if run["run_id"] == latest_run_id and task["status"] == "waiting_children" and run_status in ("error", "timeout"):
-        run_status = "success"
+    if run["run_id"] == latest_run_id:
+        if task["status"] == "waiting_children" and run_status in ("error", "timeout"):
+            run_status = "success"
+        elif task["status"] == "cancelled":
+            run_status = "interrupted"
     error = run.get("error") if run_status in ("error", "timeout") else None
     return RunOut(
         run_id=run["run_id"],
