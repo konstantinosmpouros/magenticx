@@ -563,6 +563,7 @@
     "tools_one": "{{count}} εργαλείο",
     "tools_other": "{{count}} εργαλεία",
     "notPosted": "δεν δημοσιεύτηκε",
+    "notSent": "δεν στάλθηκε",
     "notRead": "δεν διαβάστηκε",
     "region": "περιοχή {{width}}×{{height}}"
   },
@@ -1664,7 +1665,8 @@
       "conversations": "Συνομιλίες",
       "canvas": "Canvas",
       "charts": "Γραφήματα",
-      "skills": "Δεξιότητες"
+      "skills": "Δεξιότητες",
+      "notify": "Ειδοποιήσεις"
     }
   }
 }

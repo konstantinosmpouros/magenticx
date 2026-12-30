@@ -49,6 +49,7 @@ describe("titles", () => {
     ["user_guide", { page: "guide/agent-tools" }, "Read the user guide: Agent tools"],
     ["user_guide", { page: "/docs/mobile/index.md" }, "Read the user guide: Mobile"],
     ["user_setup", {}, "Look at what you have set up"],
+    ["notify_user", { message: "The price dropped" }, "Send a notification to your phone"],
     ["create_skill", { name: "pdf-tools", description: "d", instructions: "i" }, 'Created skill "pdf-tools"'],
   ])("%s → %s", (name, args, title) => {
     expect(toolTitle(name, args)).toBe(title);

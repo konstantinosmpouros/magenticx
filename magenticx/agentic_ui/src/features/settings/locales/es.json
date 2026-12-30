@@ -984,7 +984,8 @@
     "loadMore": "No se pudo cargar más"
   },
   "notifications": {
-    "hint": "El chat que estás leyendo no te avisa. El aviso muestra el título o el nombre, nunca el contenido.",
+    "hint": "El chat que estás leyendo no te avisa. El aviso muestra el título o el nombre. Solo el mensaje de un agente muestra también lo que dice.",
+    "agentsHint": "Un agente te dice algo mientras trabaja, con sus propias palabras.",
     "phones": "Teléfonos que reciben avisos",
     "noPhones": "Ninguno todavía. Inicia sesión en la app de magenticX en tu teléfono y permite las notificaciones.",
     "loading": "Cargando tus ajustes de notificaciones",
@@ -996,7 +997,8 @@
       "answers": "Respuestas terminadas",
       "questions": "Preguntas y aprobaciones",
       "schedules": "Programaciones",
-      "workflows": "Flujos de trabajo"
+      "workflows": "Flujos de trabajo",
+      "agents": "Mensajes de tus agentes"
     }
   }
 }

@@ -582,6 +582,7 @@
     "tools_many": "{{count}} strumenti",
     "tools_other": "{{count}} strumenti",
     "notPosted": "non pubblicato",
+    "notSent": "non inviato",
     "notRead": "non letto",
     "region": "area {{width}}×{{height}}"
   },
@@ -1741,7 +1742,8 @@
       "conversations": "Conversazioni",
       "canvas": "Canvas",
       "charts": "Grafici",
-      "skills": "Skill"
+      "skills": "Skill",
+      "notify": "Notifiche"
     }
   }
 }

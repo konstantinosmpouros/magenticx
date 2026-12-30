@@ -60,6 +60,19 @@ Choose the voice for voice mode and **Read aloud**, and listen to each one first
 
 How much your agents used, and how fast they answered. See [Usage](/docs/guide/usage).
 
+## Notifications
+
+What your phone tells you, with a switch for each kind:
+
+- **Finished answers**
+- **Questions and approvals**: whatever waits for you
+- **Schedules** and **Workflows**: when a run ends
+- **Messages from your agents**: an agent tells you something while it works, in its own words, such as "The price dropped to €320"
+
+A phone is on the list when you sign in to the [mobile app](/docs/mobile) on it and allow notifications. While you read a chat, it does not notify you.
+
+A notification shows the title of the chat or the name of the workflow. Only a message from an agent also shows what it says, on the locked screen too.
+
 ## Data controls
 
 - **Archived chats**: read them, or choose **Unarchive** to bring one back to the list.
@@ -82,7 +95,7 @@ Your keys and models. See [Providers and keys](/docs/guide/providers).
 
 ## Not ready yet
 
-**Notifications**, **Storage** and **Safety** are in the list, but have no settings yet.
+**Storage** and **Safety** are in the list, but have no settings yet.
 
 ## Language
 

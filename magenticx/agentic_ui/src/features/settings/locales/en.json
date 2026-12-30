@@ -954,7 +954,8 @@
     "loadMore": "Failed to load more"
   },
   "notifications": {
-    "hint": "A chat you are reading stays quiet. A notification shows the title or the name, never what is said inside.",
+    "hint": "A chat you are reading stays quiet. A notification shows the title or the name. Only a message from an agent also shows what it says.",
+    "agentsHint": "An agent tells you something while it works, in its own words.",
     "phones": "Phones that are notified",
     "noPhones": "None yet. Sign in to the magenticX app on your phone and allow notifications.",
     "loading": "Loading your notification settings",
@@ -966,7 +967,8 @@
       "answers": "Finished answers",
       "questions": "Questions and approvals",
       "schedules": "Schedules",
-      "workflows": "Workflows"
+      "workflows": "Workflows",
+      "agents": "Messages from your agents"
     }
   }
 }

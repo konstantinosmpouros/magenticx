@@ -1908,12 +1908,14 @@ export type DeviceSessions = z.infer<typeof DeviceSessionsSchema>;
 
 // GET/PUT /notifications/{user}: what the phones are told, and which phones are.
 // "questions": what waits for the person, in a chat, a schedule or a workflow.
+// "agents": what an agent tells them itself while it works.
 export const NotificationSettingsSchema = z.object({
   available: z.boolean(),
   answers: z.boolean(),
   questions: z.boolean(),
   schedules: z.boolean(),
   workflows: z.boolean(),
+  agents: z.boolean(),
   phones: z
     .array(z.object({ device: z.string().nullable().catch(null), system: z.string().nullable().catch(null) }))
     .catch([]),

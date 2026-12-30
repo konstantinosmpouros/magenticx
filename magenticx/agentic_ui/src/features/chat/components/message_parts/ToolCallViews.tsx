@@ -23,6 +23,7 @@ import { ToolOutput } from "@/shared/ui/ai-elements/tool";
 import { MarkdownRenderer } from "@/shared/ui/markdownRenderer";
 import { COMPACT_MARKDOWN } from "@/shared/lib/consts";
 import { cn } from "@/shared/lib/utils";
+import { NOTIFY_USER_TOOL } from "@/features/chat/lib/notifyUser";
 import { DISCOVER_TOOLS } from "@/features/chat/lib/onDemandTools";
 import type { TimelineToolExecution } from "@/shared/lib/types";
 import {
@@ -237,6 +238,10 @@ export function ToolStepBody({ tool, args: rawArgs, liveArgs, isMcp, hasMeta }: 
       break;
     case LIST_CONVERSATIONS_TOOL:
       body = failed ? null : <ConversationListView tool={tool} />;
+      break;
+    // What the phone shows. Its result is the agent's; the row says when nothing was sent.
+    case NOTIFY_USER_TOOL:
+      body = text(a, "message") ? <Prose content={text(a, "message")} /> : null;
       break;
     // Written as short Markdown lists: what the agent saw of the user's own things.
     case "user_setup":

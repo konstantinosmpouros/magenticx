@@ -28,6 +28,7 @@ const SETTINGS = {
   questions: true,
   schedules: true,
   workflows: false,
+  agents: true,
   phones: [{ device: "Pixel 8", system: "Android 16" }, { device: null, system: null }],
 };
 
@@ -78,7 +79,17 @@ describe("Settings → Notifications", () => {
       "Questions and approvals: true",
       "Schedules: true",
       "Workflows: false",
+      "Messages from your agents: true",
     ]);
+  });
+
+  it("saves the switch of what agents say, and says what that is", async () => {
+    api.getNotificationSettings.mockResolvedValue(SETTINGS);
+    api.saveNotificationSettings.mockResolvedValue({ ...SETTINGS, agents: false });
+    show();
+    fireEvent.click(await screen.findByRole("switch", { name: "Messages from your agents" }));
+    await waitFor(() => expect(api.saveNotificationSettings).toHaveBeenCalledWith("u-1", { agents: false }));
+    expect(screen.getByText(/while it works, in its own words/)).toBeInTheDocument();
   });
 
   it("puts the switch back when the save fails", async () => {

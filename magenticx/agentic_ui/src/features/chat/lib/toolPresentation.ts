@@ -16,6 +16,7 @@ import {
   START_CONVERSATION_TOOL,
 } from "./conversationTools";
 import { mcpMeta, mcpToolTitle } from "./mcpToolPresentation";
+import { NOTIFY_USER_TOOL, wasNotSent } from "./notifyUser";
 
 /**
  * What a tool step says about itself in the chain of thought.
@@ -728,6 +729,8 @@ export const toolMeta = (
       const list = parseTaskList(result);
       return list ? i18n.t("chat:toolMeta.tasks", { count: list.length }) : undefined;
     }
+    case NOTIFY_USER_TOOL:
+      return wasNotSent(result) ? i18n.t("chat:toolMeta.notSent") : undefined;
     case "reply_to_comment":
     case "add_comment":
       return parseCommentToolResult(result)?.ok === false ? i18n.t("chat:toolMeta.notPosted") : undefined;

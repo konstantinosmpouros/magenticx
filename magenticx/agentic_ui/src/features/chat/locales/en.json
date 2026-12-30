@@ -563,6 +563,7 @@
     "tools_one": "{{count}} tool",
     "tools_other": "{{count}} tools",
     "notPosted": "not posted",
+    "notSent": "not sent",
     "notRead": "not read",
     "region": "region {{width}}×{{height}}"
   },
@@ -1664,7 +1665,8 @@
       "conversations": "Conversations",
       "canvas": "Canvas",
       "charts": "Charts",
-      "skills": "Skills"
+      "skills": "Skills",
+      "notify": "Notifications"
     }
   }
 }

@@ -7,7 +7,7 @@ import { InfoCard, SoftPanel } from "@/shared/ui/surfaces";
 import { useNotificationSettings } from "@/features/settings/hooks/useNotificationSettings";
 import { PrefToggleRow } from "./shared";
 
-const KINDS = ["answers", "questions", "schedules", "workflows"] as const;
+const KINDS = ["answers", "questions", "schedules", "workflows", "agents"] as const;
 
 /**
  * Settings → Notifications: a switch for each kind of news, and the phones that
@@ -59,6 +59,7 @@ export default function NotificationsTab({ userId }: { userId: string | null }) 
             <PrefToggleRow
               key={kind}
               title={t(`notifications.kinds.${kind}`)}
+              description={kind === "agents" ? t("notifications.agentsHint") : undefined}
               checked={settings[kind]}
               disabled={saving}
               onToggle={() => change({ [kind]: !settings[kind] })}

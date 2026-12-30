@@ -954,7 +954,8 @@
     "loadMore": "Weitere konnten nicht geladen werden"
   },
   "notifications": {
-    "hint": "Der Chat, den du gerade liest, bleibt still. Gezeigt wird der Titel oder Name, nie der Inhalt.",
+    "hint": "Der Chat, den du gerade liest, bleibt still. Gezeigt wird der Titel oder Name. Nur die Nachricht eines Agenten zeigt auch ihren Inhalt.",
+    "agentsHint": "Ein Agent sagt dir etwas, während er arbeitet, in seinen eigenen Worten.",
     "phones": "Benachrichtigte Handys",
     "noPhones": "Noch keine. Melde dich in der magenticX-App auf deinem Handy an und erlaube Benachrichtigungen.",
     "loading": "Benachrichtigungseinstellungen werden geladen",
@@ -966,7 +967,8 @@
       "answers": "Fertige Antworten",
       "questions": "Fragen und Freigaben",
       "schedules": "Zeitpläne",
-      "workflows": "Workflows"
+      "workflows": "Workflows",
+      "agents": "Nachrichten deiner Agenten"
     }
   }
 }

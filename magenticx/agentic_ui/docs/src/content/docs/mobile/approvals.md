@@ -11,7 +11,7 @@ An agent that needs your permission waits, and you can answer from your phone, a
 
 ## See what waits
 
-**Notifications** in the app lists the requests and questions that wait for you. Touch one to go to its conversation. The phone does not ring for them, so open the app when you expect one.
+**Notifications** in the app lists the requests and questions that wait for you. Touch one to go to its conversation. If you allow notifications, the phone tells you about them too.
 
 ## Approve or deny
 

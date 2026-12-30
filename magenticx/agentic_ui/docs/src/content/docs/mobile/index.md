@@ -23,7 +23,7 @@ Choose your sign-in, such as Microsoft or Oracle. Your browser opens for it and 
 
 The first screen has a message field, and three ways to talk: **Text**, **Voice** and **Avatar**. Your conversations are in a panel that comes in from the left, with a search and your settings.
 
-**Notifications** shows only what waits for you: requests for approval and questions from your agents. You see them when you open the app. The phone does not ring for them.
+**Notifications** shows only what waits for you: requests for approval and questions from your agents. If you allow notifications, the phone also tells you when something waits for you, when an answer is ready, and when an agent has something to tell you while it works. You choose which in [Settings](/docs/guide/settings#notifications).
 
 ## Write and attach
 

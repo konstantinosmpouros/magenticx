@@ -984,7 +984,8 @@
     "loadMore": "Échec du chargement de la suite"
   },
   "notifications": {
-    "hint": "La conversation que vous lisez reste silencieuse. La notification affiche le titre ou le nom, jamais le contenu.",
+    "hint": "La conversation que vous lisez reste silencieuse. La notification affiche le titre ou le nom. Seul le message d’un agent affiche aussi ce qu’il dit.",
+    "agentsHint": "Un agent vous dit quelque chose pendant qu’il travaille, avec ses propres mots.",
     "phones": "Téléphones prévenus",
     "noPhones": "Aucun pour l’instant. Connectez-vous à l’application magenticX sur votre téléphone et autorisez les notifications.",
     "loading": "Chargement de vos réglages de notifications",
@@ -996,7 +997,8 @@
       "answers": "Réponses terminées",
       "questions": "Questions et approbations",
       "schedules": "Planifications",
-      "workflows": "Workflows"
+      "workflows": "Workflows",
+      "agents": "Messages de vos agents"
     }
   }
 }

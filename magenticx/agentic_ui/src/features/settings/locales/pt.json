@@ -984,7 +984,8 @@
     "loadMore": "Falha ao carregar mais"
   },
   "notifications": {
-    "hint": "A conversa que você está lendo não avisa. O aviso mostra o título ou o nome, nunca o conteúdo.",
+    "hint": "A conversa que você está lendo não avisa. O aviso mostra o título ou o nome. Só a mensagem de um agente mostra também o que ela diz.",
+    "agentsHint": "Um agente diz algo a você enquanto trabalha, com as próprias palavras.",
     "phones": "Celulares que recebem avisos",
     "noPhones": "Nenhum ainda. Entre no app magenticX no seu celular e permita as notificações.",
     "loading": "Carregando suas configurações de notificações",
@@ -996,7 +997,8 @@
       "answers": "Respostas concluídas",
       "questions": "Perguntas e aprovações",
       "schedules": "Agendamentos",
-      "workflows": "Fluxos de trabalho"
+      "workflows": "Fluxos de trabalho",
+      "agents": "Mensagens dos seus agentes"
     }
   }
 }

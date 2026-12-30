@@ -79,6 +79,14 @@ An agent can never delete a conversation. Scheduled tasks and workflows do not h
 
 Helpers, scheduled tasks and workflows do not have `user_setup`.
 
+## Your phone
+
+| Tool | What it does | Asks first |
+| --- | --- | --- |
+| `notify_user` | Sends a short notification to your phone while the agent works | Never |
+
+An agent uses it when you ask to be told of something ("tell me if the price drops"), or for something really important. It can send three for each answer, and the message shows on a locked screen. You need the [mobile app](/docs/mobile), and you can switch these messages off in [Settings](/docs/guide/settings#notifications). It works in scheduled tasks too. Helpers and workflows do not have it.
+
 ## Finding the right tool
 
 With many connectors an agent does not carry every tool in every message: it looks for the one it needs. This keeps answers cheaper, and you can connect as much as you like.

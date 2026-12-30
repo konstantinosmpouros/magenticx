@@ -2,6 +2,7 @@ import {
   Activity,
   Archive,
   ArchiveRestore,
+  Bell,
   BookMarked,
   BookOpen,
   Bot,
@@ -110,6 +111,8 @@ export const TOOL_PRESENTATION = {
   // The app itself: its user guide, and what the user has set up in it.
   user_guide: { icon: BookMarked },
   user_setup: { icon: SlidersHorizontal },
+  // A notification on the user's own phone, while the agent works.
+  notify_user: { icon: Bell },
   // Tools the agent looks up when it needs them (plan 59).
   discover_tools: { icon: Search },
   load_tools: { icon: Wrench },

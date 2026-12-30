@@ -31,6 +31,7 @@ import { approvalResumeFields } from "@/features/chat/lib/approvalActions";
 import { CanvasOpenerContext, type CanvasOpener } from "@/features/chat/lib/canvasOpener";
 import { splitAgents } from "@/features/chat/lib/conversationPanel";
 import { keepInView } from "@/features/chat/lib/keepInView";
+import { notificationNews } from "@/features/chat/lib/notifyUser";
 import { researchBlockOf } from "@/features/chat/lib/researchRuns";
 import { useCanvasRunSync } from "@/features/canvas/hooks/useCanvasRunSync";
 import { researchModeLabel } from "@/features/chat/lib/researchView";
@@ -170,7 +171,8 @@ export default function ChatView() {
   const openPlugins = useCallback(() => navigate(PLUGINS_PATH), [navigate]);
   const currentConversation = useWorkspaceStore((s) => s.currentConversation);
   // While the person reads this chat, their phone stays quiet about it: said again
-  // when an answer ends, and when a question or an approval appears.
+  // when an answer ends, when a question or an approval appears, and when its agent
+  // notifies them.
   const lastEnded = useMemo(
     () =>
       currentConversation?.messages?.reduce<MessageOut | null>(
@@ -186,7 +188,13 @@ export default function ChatView() {
     ...pendingRunInterrupts.map((interrupt) => interrupt.id),
     ...(taskTree ? waitingTasks(taskTree).map((task) => task.taskId) : []),
   ];
-  useSeenOnScreen(userId, currentConversation?.id, [lastEnded, ...waiting].join("|"), voiceSession.isActive);
+  const notified = notificationNews(activeConversationRun?.timeline);
+  useSeenOnScreen(
+    userId,
+    currentConversation?.id,
+    [lastEnded, ...waiting, ...notified].join("|"),
+    voiceSession.isActive,
+  );
   const inactiveAgentFallback = useWorkspaceStore((s) => s.inactiveAgentFallback);
   const isPrivateMode = useWorkspaceStore((s) => s.isPrivateMode);
   const loadingConversation = useWorkspaceStore((s) => s.loadingConversation);
