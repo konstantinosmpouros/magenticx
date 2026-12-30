@@ -74,6 +74,8 @@ async def test_a_change_made_on_one_screen_is_told(
     assert response.status_code == 200, response.text
     [frame] = await _told(seeded_user.id)
     assert frame["conversation"][field] == value == response.json()[field]
+    # It says nothing of an answer that may wait for an approval meanwhile.
+    assert frame["waiting"] is None
 
 
 async def test_reading_an_unread_one_is_told_once(client, session_factory, seeded_user, seeded_agent):

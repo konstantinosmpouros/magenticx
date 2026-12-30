@@ -256,8 +256,9 @@ class ConversationRowFrame(BaseModel):
     """A conversation as the person's list should now show it, whoever changed it and wherever."""
     type: Literal["conversation"] = "conversation"
     conversation: ConversationSummary
-    # Its answer is paused on an approval, so the row asks instead of spinning.
-    waiting: bool = False
+    # Whether its answer is paused on an approval, so the row asks instead of
+    # spinning. None: this change says nothing of it, a screen keeps what it knows.
+    waiting: bool | None = None
 
 
 class ConversationRemovedFrame(BaseModel):

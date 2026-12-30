@@ -2742,7 +2742,7 @@ export const toConversationChannelFrame = (raw: unknown) => {
   if (frame.type === "conversation") {
     const conversation = wfRecord(frame.conversation);
     if (typeof conversation.id !== "string" || !conversation.id) return null;
-    return { type: "conversation" as const, conversation, waiting: frame.waiting === true };
+    return { type: "conversation" as const, conversation, waiting: typeof frame.waiting === "boolean" ? frame.waiting : null };
   }
   if (frame.type === "conversation_removed") {
     const conversationId = wfString(atField(frame, "conversation_id", "conversationId"));

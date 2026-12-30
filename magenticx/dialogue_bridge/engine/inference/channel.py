@@ -154,7 +154,7 @@ async def publish_run_started(started: InferenceStartResponse, *, from_queue: bo
     run = started.run
     frame = RunStartedFrame(run=run, from_queue=from_queue).model_dump(mode="json")
     await conversation_channel.publish(run.conversationId, frame)
-    await publish_row(run.userId, started.summary)
+    await publish_row(run.userId, started.summary, waiting=False)
 
 
 async def publish_queue(conversation_id: str, queued: list[QueuedMessageOut]) -> None:
@@ -171,10 +171,11 @@ async def publish_conversations(
     await conversation_channel.publish(conversation_id, frame)
 
 
-async def publish_row(user_id: str, row: ConversationSummary, *, waiting: bool = False) -> None:
+async def publish_row(user_id: str, row: ConversationSummary, *, waiting: bool | None = None) -> None:
     """A conversation as the person's list should now show it, on every screen of theirs.
 
-    ``waiting``: its answer is paused on an approval. A private conversation
+    ``waiting``: whether its answer is paused on an approval; None from a change
+    that says nothing of it (a rename, a pin). A private conversation
     (a trial is one) is in no list, so nothing is told.
     """
     if row.isPrivate:

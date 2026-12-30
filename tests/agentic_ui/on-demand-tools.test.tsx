@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/shared/ui/ai-elements/response", () => ({ Response: () => null }));
 
 import { TimelineToolItem } from "@/features/chat/components/message_parts/CoTBlock";
+import { finalCoTTitle } from "@/features/chat/lib/cotTitle";
 import type { McpToolOrigin } from "@/features/chat/lib/mcpToolDirectory";
 import { McpToolOriginContext } from "@/features/chat/lib/mcpToolOriginContext";
 import type { TimelineToolExecution } from "@/shared/lib/types";
@@ -47,6 +48,17 @@ describe("the agent looking up its own tools", () => {
     expect(screen.getByText("See what GitHub offers")).toBeInTheDocument();
     expect(screen.getByText("47 tools")).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("names the service in the header as in the row, however the agent wrote it", () => {
+    const look = (result: string) =>
+      finalCoTTitle(
+        [{ kind: "tool", id: "t", name: "discover_tools", state: "output-available", argsText: '{"source":"Github"}', result }] as never,
+        originOf,
+      );
+    expect(look(JSON.stringify({ found: [{ id: "github", title: "Github", builtin: false, tools: 47 }] }))).toBe("See what GitHub offers");
+    // Before its result is here, too.
+    expect(look("")).toBe("See what GitHub offers");
   });
 
   it("sums up several services, opened on demand", () => {

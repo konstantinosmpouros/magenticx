@@ -697,7 +697,7 @@ A conversation that is not open has no channel on this screen, yet its row must 
 
 | Frame | When |
 | --- | --- |
-| `{"type": "conversation", "conversation": ConversationSummary, "waiting": bool}`: the row as it now is | An answer begins (`publish_run_started`, whoever started it), waits for an approval (`waiting: true`), goes on or ends; a rename (also a written title), pin, archive, unread or read mark, "Save chat", a fork, a change made by an agent |
+| `{"type": "conversation", "conversation": ConversationSummary, "waiting": bool \| null}`: the row as it now is (`null`: the change does not say whether the answer waits, so a screen keeps what it knows) | An answer begins (`publish_run_started`, whoever started it), waits for an approval (`waiting: true`), goes on or ends; a rename (also a written title), pin, archive, unread or read mark, "Save chat", a fork, a change made by an agent |
 | `{"type": "conversation_removed", "conversation_id"}` | A delete; those nested under it went with it |
 
 `engine/conversations/live_rows.py` tells it (`tell_screens`, and `tell_screens_of_run` as a run-finished hook). A private or trial conversation is in no list and is never told.

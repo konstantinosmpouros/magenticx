@@ -147,7 +147,12 @@ export function mergeLiveRow(
     if (row.nestedParentId ? !parent : Date.parse(row.updated_at) < oldest) return null;
   }
   // The open chat's mark is this screen's own to say (`useSeenOnScreen`).
-  const next = row.id === openId && mine ? { ...row, isUnread: mine.isUnread } : row;
+  const next = {
+    ...row,
+    isUnread: row.id === openId && mine ? mine.isUnread : row.isUnread,
+    // A rename or a pin does not say whether the answer waits: it does as before.
+    isWaiting: row.isWaiting ?? (Boolean(mine?.isWaiting) && mine?.activeRunId === row.activeRunId),
+  };
   const placed = mine ? rows.map((held) => (held.id === row.id ? next : held)) : [next, ...rows];
   // A message in a nested chat moves its parent up, as the backend does.
   const moved = parent && Date.parse(parent.updated_at) < Date.parse(row.updated_at) ? parent.id : null;

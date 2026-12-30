@@ -240,6 +240,14 @@ describe("mergeLiveRow", () => {
     expect(mergeLiveRow(rows, chat("x1", 12, { nestedParentId: "x" }), null)).toBeNull();
   });
 
+  it("a rename keeps an answer waiting; its end does not", () => {
+    const held = [chat("a", 9, { activeRunId: "r", isWaiting: true })];
+    const waits = (over: Partial<ConversationSummary>) => mergeLiveRow(held, chat("a", 9, over), null)?.[0].isWaiting;
+    expect(waits({ title: "New", activeRunId: "r" })).toBe(true);
+    expect(waits({ activeRunId: "r", isWaiting: false })).toBe(false);
+    expect(waits({ activeRunId: null })).toBe(false);
+  });
+
   it("leaves the open chat's unread mark to this screen", () => {
     const unread = (id: string, openId: string) =>
       mergeLiveRow(rows, chat(id, 10, { isUnread: true }), openId)?.find((r) => r.id === id)?.isUnread;

@@ -46,6 +46,19 @@ export function foundSources(result: string | undefined, originOf: McpToolOrigin
   });
 }
 
+/**
+ * The title of a look at one service, with the name the user knows: the agent
+ * writes the service as it likes ("Deepwiki" for DeepWiki). Null for any other look.
+ */
+export function lookTitle(args: unknown, result: string | undefined, originOf: McpToolOriginOf | null): string | null {
+  const source = asToolArgs(args)?.source;
+  if (typeof source !== "string" || !source.trim()) return null;
+  const found = foundSources(result, originOf);
+  const id = source.trim().toLowerCase().replace(/\s+/g, "-");
+  const name = found.length === 1 ? found[0].name : (originOf?.(`${toolPrefix(id)}__`)?.serverName ?? source.trim());
+  return i18n.t("chat:toolTitle.seeSource", { name });
+}
+
 /** One tool `load_tools` was asked for, as people know it. */
 export type LoadedTool = { id: string; label: string; origin: McpToolOrigin | null; icon: ReturnType<typeof toolIcon> };
 

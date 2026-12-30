@@ -3,6 +3,7 @@ import type { ThinkingBlockItem } from "@/shared/lib/types";
 
 import type { McpToolOriginOf } from "./mcpToolDirectory";
 import { mcpToolTitle } from "./mcpToolPresentation";
+import { DISCOVER_TOOLS, lookTitle } from "./onDemandTools";
 
 import { executeTitle, failureLead, liveStepTitle, stepFailed, streamingToolTitle } from "./toolOutcome";
 import {
@@ -143,7 +144,8 @@ function stepTitle(
       if (item.name === "execute") return clipTitle(executeTitle(asToolArgs(args)));
       // Worded by where it stands: "Reviewing your suggestions…", then its outcome.
       if (item.name === REVIEW_SUGGESTIONS_TOOL) return clipTitle(reviewSuggestionsTitle(args, item));
-      const known = knownToolTitle(item.name, args);
+      const look = item.name === DISCOVER_TOOLS ? lookTitle(args, item.result, originOf ?? null) : null;
+      const known = look ?? knownToolTitle(item.name, args);
       if (known) return clipTitle(known);
       if (done) return oneToolUsed();
       // A connector's tool, named as its step is: "Using Charts · Render team charts".

@@ -35,7 +35,7 @@ export type ConversationChannelFrame =
 
 /** What changed in the person's conversation list, on any device: a row as it now is, or one deleted. */
 export type SidebarFrame =
-  /** `isWaiting` when its answer is paused on an approval. */
+  /** `isWaiting`: whether its answer is paused on an approval; undefined when the change does not say. */
   | { type: "conversation"; conversation: ConversationSummary }
   | { type: "conversation_removed"; conversationId: string };
 

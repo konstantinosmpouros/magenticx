@@ -25,7 +25,7 @@ import {
 import { toolIconFor } from "@/shared/lib/consts";
 import { useMcpToolOriginOf } from "@/features/chat/lib/mcpToolOriginContext";
 import { mcpToolTitle } from "@/features/chat/lib/mcpToolPresentation";
-import { DISCOVER_TOOLS, foundSources, LOAD_TOOLS, loadedTools, subjectOrigin } from "@/features/chat/lib/onDemandTools";
+import { DISCOVER_TOOLS, foundSources, LOAD_TOOLS, loadedTools, lookTitle, subjectOrigin } from "@/features/chat/lib/onDemandTools";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/shared/ui/collapsible";
 import {
   asToolArgs,
@@ -230,7 +230,7 @@ export const TimelineToolItem = memo(
       title = t(`toolTitle.${key}`, { name: taskName });
     } else if (failed && tool.name === "remember") title = t("toolTitle.notSaved", { name: argText(args, "name") });
     else if (failed && tool.name === "forget") title = t("toolTitle.forgetNamed", { name: argText(args, "name") });
-    else if (found.length === 1 && argText(args, "source")) title = t("toolTitle.seeSource", { name: found[0].name });
+    else if (tool.name === DISCOVER_TOOLS) title = lookTitle(args, tool.result, originOf) ?? title;
     const titleHint = toolTitleHint(tool.name, args);
     // An MCP step's note is its query or page, read the same way on every server.
     const meta =
