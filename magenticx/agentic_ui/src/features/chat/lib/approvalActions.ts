@@ -407,18 +407,20 @@ const argsDetail = (args: unknown): ApprovalDetail | undefined => {
 /** The call's fields with what it is about first, in place of the id that says nothing. */
 const withItem = (item: HitlItem, args: unknown): ApprovalDetail | undefined => {
   const label = (key: HitlItem["kind"] | "from" | "to" | "when" | "received") => i18n.t(`chat:approvalAction.item.${key}`);
+  const own = Object.entries(asToolArgs(args) ?? {}).filter(([key]) => key !== item.arg);
+  // Who the item goes to now is not shown beside whom the call sets: it would read
+  // as both. Told by the arguments' names, since the labels are in the user's language.
+  const names = own.flatMap(([key, value]) => argRows([key], value)).flatMap((row) => row.path);
+  const sets = (name: RegExp) => names.some((part) => name.test(part));
   const facts = [
     { label: label(item.kind), value: item.title },
-    { label: label("from"), value: item.from },
-    { label: label("to"), value: item.to },
+    { label: label("from"), value: sets(/^from$/i) ? "" : item.from },
+    { label: label("to"), value: sets(/^to(_?recipients)?$/i) ? "" : item.to },
     { label: label(item.kind === "event" ? "when" : "received"), value: item.when ? readableMoment(item.when) : "" },
   ].filter((fact) => fact.value);
   if (!facts.length) return undefined;
-  const rest = argsDetail(Object.fromEntries(Object.entries(asToolArgs(args) ?? {}).filter(([key]) => key !== item.arg)));
-  const fields = rest?.kind === "fields" ? rest.fields : [];
-  // A value the call itself sets under the same name is the one being approved.
-  const kept = facts.filter((fact) => !fields.some((field) => field.label === fact.label));
-  return { kind: "fields", fields: [...kept, ...fields] };
+  const rest = argsDetail(Object.fromEntries(own));
+  return { kind: "fields", fields: [...facts, ...(rest?.kind === "fields" ? rest.fields : [])] };
 };
 
 const markdown = (text: string): ApprovalDetail | undefined =>

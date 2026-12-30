@@ -502,6 +502,12 @@ describe("approval card presenter", () => {
     expect(event?.[0]).toEqual(["Event", "Team meeting"]);
     expect(event?.[1][0]).toBe("When");
     expect(event?.[1][1]).toContain("Friday");
+    // A draft sent to someone else: only the new recipient, whatever the argument and the language.
+    const draft = { kind: "draft", arg: "draftId", title: "Trip", to: "maria@example.com" };
+    expect(about({ draftId: "r1", to: ["eleni@example.com"] }, draft)).toEqual([["Draft", "Trip"], ["To", "eleni@example.com"]]);
+    expect(about({ draftId: "r1", body: { toRecipients: [{ emailAddress: { address: "eleni@example.com" } }] } }, draft)).toEqual([
+      ["Draft", "Trip"], ["To recipients", "eleni@example.com"]]);
+    expect(about({ draftId: "r1", subject: "Trip 2" }, draft)?.[1]).toEqual(["To", "maria@example.com"]);
     // Nothing read, or not one of ours: the id stays.
     expect(about({ eventId: "AAMk" }, { kind: "event", arg: "eventId" })).toEqual([["Event id", "AAMk"]]);
     expect(about({ eventId: "AAMk" }, { kind: "other", title: "x" })).toEqual([["Event id", "AAMk"]]);
