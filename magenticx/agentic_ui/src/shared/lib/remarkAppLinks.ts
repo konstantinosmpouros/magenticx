@@ -9,7 +9,7 @@
 import type { Link, Root } from "mdast";
 import { visit } from "unist-util-visit";
 
-import { isAppLink } from "@/shared/lib/appLinks";
+import { isAppLink, isGuideLink } from "@/shared/lib/appLinks";
 
 /** The element the renderer maps to its component; never a real HTML tag. */
 export const APP_LINK_ELEMENT = "mx-app-link";
@@ -17,7 +17,7 @@ export const APP_LINK_ELEMENT = "mx-app-link";
 export function remarkAppLinks() {
   return (tree: Root) =>
     visit(tree, "link", (node: Link) => {
-      if (!isAppLink(node.url)) return;
+      if (!isAppLink(node.url) && !isGuideLink(node.url)) return;
       node.data = { ...node.data, hName: APP_LINK_ELEMENT, hProperties: { href: node.url } };
     });
 }

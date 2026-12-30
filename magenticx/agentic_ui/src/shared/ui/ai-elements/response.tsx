@@ -1,6 +1,6 @@
 "use client";
 
-import { isAppLink, settingsSectionOf } from "@/shared/lib/appLinks";
+import { isAppLink, isGuideLink, settingsSectionOf } from "@/shared/lib/appLinks";
 import { hideUnclosedCitationMarker } from "@/shared/lib/citations";
 import { APP_LINK_ELEMENT, remarkAppLinks } from "@/shared/lib/remarkAppLinks";
 import { CITATION_ELEMENT, remarkCitations } from "@/shared/lib/remarkCitations";
@@ -73,10 +73,18 @@ const defaultMermaidConfig: MermaidConfig = {
 /**
  * A link to one of the app's own pages: it opens here, with the unsaved-changes
  * question of the page it leaves. Settings opens as the panel it is, over the
- * chat. A click with a modifier key still opens a new tab.
+ * chat. A click with a modifier key still opens a new tab, as a page of the
+ * documentation always does.
  */
 const AppPageLink = ({ href, children }: { href?: string; children?: ReactNode }) => {
   const navigate = useNavigate();
+  if (isGuideLink(href)) {
+    return (
+      <a className="chat-markdown-link" href={href} rel="noreferrer" target="_blank">
+        {children}
+      </a>
+    );
+  }
   if (!isAppLink(href)) return <>{children}</>;
   const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

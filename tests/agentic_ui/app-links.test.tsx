@@ -61,6 +61,13 @@ describe("in an answer", () => {
     expect(place()).toBe("/plugins?kind=skill");
   });
 
+  it("opens a page of the documentation in a new tab", async () => {
+    answer("Read [Approvals](/docs/guide/approvals#the-four-modes) or [no page](/docs/../login).");
+    const link = await screen.findByRole("link", { name: "Approvals" });
+    expect([link.getAttribute("href"), link.getAttribute("target")]).toEqual(["/docs/guide/approvals#the-four-modes", "_blank"]);
+    expect(screen.queryByRole("link", { name: "no page" })).toBeNull();
+  });
+
   it("opens Settings over the chat, or goes there where no shell answers", async () => {
     window.addEventListener(OPEN_SETTINGS_EVENT, shell);
     answer("[Providers](/settings/providers)");
