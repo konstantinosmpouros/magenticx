@@ -17,7 +17,7 @@ function chatColumn(): HTMLElement | null {
  * the URL) or one of the chat's side panels (here). Opening either closes the
  * other. Every change keeps the reader's place: what was clicked when a panel
  * opens, the line being read when one closes — the column narrows or widens
- * at once and re-wraps, and without this the chat lands somewhere else. A
+ * and re-wraps, and without this the chat lands somewhere else. A
  * chat pinned to a live run stays pinned: `keepInView` stands down for it.
  *
  * `conversationKey` closes the panel when the conversation changes: its

@@ -39,16 +39,28 @@ export function keepInView(anchor: HTMLElement | null | undefined, change: () =>
     scroller.removeEventListener("wheel", stop);
     scroller.removeEventListener("touchstart", stop);
     scroller.removeEventListener("keydown", stop);
+    resized.disconnect();
   };
   scroller.addEventListener("wheel", stop, { passive: true });
   scroller.addEventListener("touchstart", stop, { passive: true });
   scroller.addEventListener("keydown", stop);
 
   const start = performance.now();
-  const step = () => {
-    if (stopped || !anchor.isConnected || scroller.dataset.follow === "true") return stop();
+  const hold = () => {
     const moved = anchor.getBoundingClientRect().top - top;
     if (Math.abs(moved) >= 1) scroller.scrollTop += moved;
+  };
+  // While the column's width moves, every frame re-wraps it. The observer runs
+  // after that layout and before the paint, so a frame is never seen displaced.
+  const resized = new ResizeObserver(() => {
+    if (!stopped && anchor.isConnected && scroller.dataset.follow !== "true") hold();
+  });
+  resized.observe(scroller);
+  if (scroller.firstElementChild) resized.observe(scroller.firstElementChild);
+
+  const step = () => {
+    if (stopped || !anchor.isConnected || scroller.dataset.follow === "true") return stop();
+    hold();
     if (performance.now() - start < SETTLE_MS) requestAnimationFrame(step);
     else stop();
   };

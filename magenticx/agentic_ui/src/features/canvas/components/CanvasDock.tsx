@@ -20,8 +20,11 @@
  * closes the canvas when a panel opens, and the panel when the canvas does,
  * in one commit.
  *
- * Opening the slot from nothing slides its content in; closing it slides it
- * out. Handing the slot from the canvas to a panel or back is one step: the
+ * A side panel opening from nothing or closing to nothing moves with the chat:
+ * the slot comes in from the right edge and the chat narrows by as much in the
+ * same frames, and the way back (as the app's own sidebar does on the left). That
+ * is layout, on purpose: with a transform the chat could only jump to its new
+ * width while the panel was still on its way. Handing the slot from the canvas to a panel or back is one step: the
  * slot keeps its width (the newcomer takes the room the other had, until the
  * slot closes or the user drags its edge), so the chat neither reflows nor
  * scrolls, and only the content changes — the leaving one lifted out of the
@@ -35,7 +38,7 @@ import { AnimatePresence, motion, useReducedMotion, type TargetAndTransition } f
 import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { useResizablePanel } from "@/shared/hooks/useResizablePanel";
 import { cn } from "@/shared/lib/utils";
-import { EASE_ENTER, EASE_EXIT, sheetMotion } from "@/shared/lib/motion/panels";
+import { EASE_ENTER, EASE_EXIT } from "@/shared/lib/motion/panels";
 import { SideDockContext, type SideDock } from "@/shared/lib/sideDock";
 import { SectionBoundary } from "@/shared/ui/SectionBoundary";
 
@@ -74,6 +77,36 @@ export type CanvasDockAside = {
 
 /** A docked side panel's width: the canvas's narrowest, so the same room rule holds. */
 const ASIDE_WIDTH = 420;
+
+/** Seconds. Both ways end softly: the chat stays in view and must not stop dead. */
+const ASIDE_TIMING = { open: 0.34, close: 0.28 } as const;
+
+/** The side panel beside the chat: `--dock-open` is how much of its width it has (`asideStyle`). */
+function asideVariants(reduce: boolean, gone: TargetAndTransition) {
+  const away = reduce ? { opacity: 0, "--dock-open": 1 } : { opacity: 1, "--dock-open": 0 };
+  const moving = (duration: number) => ({ duration: reduce ? 0.12 : duration, ease: EASE_ENTER });
+  return {
+    away,
+    shown: { opacity: 1, "--dock-open": 1, transition: moving(ASIDE_TIMING.open) },
+    gone: (handing: boolean) => (handing ? gone : { ...away, transition: moving(ASIDE_TIMING.close) }),
+  };
+}
+
+/** Full width always, so nothing inside re-wraps; what it has not got yet hangs past the right edge. */
+const asideStyle = (width: string): CSSProperties => ({
+  width,
+  marginRight: `calc(${width} * (var(--dock-open, 1) - 1))`,
+});
+
+/**
+ * Content leaving in a handover is lifted out of the flow where it stood, so
+ * what arrives takes the room at once. Read off the dock (`data-slot`), because
+ * what is leaving no longer re-renders.
+ */
+const LIFTED = {
+  aside: "group-data-[slot=document]/dock:absolute group-data-[slot=document]/dock:inset-y-0 group-data-[slot=document]/dock:right-0",
+  document: "group-data-[slot=aside]/dock:absolute group-data-[slot=aside]/dock:inset-y-0 group-data-[slot=aside]/dock:right-0",
+} as const;
 
 /** What holds the docked slot beside the chat. */
 type Slot = "document" | "aside" | null;
@@ -168,7 +201,6 @@ export function CanvasDock({
         : null,
     [aside, covers, host],
   );
-  const slide = sheetMotion("right", reduce).content;
   const swap = handoverVariants(reduce);
   const asideWidth =
     held !== null
@@ -176,33 +208,27 @@ export function CanvasDock({
       : `min(${ASIDE_WIDTH}px, calc(100% - ${CANVAS_PANEL.siblingMin}px))`;
 
   return (
-    <div ref={panel.areaRef} className="relative flex min-h-0 flex-1">
+    <div ref={panel.areaRef} data-slot={slot ?? undefined} className="group/dock relative flex min-h-0 flex-1 overflow-x-clip">
       {/* `isolate`: the chat's own layers (its sticky composer, z-40) stay
           inside it, so a canvas covering the chat paints over all of them. */}
       <div ref={chatRef} data-chat-column className="relative isolate flex min-w-0 flex-1 flex-col">
         <SideDockContext.Provider value={sideDock}>{children}</SideDockContext.Provider>
       </div>
 
-      {/* The slot. `popLayout`: content leaving the slot is lifted out of the
-          flow where it stood, so what arrives takes the room at once. A side
-          panel slides in and out with transform; the canvas has its own
-          entrance; a handover fades one into the other (`custom`). */}
-      <AnimatePresence initial={false} mode="popLayout" custom={handover}>
+      {/* The slot. A side panel comes and goes together with the chat's width;
+          the canvas has its own entrance; a handover fades one into the other
+          (`custom`). */}
+      <AnimatePresence initial={false} custom={handover}>
         {asideOpen && aside ? (
           <motion.aside
             key="aside"
             ref={asideRef}
             aria-label={aside.label}
-            className="relative shrink-0 overflow-hidden border-l border-border/70 bg-card"
-            style={{ width: asideWidth }}
+            className={cn("relative shrink-0 overflow-hidden border-l border-border/70 bg-card", LIFTED.aside)}
+            style={asideStyle(asideWidth)}
             custom={handover}
-            variants={{
-              shown: { opacity: 1 },
-              // Closing to nothing: the panel stays while its content slides out.
-              gone: (handing: boolean) =>
-                handing ? swap.gone : { opacity: 1, transition: { duration: reduce ? 0.12 : 0.22 } },
-            }}
-            initial={false}
+            variants={asideVariants(reduce, swap.gone)}
+            initial={handover ? false : "away"}
             animate="shown"
             exit="gone"
             data-testid="side-dock"
@@ -218,9 +244,7 @@ export function CanvasDock({
             <motion.div
               ref={setHost}
               className="flex h-full min-h-0 flex-col"
-              {...(handover
-                ? { variants: swap, initial: "from", animate: "shown", exit: slide.exit }
-                : slide)}
+              {...(handover ? { variants: swap, initial: "from", animate: "shown" } : { initial: false })}
             />
           </motion.aside>
         ) : null}
@@ -247,7 +271,7 @@ export function CanvasDock({
               !handover && "animate-in fade-in-0 duration-300 motion-reduce:animate-none",
               covers || fullscreen
                 ? "absolute inset-0 z-30"
-                : cn("relative shrink-0 border-l border-border/70", !handover && "slide-in-from-right-4"),
+                : cn("relative shrink-0 border-l border-border/70", LIFTED.document, !handover && "slide-in-from-right-4"),
             )}
             style={
               covers || fullscreen

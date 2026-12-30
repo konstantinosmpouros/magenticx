@@ -88,6 +88,21 @@ describe("the side slot changing hands", () => {
     expect(again).toHaveAttribute("data-handover", "true");
   });
 
+  it("moves a panel that opens or closes together with the chat, never lifted over it", () => {
+    const view = render(<Dock document={null} aside={asideOf(null)} />);
+    const dock = screen.getByText("chat").parentElement!.parentElement!;
+    view.rerender(<Dock document={null} aside={asideOf("details")} />);
+    const panel = screen.getByTestId("side-dock");
+    // At its full width from the first frame, all of it still past the edge.
+    expect(panel.style.getPropertyValue("--dock-open")).toBe("0");
+    expect(panel.style.marginRight).toContain("var(--dock-open");
+    expect(dock).toHaveAttribute("data-slot", "aside");
+    view.rerender(<Dock document={null} aside={asideOf(null)} />);
+    // Still in the row while it leaves: only another holder of the slot lifts it.
+    expect(screen.getByTestId("side-dock")).toBe(panel);
+    expect(dock).not.toHaveAttribute("data-slot");
+  });
+
   it("keeps a wide canvas's room for the panel that replaces it", () => {
     const view = render(<Dock document={doc()} aside={asideOf(null)} />);
     const canvas = screen.getByTestId("canvas-dock-document");
