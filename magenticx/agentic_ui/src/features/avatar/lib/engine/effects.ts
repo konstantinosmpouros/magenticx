@@ -1,6 +1,7 @@
 /**
  * The signs around a character, the Companion's own in 3D: sound arcs, thoughts, z's, a waking signal
- * and a mic-off sign. Only signs that tell you something. They always face the viewer.
+ * and a mic-off sign. Only signs that tell you something. They always face the viewer, and stand
+ * beside the body: closer in, the tips and the fur of some shapes would cover them.
  */
 import * as THREE from "three";
 
@@ -122,9 +123,9 @@ export class Effects {
   private thinking() {
     this.set("thinking", (root) => {
       const dots = [
-        [0.62, 0.62, 0.05],
-        [0.77, 0.76, 0.075],
-        [0.98, 0.92, 0.11],
+        [0.9, 0.74, 0.05],
+        [1.03, 0.87, 0.075],
+        [1.2, 1.03, 0.11],
       ].map(([x, y, r]) =>
         this.mesh(root, new THREE.SphereGeometry(r, 24, 18), "main", x * this.reach, y),
       );
@@ -177,7 +178,7 @@ export class Effects {
   private muted() {
     this.set("muted", (root) => {
       const mic = new THREE.Group();
-      mic.position.set(0.86 * this.reach, 0.68, 0.1);
+      mic.position.set(1.3 * this.reach, 1.04, 0.1);
       root.add(mic);
       this.mesh(mic, new THREE.CapsuleGeometry(0.06, 0.1, 8, 16), "alert", 0, 0.05);
       const cup = new THREE.TorusGeometry(0.115, 0.017, 8, 24, Math.PI);
