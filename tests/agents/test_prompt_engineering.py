@@ -272,27 +272,40 @@ def test_the_stable_prefix_is_the_same_for_every_user(pe, full):
 # ---------------------------------------------------------------------------
 def test_the_agent_the_user_talks_to_narrates_between_tool_calls(pe, full):
     out = pe.compose_system_prompt("x", full)
-    assert "## Keep the User in the Loop While You Work" in out
-    assert "Before you delegate" in out
+    assert "## When to Write Between Tool Calls" in out
+    assert "You hand work to a sub-agent" in out
     # Stable: it sits in the cached prefix, above the per-user text.
-    assert out.index("## Keep the User in the Loop While You Work") < out.index("## How To Talk To This User")
+    assert out.index("## When to Write Between Tool Calls") < out.index("## How To Talk To This User")
 
 
 def test_the_agent_knows_that_all_it_writes_stays_in_view(pe, full):
     # The chat folds only thoughts and tools. Updates stay in the
     # answer, so they are few and short, and the result is given once.
     out = dict(pe.platform_sections(full))["progress"]
-    assert "all of it stays in your finished answer" in out
+    assert "every text you write stays in your finished\nanswer" in out
     assert "folds into one closed row" not in out
-    assert "An update does not give a part of the\n  result" in out
+    assert "are notes to yourself: keep them in your thinking" in out
     assert "every part the user asked for is in it in full" in out
+
+
+@pytest.mark.parametrize("is_subagent", [False, True])
+def test_the_work_between_the_first_sentence_and_the_answer_is_silent(pe, is_subagent):
+    # Each text ends a "Worked" row, so a sentence per group of calls left the
+    # finished answer in many small rows.
+    out = pe.compose_system_prompt(
+        "x", pe.PromptContext(has_conversation=True, narrate_progress=True, is_subagent=is_subagent)
+    )
+    assert "**Make your tool calls without any text beside them.**" in out
+    assert "A normal turn has two texts" in out
+    assert "Between two rounds of the same work write nothing" in out
+    assert "after a tool call or a group of related calls" not in out
 
 
 def test_the_answer_comes_once_when_every_sub_agent_has_reported(pe, full):
     # Each report wakes the agent for a turn of its own: without this it gave
     # the user the answer in pieces, one per report.
     sections = dict(pe.platform_sections(full))
-    assert "your to-do list and your sub-agents\n  included" in sections["progress"]
+    assert "your to-do list and your sub-agents\nincluded" in sections["progress"]
     capabilities = sections["capabilities"]
     assert "**One answer, once all have reported.**" in capabilities
     assert "When the last one has settled (finished, failed or stopped), write\n    the complete answer" in capabilities
@@ -300,7 +313,7 @@ def test_the_answer_comes_once_when_every_sub_agent_has_reported(pe, full):
 
 def test_a_run_without_narration_gets_no_progress_section(pe):
     out = pe.compose_system_prompt("x", pe.PromptContext(has_conversation=True))
-    assert "Keep the User in the Loop" not in out
+    assert "The user watches the chat live" not in out
 
 
 def test_file_work_is_write_then_measure_then_edit_and_a_target_is_approximate(pe):
@@ -332,9 +345,9 @@ def test_a_background_task_prompt_gets_only_its_own_sections(pe):
     out = pe.compose_task_prompt("You write briefs.", task)
     assert out.startswith("You write briefs.\n\n## The Agent That Started You")
     assert "## Work Efficiently With Files" in out
-    assert "## Narrate Your Work as You Go" in out
+    assert "## When to Write Between Tool Calls" in out
     for absent in ("## Your Workspace", "## What You Can Do Beyond Text", "## Your Long-Term Memory",
-                   "Keep the User in the Loop"):
+                   "The user watches the chat live"):
         assert absent not in out
     assert [name for name, _ in pe.task_sections(task)] == ["parent", "efficiency", "progress"]
     # With the method on (every real task run), it leads, in its sub-agent wording.
@@ -349,11 +362,11 @@ def test_a_background_task_narrates_for_its_panel_and_returns_a_standalone_resul
     out = pe.compose_system_prompt(
         "x", pe.PromptContext(has_conversation=True, narrate_progress=True, is_subagent=True)
     )
-    assert "## Narrate Your Work as You Go" in out
-    assert "Keep the User in the Loop" not in out
+    assert "## When to Write Between Tool Calls" in out
+    assert "The user watches the chat live" not in out
     assert "**Your final message is your result**" in out
-    assert "with the source or file behind each key claim\n  and what is still open" in out
-    assert "Before you delegate" in out
+    assert "with the source or file behind each key claim\nand what is still open" in out
+    assert "You hand work to a sub-agent" in out
 
 
 def test_every_conversation_run_narrates_a_background_task_as_a_sub_agent(agents_service):

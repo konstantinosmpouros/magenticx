@@ -991,9 +991,9 @@ async def test_a_task_node_is_built_with_its_own_platform_sections(env, monkeypa
     await until(lambda: _status(env, task_id, "running"))
     await until(lambda: _waiting_at("researcher"))
     task_prompt = prompts["last"]
-    assert "## Narrate Your Work as You Go" in task_prompt
+    assert "## When to Write Between Tool Calls" in task_prompt
     assert "## Work Efficiently With Files" in task_prompt
-    assert "Keep the User in the Loop" not in task_prompt
+    assert "The user watches the chat live" not in task_prompt
     # The same method as the orchestrator, in the sub-agent wording.
     assert task_prompt.startswith("Research.")
     assert "**Pin down the task.**" in task_prompt and "ask_user" not in task_prompt

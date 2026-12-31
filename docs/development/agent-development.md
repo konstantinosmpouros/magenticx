@@ -621,7 +621,7 @@ harness/prompt_engineering/
     ├── citations_prompt.py      citing the [src:ID] ids a search tool returns (plan 42)
     ├── on_demand_prompt.py      the tools the model does not see: discover, load, use (plan 59)
     ├── efficiency_prompt.py     write, measure once, fix with edit_file; a target is a target
-    ├── progress_prompt.py       short updates between tool calls, the whole result after the last one
+    ├── progress_prompt.py       one sentence before the work, the whole result after it, hardly anything between
     ├── platform_prompt.py       the app the user is in: its pages, and what the mobile app lacks
     ├── steering_prompt.py       a message the user sends while the agent works
     └── memory_prompt.py         /memories/, remember, forget, past-conv search
@@ -644,9 +644,10 @@ Order is fixed in the composer, not at call sites:
 5. documents, files and the chat — the format the user names decides (plan 44)
 6. citations (`has_source_tools`)
 7. efficient file work
-8. working out loud — short updates between tool calls, for every run in a
-   conversation (`narrate_progress`); a background task (`is_subagent`) gets
-   the task-panel wording. It also says that every update stays in the finished
+8. when to write between tool calls — one sentence before the work, then the
+   answer; in between only a different kind of work or a hand-off to a sub-agent
+   is worth a sentence — for every run in a conversation (`narrate_progress`); a
+   background task (`is_subagent`) gets the task-panel wording. It also says that every update stays in the finished
    answer (only thoughts and tools fold), so they are few and short,
    and that the answer comes once, whole, at the end, after the last sub-agent has reported
 9. messages the user sends while the agent works — how to treat one read

@@ -20,7 +20,7 @@ one answer to "what does the prompt look like":
    how to edit a document the user edits too (plan 44)
 6. citations — how to cite the ``[src:ID]`` sources a search tool returns
 7. efficient file work
-8. working out loud — short updates to the user between tool calls
+8. when to write between tool calls — one sentence before the work, then the answer
 9. messages the user sends while the agent works (steering)
 10. the app the user is in — its pages, and what the mobile app lacks
 11. long-term memory
