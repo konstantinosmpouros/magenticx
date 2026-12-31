@@ -286,7 +286,7 @@ flowchart LR
 
 ## Dictation and Voice Mode
 
-- **Dictation**: the composer records audio with `react-voice-visualizer`, posts it to the bridge's `/speech/dictation/{userId}` endpoint and inserts the returned transcript into the draft.
+- **Dictation**: the composer records audio (`useComposerDictation`, drawn live by `DictationWave`), posts it to the bridge's `/speech/dictation/{userId}` endpoint and inserts the returned transcript into the draft.
 - **Voice mode**: a spoken conversation with the chat's own agent (`features/voice/hooks/useVoiceAgentSession.ts`): each spoken turn is transcribed and sent as a normal message, and the run's answer is read aloud as it streams. The pet or the avatar shows the voice state. See [voice-mode.md](../../docs/flows/voice-mode.md).
 
 The browser never sends audio to the agents service. Dictation, read-aloud and voice mode need the user's OpenAI provider turned on; otherwise their controls are disabled with the reason.

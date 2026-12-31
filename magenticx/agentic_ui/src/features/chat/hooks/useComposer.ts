@@ -119,6 +119,18 @@ export function useComposer({
     [userId, setCurrentMessage, toast],
   );
 
+  // Whether the text landed in the conversation it was spoken in: only then may
+  // the composer send it by itself.
+  const conversationIdRef = useRef(currentConversationId);
+  conversationIdRef.current = currentConversationId;
+  const submitDictation = useCallback(
+    async (audio: Blob) => {
+      const spokenIn = conversationIdRef.current;
+      return (await handleDictationSubmit(audio)) && conversationIdRef.current === spokenIn;
+    },
+    [handleDictationSubmit],
+  );
+
   const {
     handleFileUpload,
     handlePaste,
@@ -188,7 +200,7 @@ export function useComposer({
     dictationCancelSignal,
     startDictation,
     cancelDictation,
-    handleDictationSubmit,
+    submitDictation,
     handleDictationStatusChange,
     // input affordances
     focusComposer,

@@ -628,6 +628,11 @@ handlers to read when they run; `DraftComposer` is the one component subscribed
 to the text (with the slash menu), and the textarea's auto-grow lives in
 `ChatInputBar` with it. A keystroke therefore re-renders the input bar only.
 
+**The phone's keyboard.** `interactive-widget=resizes-content` in `index.html`
+makes the page as tall as what is left above the keyboard, and the shell is
+`h-dvh` on a phone, so the composer sits right on top of it (Chrome and Firefox
+on Android; Safari does not know the setting and slides the page up instead).
+
 **The one-row composer.** In a conversation and on the new chat alike, the
 composer is one row — "+" (and a mode chip), the text, Edits / effort, mic and
 send — while the text fits on that line; focus, menus, dictation and IME input

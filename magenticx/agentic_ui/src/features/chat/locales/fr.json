@@ -123,16 +123,12 @@
     "dictation": {
       "start": "Lancer la dictée vocale",
       "startUnavailable": "Lancer la dictée vocale : {{reason}}",
-      "transcribing": "Transcription...",
-      "preparing": "Préparation du micro...",
       "dictate": "Dicter",
       "cancel": "Annuler la dictée vocale",
       "discard": "Abandonner l’enregistrement",
-      "use": "Utiliser l’enregistrement",
-      "errorTitle": "Erreur de saisie vocale",
+      "insert": "Arrêter et insérer le texte",
+      "send": "Arrêter et envoyer",
       "micUnavailable": "Micro indisponible",
-      "micAccessFailed": "Impossible d’accéder à votre micro.",
-      "stopFailed": "Impossible d’arrêter l’enregistrement.",
       "noRecordingTitle": "Aucun enregistrement capturé",
       "noRecordingBody": "Essayez d’enregistrer à nouveau avant d’envoyer."
     },

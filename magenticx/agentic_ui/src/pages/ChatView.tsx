@@ -657,7 +657,7 @@ export default function ChatView() {
             textareaRef={composer.textareaRef}
             containerRef={composer.composerContainerRef}
             textareaMaxHeight={composer.textareaMaxHeight}
-            onDictationSubmit={composer.handleDictationSubmit}
+            onDictationSubmit={composer.submitDictation}
             onDictationStatusChange={composer.handleDictationStatusChange}
             dictationStatus={composer.dictationStatus}
             dictationRequestSignal={composer.dictationRequestSignal}

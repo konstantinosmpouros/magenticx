@@ -123,16 +123,12 @@
     "dictation": {
       "start": "Avvia dettatura vocale",
       "startUnavailable": "Avvia dettatura vocale: {{reason}}",
-      "transcribing": "Trascrizione...",
-      "preparing": "Preparazione del microfono...",
       "dictate": "Detta",
       "cancel": "Annulla dettatura vocale",
       "discard": "Scarta registrazione",
-      "use": "Usa registrazione",
-      "errorTitle": "Errore di input vocale",
+      "insert": "Interrompi e inserisci il testo",
+      "send": "Interrompi e invia",
       "micUnavailable": "Microfono non disponibile",
-      "micAccessFailed": "Impossibile accedere al microfono.",
-      "stopFailed": "Impossibile fermare la registrazione.",
       "noRecordingTitle": "Nessuna registrazione acquisita",
       "noRecordingBody": "Prova a registrare di nuovo prima di inviare."
     },

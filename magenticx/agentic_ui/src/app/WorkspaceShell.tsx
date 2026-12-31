@@ -452,12 +452,14 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
               <BackgroundTasksContext.Provider value={backgroundTasksContext}>
                 {/* The sources the answers' citation pills resolve against (plan 42). */}
                 <CitationSourcesContext.Provider value={citationSources}>
-                  {/* Fills the card on desktop (md:h-full) and the screen on mobile;
+                  {/* Fills the card on desktop (md:h-full) and on mobile the screen as it
+                  is now: without the browser's bar when it goes away, and above the
+                  keyboard (`interactive-widget` in index.html);
                   the overlays mounted here stay inside the card's rounded edge.
                   No entrance animation: the shell mounts on every page load, so
                   a fade-and-rise here replayed on each refresh as a washed-out
                   page sliding up into place. */}
-                  <div className="relative flex h-svh flex-col overflow-hidden transition-slow md:h-full">
+                  <div className="relative flex h-dvh flex-col overflow-hidden md:h-full">
                     {/* The routed view: ChatView ("/", "/c/:id"), AutomationsView ("/automations")
                   or AgentsView ("/agents…"), or `children` for StandaloneWorkspace
                   (shared conversation). */}

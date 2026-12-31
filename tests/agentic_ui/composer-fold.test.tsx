@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { useRef, useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { useRef, useState, type ComponentProps } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * The composer's one row and two rows (Claude.ai / ChatGPT style), in a
@@ -18,7 +18,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ChatInputBar } from "@/features/chat/components/ChatInputBar";
 import { ComposerFooter } from "@/features/chat/components/ComposerFooter";
 import { composerOpens, type ComposerRowsState } from "@/features/chat/lib/composerLayout";
-import type { ComposerAgentMode } from "@/shared/lib/types";
+import type { ComposerAgentMode, DictationStatus } from "@/shared/lib/types";
 import { ComposerModeChip } from "@/shared/ui/composer-mode-chip";
 import { Textarea } from "@/shared/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/shared/ui/tooltip";
@@ -54,10 +54,12 @@ function Bar({
   newChat = false,
   attachments = [],
   mode = "chat",
+  dictation,
 }: {
   newChat?: boolean;
   attachments?: unknown[];
   mode?: "chat" | "voice";
+  dictation?: (setDraft: (text: string) => void) => Partial<ComponentProps<typeof ChatInputBar>>;
 }) {
   const [draft, setDraft] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -89,6 +91,7 @@ function Bar({
         currentAgent={{ name: "Omni" }}
         footer={<ComposerFooter agent={<button type="button">Omni</button>} controls={<button type="button">Edits</button>} />}
         mode={mode}
+        {...dictation?.(setDraft)}
       />
     </TooltipProvider>
   );
@@ -151,6 +154,94 @@ describe.each([
   it("opens for an attachment", () => {
     render(<Bar newChat={newChat} attachments={[{ name: "a.txt", type: "text/plain" }]} />);
     expect(rows()).toBe("2");
+  });
+});
+
+describe("dictating", () => {
+  /** A composer whose dictation is transcribed to `transcript` at once. */
+  function Dictating({ transcript, onSend }: { transcript: string; onSend?: () => void }) {
+    const [status, setStatus] = useState<DictationStatus>("idle");
+    return (
+      <Bar
+        dictation={(setDraft) => ({
+          dictationStatus: status,
+          onDictationStatusChange: setStatus,
+          handleSendMessage: onSend ?? (() => {}),
+          onDictationSubmit: async () => {
+            setDraft(transcript);
+            setStatus("idle");
+            return transcript !== "";
+          },
+        })}
+      />
+    );
+  }
+
+  const stopTrack = vi.fn();
+  class Recorder {
+    state = "inactive";
+    mimeType = "audio/webm";
+    ondataavailable?: (event: { data: Blob }) => void;
+    onstop?: () => void;
+    start() {
+      this.state = "recording";
+    }
+    stop() {
+      this.state = "inactive";
+      this.ondataavailable?.({ data: new Blob(["sound"]) });
+      this.onstop?.();
+    }
+  }
+  beforeEach(() => {
+    stopTrack.mockClear();
+    vi.stubGlobal("MediaRecorder", Recorder);
+    // happy-dom has no microphone.
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: { getUserMedia: async () => ({ getTracks: () => [{ stop: stopTrack }] }) },
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(navigator, "mediaDevices");
+  });
+
+  const press = async (name: string) => {
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name }));
+    });
+  };
+
+  it("puts a transcript that takes a second line in two rows", async () => {
+    vi.spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get").mockReturnValue(72);
+    render(<Dictating transcript="a dictated sentence long enough to wrap" />);
+    await press("Start voice dictation");
+    expect(screen.getByTestId("dictation-wave")).toBeInTheDocument();
+    await press("Stop and insert the text");
+    expect(textarea()).toHaveValue("a dictated sentence long enough to wrap");
+    expect(rows()).toBe("2");
+    expect(stopTrack).toHaveBeenCalled();
+  });
+
+  it.each([
+    ["Stop and insert the text", "hello", 0],
+    ["Stop and send", "hello", 1],
+    // Nothing was heard: an older draft must not go out by itself.
+    ["Stop and send", "", 0],
+  ])("%s, with \"%s\" heard, sends %i messages", async (button, transcript, sent) => {
+    const onSend = vi.fn();
+    render(<Dictating transcript={transcript} onSend={onSend} />);
+    await press("Start voice dictation");
+    await press(button);
+    expect(onSend).toHaveBeenCalledTimes(sent);
+  });
+
+  it("throws the recording away and lets go of the microphone", async () => {
+    render(<Dictating transcript="never" />);
+    await press("Start voice dictation");
+    await press("Cancel voice dictation");
+    expect(textarea()).toHaveValue("");
+    expect(stopTrack).toHaveBeenCalled();
   });
 });
 

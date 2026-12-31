@@ -122,16 +122,12 @@
     "dictation": {
       "start": "Diktat starten",
       "startUnavailable": "Diktat starten: {{reason}}",
-      "transcribing": "Wird transkribiert...",
-      "preparing": "Mikrofon wird vorbereitet...",
       "dictate": "Diktieren",
       "cancel": "Diktat abbrechen",
       "discard": "Aufnahme verwerfen",
-      "use": "Aufnahme verwenden",
-      "errorTitle": "Fehler bei der Spracheingabe",
+      "insert": "Stoppen und Text einfügen",
+      "send": "Stoppen und senden",
       "micUnavailable": "Mikrofon nicht verfügbar",
-      "micAccessFailed": "Kein Zugriff auf dein Mikrofon.",
-      "stopFailed": "Aufnahme konnte nicht gestoppt werden.",
       "noRecordingTitle": "Keine Aufnahme erfasst",
       "noRecordingBody": "Nimm vor dem Senden noch einmal auf."
     },

@@ -106,7 +106,11 @@ flowchart TD
 
 **Agents endpoint:** `POST /dictate/transcribe` (requires `require_internal_caller()`) — reads the file bytes, calls `sdk_client(key).audio.transcriptions.create(model=settings.runtime_models.dictation)` (`harness/models/providers/openai.py`, one client per request on the caller's `openai` key from `X-Provider-Credentials`), returns `TranscriptionResponse { text }`.
 
-**Frontend:** `handleDictationSubmit(audioBlob)` calls `transcribeDictation(userId, audioBlob, filename)`, trims the transcript, appends it to whatever is already in the draft and focuses the textarea. Nothing is sent until the user sends it. An edited message has its own dictation (`useEditDictation`).
+**Frontend:** `handleDictationSubmit(audioBlob)` calls `transcribeDictation(userId, audioBlob, filename)`, trims the transcript, appends it to whatever is already in the draft and focuses the textarea. Pressing Stop sends nothing: the user sends the draft themselves. An edited message has its own dictation (`useEditDictation`).
+
+While recording, the composer shows × (throw it away), the wave, Stop (write the text into the draft) and Send (the same, then send the message with it). Send goes through the ordinary send, once the text is in the draft, and only if the user is still in the conversation they spoke in; otherwise the text stays in the draft.
+
+The composer's recorder is `useComposerDictation` (`features/chat/hooks/`): it owns the microphone and hands out the live stream. `DictationWave` draws what the stream carries on a canvas, frame by frame and with no React render: a line of dots that fills with bars from the left and then slides, always inside its box; dimmed and still while the take is transcribed.
 
 `DictationStatus` states: `"idle"` → `"recording"` → `"review"` → `"submitting"` → `"idle"` (or error toast on failure).
 

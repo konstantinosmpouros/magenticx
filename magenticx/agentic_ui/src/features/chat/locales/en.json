@@ -122,16 +122,12 @@
     "dictation": {
       "start": "Start voice dictation",
       "startUnavailable": "Start voice dictation: {{reason}}",
-      "transcribing": "Transcribing...",
-      "preparing": "Preparing microphone...",
       "dictate": "Dictate",
       "cancel": "Cancel voice dictation",
       "discard": "Discard recording",
-      "use": "Use recording",
-      "errorTitle": "Voice input error",
+      "insert": "Stop and insert the text",
+      "send": "Stop and send",
       "micUnavailable": "Microphone unavailable",
-      "micAccessFailed": "Unable to access your microphone.",
-      "stopFailed": "Unable to stop recording.",
       "noRecordingTitle": "No recording captured",
       "noRecordingBody": "Try recording again before submitting."
     },

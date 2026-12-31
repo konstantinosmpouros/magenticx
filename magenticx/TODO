@@ -26,7 +26,6 @@
   - An agent that uses a web browser: opens pages, clicks, fills forms and takes screenshots in an isolated browser beside the sandbox, with the user watching and approving what sends or buys. The largest and riskiest one: it needs its own plan. (Claude in Chrome.)
   - Next step after an answer: a panel under the last answer with a short briefing, one question and one or two choices; a click sends the choice, an X closes it. Built, on the branch `feat/next-step-panel`. Left: improve the panel, measure how much is read from the prompt cache, renumber its two migrations (main has its own 0100), merge.
   - Allow a tool for this conversation: a second button on the approval card, so the same tool does not ask again in this conversation; listed and taken back from the approval menu. Never for a connector's guarded tools (send, share, delete). (Allow for this session.)
-  - The agent notifies the phone itself: built. Left: try it on a real phone.
   - Live pages: the agent makes a small interactive page (a dashboard, a calculator, a form) that opens beside the chat, keeps its versions and is shared with a link; later with fresh data from the user's connectors. It runs isolated from the app, with no access to the session or the platform's API. Needs a plan of its own. (Artifacts.)
   - One conversation that runs a project (after Projects / Workspaces above): the user tells it the goal, it splits the work, opens a conversation for each part, follows them and reports what finished and what waits, so the user talks to one and not to all. (Projects.)
 
@@ -58,7 +57,6 @@
   - An agent that uses a web browser
   - Next step after an answer
   - Allow a tool for this conversation
-  - The agent notifies the phone itself
   - Live pages
 - Agents:
   - Commands that run in the background

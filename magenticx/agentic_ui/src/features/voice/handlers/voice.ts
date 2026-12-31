@@ -39,7 +39,8 @@ export function createVoiceDictationHandlers(ctx: VoiceDictationCtx) {
     ctx.setDictationStatus((prev) => (prev === status ? prev : status));
   };
 
-  const handleDictationSubmit = async (audioBlob: Blob) => {
+  /** Transcribe a take into the draft; true when text was added. */
+  const handleDictationSubmit = async (audioBlob: Blob): Promise<boolean> => {
     if (!ctx.userId) {
       ctx.toast({
         title: i18n.t("voice:toasts.authRequired.title"),
@@ -47,7 +48,7 @@ export function createVoiceDictationHandlers(ctx: VoiceDictationCtx) {
         variant: "destructive",
       });
       ctx.setDictationStatus("idle");
-      return;
+      return false;
     }
 
     ctx.setDictationStatus("submitting");
@@ -75,10 +76,12 @@ export function createVoiceDictationHandlers(ctx: VoiceDictationCtx) {
         });
         ctx.textareaRef?.current?.focus();
       }
+      return Boolean(trimmedTranscript);
     } catch (error) {
       const message =
         error instanceof Error ? error.message : i18n.t("voice:toasts.dictationFailed.description");
       toastError(ctx.toast, i18n.t("voice:toasts.dictationFailed.title"), error, { description: message });
+      return false;
     } finally {
       ctx.setDictationStatus("idle");
     }

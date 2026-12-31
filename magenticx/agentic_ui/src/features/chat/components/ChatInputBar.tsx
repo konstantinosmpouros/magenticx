@@ -1,5 +1,5 @@
 import React from "react";
-import { Mic, MicOff, PhoneOff, FileText, Check, Sparkles, X } from "lucide-react";
+import { Mic, MicOff, PhoneOff, FileText, Sparkles, X } from "lucide-react";
 import { HiArrowUp } from "react-icons/hi";
 import { VscMicFilled } from "react-icons/vsc";
 import { FaStop } from "react-icons/fa6";
@@ -19,7 +19,6 @@ const NO_ACTION = () => undefined;
 const COMPOSER_COLUMN_GAP = 4;
 import SplitText from "@/shared/ui/react_bits/split_text";
 import StarBorder from "@/shared/ui/react_bits/star_border";
-import { useVoiceVisualizer, VoiceVisualizer } from "react-voice-visualizer";
 import { Loader } from "@/shared/ui/shadcn-io/loader";
 
 import type { ComposerAgentMode, ComposerModeToggle, DictationStatus, ToastFn } from "@/shared/lib/types";
@@ -29,11 +28,13 @@ import { composerMenuItems } from "@/features/chat/lib/composerMenu";
 import type { ConnectorSwitches } from "@/features/chat/hooks/useConnectorSwitches";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { detectShortcutPlatform } from "@/shared/lib/shortcuts";
+import { DictationWave } from "@/features/chat/components/DictationWave";
 import { DraftHighlight } from "@/features/chat/components/DraftHighlight";
 import { QuotedPassage } from "@/features/chat/components/message_parts/QuotedPassage";
 import type { ComposerQuote } from "@/shared/lib/quote";
 import { SlashCommandMenu } from "@/features/chat/components/SlashCommandMenu";
 import { GreetingPet } from "@/features/chat/components/GreetingPet";
+import { useComposerDictation } from "@/features/chat/hooks/useComposerDictation";
 import { usePrivatePersona } from "@/features/chat/hooks/usePrivatePersona";
 import type { SlashComposer } from "@/features/chat/hooks/useSlashCommands";
 import { MIN_TEXTAREA_HEIGHT } from "@/features/chat/hooks/useChatEffects";
@@ -165,7 +166,8 @@ export type ChatInputBarProps = {
   onVoiceTextSubmit?: (text: string) => void;
   currentAgent?: { name?: string; description?: string } | null;
   Textarea: typeof TextareaComponent;
-  onDictationSubmit?: (audioBlob: Blob) => void;
+  /** Transcribe into the draft; resolves to whether the text may be sent at once. */
+  onDictationSubmit?: (audioBlob: Blob) => Promise<boolean>;
   onDictationStatusChange?: (status: DictationStatus) => void;
   dictationStatus?: DictationStatus;
   dictationRequestSignal?: number;
@@ -497,248 +499,31 @@ export function ChatInputBar(props: ChatInputBarProps) {
 
   const prefersReducedMotion = useReducedMotion();
 
-  const submitAfterStopRef = React.useRef(false);
-  const cancelRequestedRef = React.useRef(false);
-
-  const recorderControls = useVoiceVisualizer({
-    onStartRecording: () => {
-      submitAfterStopRef.current = false;
-      cancelRequestedRef.current = false;
-      onDictationStatusChange?.("recording");
+  // Sent on the render after the transcript is in the draft, by the same
+  // `submitDraft` a press on Send runs.
+  const [sendsDictated, setSendsDictated] = React.useState(false);
+  React.useEffect(() => {
+    if (!sendsDictated) return;
+    setSendsDictated(false);
+    submitDraft();
+    // `submitDraft` is rebuilt every render; the flag alone decides when.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sendsDictated]);
+  const dictation = useComposerDictation({
+    status: dictationStatus,
+    onStatusChange: onDictationStatusChange,
+    onSubmit: async (audio, send) => {
+      if ((await onDictationSubmit?.(audio)) && send) setSendsDictated(true);
     },
-    onStopRecording: () => {
-      if (cancelRequestedRef.current) {
-        cancelRequestedRef.current = false;
-        onDictationStatusChange?.("idle");
-        return;
-      }
-      onDictationStatusChange?.(submitAfterStopRef.current ? "submitting" : "review");
-    },
-    onClearCanvas: () => {
-      if (dictationStatus !== "submitting") {
-        onDictationStatusChange?.("idle");
-      }
-    },
-    onErrorPlayingAudio: (error) => {
-      toast?.({
-        title: t("composer.dictation.errorTitle"),
-        description: error.message,
-        duration: 4000,
-      });
-    },
+    requestSignal: dictationRequestSignal,
+    cancelSignal: dictationCancelSignal,
+    unavailableReason: dictationUnavailableReason,
+    toast,
   });
-
-  // Amplify waveform amplitudes so quieter speech still animates visibly.
-  const VOICE_VISUALIZER_GAIN = 1.8;
-
-  const boostedAudioData = React.useMemo(() => {
-    const source = recorderControls.audioData;
-    if (!source || source.length === 0) {
-      return source;
-    }
-
-    const boosted = new Uint8Array(source.length);
-    for (let i = 0; i < source.length; i += 1) {
-      const centered = source[i] - 128;
-      const amplified = 128 + centered * VOICE_VISUALIZER_GAIN;
-      boosted[i] = amplified < 0 ? 0 : amplified > 255 ? 255 : Math.round(amplified);
-    }
-    return boosted;
-  }, [recorderControls.audioData]);
-
-  const visualizerControls = React.useMemo(
-    () =>
-      boostedAudioData ? { ...recorderControls, audioData: boostedAudioData } : recorderControls,
-    [boostedAudioData, recorderControls],
-  );
-
-  const {
-    startRecording,
-    stopRecording,
-    clearCanvas,
-    recordedBlob,
-    isRecordingInProgress,
-    isProcessingStartRecording,
-    isProcessingRecordedAudio,
-    _setIsProcessingAudioOnComplete,
-  } = recorderControls;
-
-  const isDictationProcessing = isProcessingStartRecording || isProcessingRecordedAudio;
   const isDictationSubmitting = dictationStatus === "submitting";
   const isInDictationMode = dictationStatus !== "idle";
-  const isDictationBusy = isDictationProcessing || isDictationSubmitting;
 
-  React.useEffect(() => {
-    if (!isProcessingRecordedAudio) {
-      try {
-        _setIsProcessingAudioOnComplete?.(false);
-      } catch {
-        // ignore
-      }
-    }
-  }, [isProcessingRecordedAudio, _setIsProcessingAudioOnComplete]);
-
-  const handleDictationRequest = React.useCallback(() => {
-    if (isDictationBusy || dictationStatus !== "idle") return;
-    try {
-      submitAfterStopRef.current = false;
-      cancelRequestedRef.current = false;
-      startRecording();
-      onDictationStatusChange?.("recording");
-    } catch (error) {
-      const message = error instanceof Error ? error.message : t("composer.dictation.micAccessFailed");
-      toast?.({
-        title: t("composer.dictation.micUnavailable"),
-        description: message,
-        duration: 4000,
-      });
-      onDictationStatusChange?.("idle");
-      submitAfterStopRef.current = false;
-    }
-  }, [dictationStatus, isDictationBusy, onDictationStatusChange, startRecording, t, toast]);
-
-  const lastDictationRequestSignalRef = React.useRef(dictationRequestSignal ?? 0);
-  React.useEffect(() => {
-    const nextSignal = dictationRequestSignal ?? 0;
-    if (nextSignal === 0 || nextSignal === lastDictationRequestSignalRef.current) {
-      return;
-    }
-    lastDictationRequestSignalRef.current = nextSignal;
-    // The Alt+J shortcut asks through this signal: it obeys the same reason
-    // the disabled mic shows (the signal is consumed, so it never fires late).
-    if (dictationUnavailableReason) return;
-    handleDictationRequest();
-  }, [dictationRequestSignal, dictationUnavailableReason, handleDictationRequest]);
-
-  const handleCancelDictation = React.useCallback(() => {
-    if (dictationStatus === "idle" || dictationStatus === "submitting") return;
-    cancelRequestedRef.current = true;
-    try {
-      if (isRecordingInProgress) {
-        stopRecording();
-      }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : t("composer.dictation.stopFailed");
-      toast?.({
-        title: t("composer.dictation.errorTitle"),
-        description: message,
-        duration: 3000,
-      });
-    }
-    onDictationStatusChange?.("idle");
-    clearCanvas();
-    submitAfterStopRef.current = false;
-    try {
-      _setIsProcessingAudioOnComplete?.(false);
-    } catch {
-      // ignore
-    }
-  }, [
-    clearCanvas,
-    dictationStatus,
-    isRecordingInProgress,
-    onDictationStatusChange,
-    stopRecording,
-    t,
-    toast,
-    _setIsProcessingAudioOnComplete,
-  ]);
-
-  const lastDictationCancelSignalRef = React.useRef(dictationCancelSignal ?? 0);
-  React.useEffect(() => {
-    const nextSignal = dictationCancelSignal ?? 0;
-    if (nextSignal === 0 || nextSignal === lastDictationCancelSignalRef.current) {
-      return;
-    }
-    lastDictationCancelSignalRef.current = nextSignal;
-    handleCancelDictation();
-  }, [dictationCancelSignal, handleCancelDictation]);
-
-  const handleConfirmDictation = React.useCallback(() => {
-    if (dictationStatus === "idle" || dictationStatus === "submitting") return;
-    cancelRequestedRef.current = false;
-    if (isRecordingInProgress) {
-      try {
-        submitAfterStopRef.current = true;
-        onDictationStatusChange?.("submitting");
-        stopRecording();
-      } catch (error) {
-        submitAfterStopRef.current = false;
-        onDictationStatusChange?.("recording");
-        const message = error instanceof Error ? error.message : t("composer.dictation.stopFailed");
-        toast?.({
-          title: t("composer.dictation.errorTitle"),
-          description: message,
-          duration: 3000,
-        });
-      }
-      return;
-    }
-
-    if (!recordedBlob) {
-      toast?.({
-        title: t("composer.dictation.noRecordingTitle"),
-        description: t("composer.dictation.noRecordingBody"),
-        duration: 2500,
-      });
-      return;
-    }
-
-    submitAfterStopRef.current = false;
-    onDictationStatusChange?.("submitting");
-    onDictationSubmit?.(recordedBlob);
-    try {
-      _setIsProcessingAudioOnComplete?.(false);
-    } catch {
-      // ignore
-    }
-  }, [
-    dictationStatus,
-    isRecordingInProgress,
-    onDictationSubmit,
-    recordedBlob,
-    stopRecording,
-    t,
-    toast,
-    _setIsProcessingAudioOnComplete,
-  ]);
-
-  React.useEffect(() => {
-    if (!submitAfterStopRef.current) return;
-    if (!recordedBlob) return;
-    submitAfterStopRef.current = false;
-    onDictationStatusChange?.("submitting");
-    onDictationSubmit?.(recordedBlob);
-    try {
-      _setIsProcessingAudioOnComplete?.(false);
-    } catch {
-      // ignore
-    }
-  }, [recordedBlob, onDictationStatusChange, onDictationSubmit, _setIsProcessingAudioOnComplete]);
-
-  const lastStatusRef = React.useRef<DictationStatus>(dictationStatus);
-  React.useEffect(() => {
-    if (dictationStatus === "idle" && lastStatusRef.current !== "idle") {
-      clearCanvas();
-      try {
-        _setIsProcessingAudioOnComplete?.(false);
-      } catch {
-        // ignore
-      }
-    }
-    lastStatusRef.current = dictationStatus;
-  }, [clearCanvas, dictationStatus, _setIsProcessingAudioOnComplete]);
-
-  // The dictation waveform is drawn on a canvas, which cannot resolve CSS
-  // variables, so its bars take the theme's foreground as a literal colour,
-  // read from the composer when a recording opens.
-  const composerSurfaceRef = React.useRef<HTMLDivElement>(null);
-  const [waveForeground, setWaveForeground] = React.useState("0 0% 100%");
-  React.useLayoutEffect(() => {
-    if (!isInDictationMode || !composerSurfaceRef.current) return;
-    const value = getComputedStyle(composerSurfaceRef.current).getPropertyValue("--foreground").trim();
-    if (value) setWaveForeground(value);
-  }, [isInDictationMode]);
+  const composerSurfaceRef = React.useRef<HTMLDivElement | null>(null);
 
   // One row or two (`composerOpens`). One row — "+" (and a mode chip), the
   // text, Edits, mic and send — while a short message is typed; two (the text
@@ -784,9 +569,11 @@ export function ChatInputBar(props: ChatInputBarProps) {
     }
     const nextHeight = Math.min(textarea.scrollHeight, textareaMaxHeight);
     textarea.style.height = `${Math.max(nextHeight, MIN_TEXTAREA_HEIGHT)}px`;
+    // `dictationStatus`: the textarea is away while dictating, and comes back
+    // after the transcript is in the draft.
     // rowState is rebuilt every render from the values listed here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [textareaRef, currentMessage, attachments.length, quote, textareaMaxHeight, isMessagesEmpty, twoRows, openedByText, crowded]);
+  }, [textareaRef, currentMessage, attachments.length, quote, textareaMaxHeight, isMessagesEmpty, twoRows, openedByText, crowded, dictationStatus]);
   // A mode chip on a phone can leave the one-row text too narrow to type in.
   React.useLayoutEffect(() => {
     const grid = composerGridRef.current;
@@ -833,7 +620,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
   );
 
   const isCancelDisabled = isDictationSubmitting;
-  const confirmButtonDisabled = (!isRecordingInProgress && !recordedBlob) || isDictationSubmitting;
+  const finishDisabled = !dictation.canFinish || isDictationSubmitting;
 
   const canSubmitVoiceText = currentMessage.trim().length > 0;
   const rm = prefersReducedMotion ?? false;
@@ -1126,7 +913,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                   <div aria-hidden className="composer-ring" />
                   <motion.div
                     ref={(element: HTMLDivElement | null) => {
-                      (composerSurfaceRef as React.MutableRefObject<HTMLDivElement | null>).current = element;
+                      composerSurfaceRef.current = element;
                       setComposerContent(element);
                     }}
                     className="composer-content shrink-0 px-2 pb-1 pt-1"
@@ -1347,22 +1134,8 @@ export function ChatInputBar(props: ChatInputBarProps) {
                             style={{ height: "auto", maxHeight: textareaMaxHeight }}
                           />
                         ) : (
-                          <div className="px-3 pt-1 pb-2">
-                            <VoiceVisualizer
-                              controls={visualizerControls}
-                              isDefaultUIShown={false}
-                              isControlPanelShown={false}
-                              isAudioProcessingTextShown={false}
-                              height={49}
-                              backgroundColor="transparent"
-                              mainBarColor={`hsl(${waveForeground} / 0.85)`}
-                              secondaryBarColor={`hsl(${waveForeground} / 0.25)`}
-                              barWidth={1}
-                              gap={2}
-                              rounded={5}
-                              canvasContainerClassName="w-full h-12 [&>canvas]:scale-y-[2.55] [&>canvas]:origin-center"
-                              mainContainerClassName="w-full"
-                            />
+                          <div className="px-2 animate-in fade-in-0 duration-200 motion-reduce:animate-none">
+                            <DictationWave stream={dictation.stream} />
                           </div>
                         )}
                       </div>
@@ -1377,11 +1150,32 @@ export function ChatInputBar(props: ChatInputBarProps) {
                           className="scrollbar-none relative -m-1 flex min-w-0 items-center gap-1 overflow-x-auto overflow-y-hidden p-1"
                           style={{ gridArea: "left" }}
                         >
-                          <ComposerPlusMenu items={plusMenuItems} composerRef={textareaRef} />
-                          <ComposerModeChip
-                            mode={agentMode}
-                            onExited={() => textareaRef.current?.focus()}
-                          />
+                          {dictationStatus === "idle" ? (
+                            <>
+                              <ComposerPlusMenu items={plusMenuItems} composerRef={textareaRef} />
+                              <ComposerModeChip
+                                mode={agentMode}
+                                onExited={() => textareaRef.current?.focus()}
+                              />
+                            </>
+                          ) : (
+                            <Tooltip delayDuration={0}>
+                              <TooltipTrigger asChild>
+                                <button
+                                  type="button"
+                                  className={`w-10 h-10 rounded-full border border-border text-muted-foreground flex items-center justify-center transition-smooth ${INTERACTIVE_SURFACE} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-muted-foreground/60 disabled:opacity-40 disabled:cursor-not-allowed`}
+                                  onClick={dictation.cancel}
+                                  disabled={isCancelDisabled}
+                                  aria-label={t("composer.dictation.cancel")}
+                                >
+                                  <X size={20} />
+                                </button>
+                              </TooltipTrigger>
+                              <TooltipContent side="top" align="center">
+                                <p>{t("composer.dictation.discard")}</p>
+                              </TooltipContent>
+                            </Tooltip>
+                          )}
                         </div>
 
                         {dictationStatus === "idle" ? (
@@ -1397,8 +1191,8 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                   className="w-10 h-10 rounded-full hover:bg-[hsl(var(--hover-surface))] transition-smooth cursor-pointer flex items-center justify-center active:bg-[hsl(var(--hover-surface-strong))] active:scale-110 focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-ring disabled:opacity-40 disabled:cursor-not-allowed data-[unavailable=true]:cursor-not-allowed data-[unavailable=true]:opacity-40 data-[unavailable=true]:active:scale-100"
                                   // Unavailable stays focusable and hoverable (aria-disabled, not
                                   // disabled), so its tooltip can say why.
-                                  onClick={dictationUnavailableReason ? undefined : handleDictationRequest}
-                                  disabled={isDictationBusy || isStreaming || isInDictationMode}
+                                  onClick={dictationUnavailableReason ? undefined : () => void dictation.start()}
+                                  disabled={isStreaming || isInDictationMode}
                                   aria-disabled={dictationUnavailableReason ? true : undefined}
                                   data-unavailable={dictationUnavailableReason ? "true" : undefined}
                                   aria-label={
@@ -1416,13 +1210,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                               </TooltipTrigger>
                               <TooltipContent side="top" align="center">
                                 <p>
-                                  {dictationUnavailableReason
-                                    ? dictationUnavailableReason
-                                    : isDictationSubmitting
-                                    ? t("composer.dictation.transcribing")
-                                    : isDictationProcessing
-                                      ? t("composer.dictation.preparing")
-                                      : t("composer.dictation.dictate")}
+                                  {dictationUnavailableReason ?? t("composer.dictation.dictate")}
                                 </p>
                               </TooltipContent>
                             </Tooltip>
@@ -1505,36 +1293,35 @@ export function ChatInputBar(props: ChatInputBarProps) {
                               <TooltipTrigger asChild>
                                 <button
                                   type="button"
-                                  className={`w-10 h-10 rounded-full border border-border text-muted-foreground flex items-center justify-center transition-smooth ${INTERACTIVE_SURFACE} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-muted-foreground/60 disabled:opacity-40 disabled:cursor-not-allowed`}
-                                  onClick={handleCancelDictation}
-                                  disabled={isCancelDisabled}
-                                  aria-label={t("composer.dictation.cancel")}
+                                  className={`w-10 h-10 rounded-full bg-muted text-foreground flex items-center justify-center transition-smooth ${INTERACTIVE_SURFACE} focus-ring disabled:opacity-40 disabled:cursor-not-allowed`}
+                                  onClick={dictation.insert}
+                                  disabled={finishDisabled}
+                                  aria-label={t("composer.dictation.insert")}
                                 >
-                                  <X size={20} />
+                                  {isDictationSubmitting && !dictation.sending ? <Loader size={18} /> : <FaStop size={14} />}
                                 </button>
                               </TooltipTrigger>
                               <TooltipContent side="top" align="center">
-                                <p>{t("composer.dictation.discard")}</p>
+                                <p>{t("composer.dictation.insert")}</p>
                               </TooltipContent>
                             </Tooltip>
                             <Tooltip delayDuration={0}>
                               <TooltipTrigger asChild>
-                                <button
-                                  type="button"
-                                  className="w-10 h-10 rounded-full border border-primary/60 bg-primary/15 text-primary flex items-center justify-center transition-smooth hover:bg-primary/25 active:bg-primary/35 focus-visible:bg-primary/25 active:scale-105 focus-ring disabled:opacity-40 disabled:cursor-not-allowed"
-                                  onClick={handleConfirmDictation}
-                                  disabled={confirmButtonDisabled}
-                                  aria-label={t("composer.dictation.use")}
+                                <StarBorder
+                                  as="button"
+                                  innerClassName="w-11 h-11"
+                                  className="shadow-elegant active:scale-110 hover:opacity-90 transition-smooth disabled:cursor-not-allowed disabled:opacity-50"
+                                  color="hsl(var(--primary))"
+                                  thickness={2}
+                                  aria-label={t("composer.dictation.send")}
+                                  onClick={dictation.send}
+                                  disabled={finishDisabled || Boolean(sendBlockedReason)}
                                 >
-                                  {isDictationSubmitting ? (
-                                    <Loader size={20} className="text-primary" />
-                                  ) : (
-                                    <Check size={20} />
-                                  )}
-                                </button>
+                                  {isDictationSubmitting && dictation.sending ? <Loader size={18} /> : <HiArrowUp size={18} />}
+                                </StarBorder>
                               </TooltipTrigger>
                               <TooltipContent side="top" align="center">
-                                <p>{t("composer.dictation.use")}</p>
+                                <p>{t("composer.dictation.send")}</p>
                               </TooltipContent>
                             </Tooltip>
                           </div>
