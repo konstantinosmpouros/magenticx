@@ -4,7 +4,7 @@ Thin: the logic is in ``engine.conversations.groups``. Every route is the
 session's user's own; a group, conversation or workflow of somebody else is a
 404, like one that does not exist.
 """
-from fastapi import APIRouter, Depends, Path, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Path, Query, Response, status
 from fastapi_pagination import Page
 from fastapi_pagination.ext.sqlalchemy import apaginate
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,6 +26,8 @@ from engine.conversations.groups import (
     tell_groups,
 )
 from engine.conversations.live_rows import tell_screens
+from engine.conversations.runtime_reaps import drain_all_runtime_reaps
+from engine.inference.channel import publish_row_removed
 from schema import (
     ConversationGroupIn,
     ConversationGroupOrderIn,
@@ -136,15 +138,24 @@ async def patch_group(
 async def remove_group(
     user_id: str,
     group_id: str,
+    background: BackgroundTasks,
+    with_conversations: bool = Query(False, alias="withConversations"),
     current_user: AuthUser = Depends(validate_userId),
     _rl: None = Depends(conversation_groups_write_rate_limit),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
-    """Delete a group and nothing in it: its conversations and workflows go back to Recent."""
+    """Delete a group. Its conversations and workflows go back to Recent, or with
+    ``withConversations`` the conversations are deleted too (409 while one is working)."""
     set_context(user_id=user_id)
-    await delete_group(db, current_user.id, group_id)
+    deleted = await delete_group(db, current_user.id, group_id, with_conversations=with_conversations)
+    for conversation_id in deleted:
+        await publish_row_removed(current_user.id, conversation_id)
     await tell_groups(db, current_user.id)
-    logger.info("conversation_group_deleted", "Conversation group deleted", group_id=group_id)
+    if deleted:
+        # Their agents-service state goes after the answer: there may be many of them.
+        background.add_task(drain_all_runtime_reaps)
+    logger.info("conversation_group_deleted", "Conversation group deleted", group_id=group_id,
+                conversations_deleted=len(deleted))
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

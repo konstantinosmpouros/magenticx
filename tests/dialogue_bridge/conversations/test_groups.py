@@ -3,7 +3,7 @@
 Pinned here: a conversation or a workflow is in one group at most and moving it
 is no activity; the sidebar's lists stay disjoint, with a pin over a group; an
 old conversation is listed with its group whatever its age; deleting a group
-deletes nothing in it; groups, conversations and workflows of somebody else are
+deletes nothing in it, or the conversations it shows when its user says so; groups, conversations and workflows of somebody else are
 a 404; and a client that knows no groups still gets every conversation.
 """
 from __future__ import annotations
@@ -16,11 +16,14 @@ import pytest
 from sqlalchemy import select, update
 
 import engine.conversations.auto_archive as auto_archive
+import engine.conversations.runtime_reaps as runtime_reaps
 from core.auth.session import require_csrf_protection
 from core.database import (
     ConversationGroupTable,
     ConversationGroupWorkflowTable,
     ConversationTable,
+    MessageTable,
+    PendingRuntimeReapTable,
     UserTable,
 )
 from core.settings import settings
@@ -212,6 +215,53 @@ async def test_deleting_a_group_deletes_nothing_in_it(
         assert {row.group_id for row in rows.values()} == {None}
         assert rows[shown].updated_at == NOW - timedelta(days=9)
     assert (await api("DELETE", f"/{work}"))[0] == 404
+
+
+async def test_deleting_a_group_with_its_conversations(
+    api, chat, seeded_user, session_factory, agents_service, monkeypatch
+):
+    """Those it shows go, with the ones nested under them and their agents-service state;
+    a pinned one, an archived one and a workflow stay."""
+    monkeypatch.setattr(runtime_reaps, "SessionLocal", session_factory)
+    agents_service.on("GET", f"/workflows/{seeded_user.id}/{WORKFLOW}", httpx.Response(200, json=_workflow()))
+    work, trips = await _new(api, "Work"), await _new(api, "Trips")
+    # More than one drain of the reaps takes.
+    shown = [await chat(f"Shown {n}", group_id=work) for n in range(runtime_reaps.DRAIN_BATCH + 1)]
+    nested = await chat("Nested", nested_parent_id=shown[0])
+    kept = {
+        await chat("Pinned", group_id=work, is_pinned=True),
+        await chat("Archived", group_id=work, is_archived=True),
+        await chat("Elsewhere", group_id=trips),
+        await chat("Free"),
+    }
+    await api("PUT", f"/workflows/{WORKFLOW}", {"groupId": work})
+    agents_service.on("POST", "/tasks/cancel-scope", httpx.Response(200, json={}))
+    for one in (*shown, nested):
+        agents_service.on("POST", f"/users/{seeded_user.id}/conversations/{one}/reap", httpx.Response(204))
+        agents_service.on("DELETE", f"/users/{seeded_user.id}/conversations/{one}/sources", httpx.Response(204))
+
+    assert (await api("DELETE", f"/{work}?withConversations=true"))[0] == 204
+    assert [(group["id"], group["workflowIds"]) for group in (await api("GET"))[1]] == [(trips, [])]
+    async with session_factory() as db:
+        assert set(await db.scalars(select(ConversationTable.id))) == kept
+        assert not list(await db.scalars(select(PendingRuntimeReapTable)))
+    entries = await conversation_channel._client.xrange(rows_key(seeded_user.id))
+    frames = [json.loads(fields["payload"]) for _, fields in entries]
+    removed = {frame["conversation_id"] for frame in frames if frame["type"] == "conversation_removed"}
+    assert removed == set(shown)
+
+
+async def test_a_group_with_a_working_conversation_is_not_deleted_with_them(api, chat, session_factory):
+    work = await _new(api, "Work")
+    parent = await chat("Parent", group_id=work)
+    nested = await chat("Nested", nested_parent_id=parent)
+    async with session_factory() as db:
+        db.add(MessageTable(conversation_id=nested, sender="ai", content="", streaming_status="running"))
+        await db.commit()
+    assert (await api("DELETE", f"/{work}?withConversations=true"))[0] == 409
+    assert await _names(api) == ["Work"]
+    async with session_factory() as db:
+        assert set(await db.scalars(select(ConversationTable.id))) == {parent, nested}
 
 
 async def test_a_workflow_is_in_one_group_until_it_is_deleted(api, client, seeded_user, agents_service):

@@ -282,15 +282,20 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
     }
   };
 
+  /** Take a conversation that was deleted off the sidebar, the cache and the screen. */
+  const dropDeletedConversation = (conversationId: string) => {
+    setConversations((prev) => withoutConversation(prev, conversationId));
+    onConversationDeleted?.(conversationId);
+    leaveIfGone(conversationId);
+  };
+
   const handleDeleteConversation = async (conversationId: string, event?: React.MouseEvent) => {
     event?.stopPropagation();
     if (!userId) return;
     try {
       await deleteConversation(userId, conversationId);
       // Remove the row locally as soon as the delete succeeds so sidebar and detail stay aligned.
-      setConversations((prev) => withoutConversation(prev, conversationId));
-      onConversationDeleted?.(conversationId);
-      leaveIfGone(conversationId);
+      dropDeletedConversation(conversationId);
       toast({
         title: i18n.t("chat:conversationToasts.deleted"),
         description: i18n.t("chat:conversationToasts.deletedBody"),
@@ -603,6 +608,7 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
 
   return {
     handleConversationSelect,
+    dropDeletedConversation,
     handleDeleteConversation,
     handleNewChat,
     handleTitleClick,

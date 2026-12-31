@@ -64,14 +64,11 @@ async def enqueue_runtime_reap(db: AsyncSession, user_id: str, conversation_id: 
     ))
 
 
-async def delete_conversation(db: AsyncSession, user_id: str, conversation: ConversationTable) -> None:
-    """Delete a conversation, the ones nested under it and, once committed, their agents-service runtime.
+async def remove_conversation(db: AsyncSession, user_id: str, conversation: ConversationTable) -> None:
+    """Delete a conversation and the ones nested under it, in the caller's transaction.
 
-    The one conversation delete: the conversation route, a "Try it" Reset and
-    the trial sweeper (plan 40) all come through here. The reap is noted in
-    this transaction (it reads the thread ids off the messages, so before they
-    are gone), then sent once committed; a failed send is retried later and
-    never blocks the delete.
+    The reap is noted in it too (it reads the thread ids off the messages, so
+    before they are gone); the caller commits, then drains.
     """
     nested = list(await db.scalars(
         select(ConversationTable).where(ConversationTable.nested_parent_id == conversation.id)
@@ -82,6 +79,15 @@ async def delete_conversation(db: AsyncSession, user_id: str, conversation: Conv
         await db.delete(row)
         # Each on its own: the parent's delete would cascade to the others.
         await db.flush()
+
+
+async def delete_conversation(db: AsyncSession, user_id: str, conversation: ConversationTable) -> None:
+    """Delete a conversation, the ones nested under it and, once committed, their agents-service runtime.
+
+    What the conversation route, a "Try it" Reset and the trial sweeper (plan
+    40) call. A failed send is retried later and never blocks the delete.
+    """
+    await remove_conversation(db, user_id, conversation)
     await db.commit()
     await drain_runtime_reaps()
 
@@ -126,6 +132,12 @@ async def drain_runtime_reaps() -> int:
         logger.warning("conversation_reap_outbox_failed", "Could not work through the reap outbox",
                        error_type=type(exc).__name__)
         return 0
+
+
+async def drain_all_runtime_reaps() -> None:
+    """Drain until nothing is left or a send fails: after many conversations were deleted at once."""
+    while await drain_runtime_reaps() == DRAIN_BATCH:
+        pass
 
 
 async def _drain() -> int:

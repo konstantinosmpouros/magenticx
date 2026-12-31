@@ -68,7 +68,7 @@ export type SidebarHistoryData = {
   onCreateGroup?: (name: string, conversation?: ConversationSummary) => Promise<boolean>;
   onRenameGroup?: (group: ConversationGroup, name: string) => void;
   /** Rejects when it failed. */
-  onDeleteGroup?: (groupId: string) => Promise<void>;
+  onDeleteGroup?: (groupId: string, withConversations?: boolean) => Promise<void>;
   onOrderGroups?: (groupIds: string[]) => void;
   /** Put a conversation in a group, or (null) back in Recent. */
   onMoveConversationToGroup?: (conversation: ConversationSummary, groupId: string | null) => void;
@@ -406,6 +406,11 @@ export function SidebarHistory({
     orderGroups(withGroupAt(groupId, to));
   };
 
+  /** The chats deleting the group with its chats would delete, without counting the ones nested under them. */
+  const chatsToDelete = conversations.filter(
+    (row) => groupToDelete && row.groupId === groupToDelete.id && !row.isPinned && !row.nestedParentId,
+  ).length;
+
   // --- Dragging -------------------------------------------------------------
   const groupIdOf = (item: SidebarDragItem): string | null =>
     item.kind === "workflow"
@@ -674,9 +679,20 @@ export function SidebarHistory({
         open={groupToDelete !== null}
         onOpenChange={(open) => !open && setGroupToDelete(null)}
         title={t("groups.deleteTitle", { name: groupToDelete?.name ?? "" })}
-        description={t("groups.deleteBody")}
+        description={
+          chatsToDelete ? t("groups.deleteBodyWithChats", { count: chatsToDelete }) : t("groups.deleteBody")
+        }
         confirmLabel={t("groups.delete")}
         onConfirm={() => (groupToDelete ? onDeleteGroup?.(groupToDelete.id) : undefined)}
+        // Offered only for what the group shows: with no chats in it both would do the same.
+        alternative={
+          chatsToDelete
+            ? {
+                label: t("groups.deleteWithChats"),
+                onConfirm: () => (groupToDelete ? onDeleteGroup?.(groupToDelete.id, true) : undefined),
+              }
+            : undefined
+        }
       />
     </motion.div>
   );

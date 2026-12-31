@@ -20,9 +20,12 @@ import type { ConversationGroup, ConversationSummary } from "@/shared/lib/types"
 export function createGroupHandlers({
   userId,
   toast,
+  dropDeletedConversation,
 }: {
   userId: string | null;
   toast: Parameters<typeof toastError>[0];
+  /** Take a conversation that was deleted off the screen. */
+  dropDeletedConversation: (conversationId: string) => void;
 }) {
   const { setConversations, setConversationGroups } = useWorkspaceStore.getState();
   const editGroups = (edit: (groups: ConversationGroup[]) => ConversationGroup[]) =>
@@ -92,15 +95,24 @@ export function createGroupHandlers({
     }
   };
 
-  /** Rejects when it failed, so the question stays open for another try. */
-  const handleDeleteGroup = async (groupId: string) => {
+  /**
+   * With `withConversations`, the ones that show in it are deleted too.
+   * Rejects when it failed, so the question stays open for another try.
+   */
+  const handleDeleteGroup = async (groupId: string, withConversations = false) => {
     if (!userId) return;
+    // As the bridge does: a pinned or archived one is not in what the group shows.
+    // Read before the request: the live list takes the rows away before it is answered.
+    const shown = useWorkspaceStore
+      .getState()
+      .conversations.filter((row) => row.groupId === groupId && !row.isPinned && !row.isArchived);
     try {
-      await deleteConversationGroup(userId, groupId);
+      await deleteConversationGroup(userId, groupId, withConversations);
     } catch (error) {
       failed(i18n.t("chat:groups.toasts.deleteFailed"), error);
       throw error;
     }
+    if (withConversations) shown.forEach((row) => dropDeletedConversation(row.id));
     // Its conversations go back to Recent with it (the store's setter).
     editGroups((groups) => groups.filter((group) => group.id !== groupId));
   };

@@ -2,7 +2,8 @@
 
 A conversation or a workflow is in one group at most, or in none ("Recent").
 Moving something is not using it: no date changes, so it keeps its place by
-recency. Deleting a group deletes nothing else.
+recency. Deleting a group deletes nothing else, unless its user asks for its
+conversations to go with it.
 
 Every change is told to the person's other screens over the stream their list
 already follows (``engine.inference.channel``): a moved conversation as its row,
@@ -11,16 +12,18 @@ anything else as the whole list of groups, which is short.
 from __future__ import annotations
 
 from fastapi import HTTPException, status
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import (
     ConversationGroupTable,
     ConversationGroupWorkflowTable,
     ConversationTable,
+    MessageTable,
     UserTable,
 )
 from core.settings import settings
+from engine.conversations.runtime_reaps import remove_conversation
 from engine.inference.channel import publish_groups
 from schema import ConversationGroupOut
 
@@ -76,9 +79,35 @@ async def rename_group(db: AsyncSession, user_id: str, group_id: str, name: str)
     await db.commit()
 
 
-async def delete_group(db: AsyncSession, user_id: str, group_id: str) -> None:
-    """Delete a group; its conversations (archived ones too) and workflows are in none after it."""
+async def delete_group(db: AsyncSession, user_id: str, group_id: str, *, with_conversations: bool = False) -> list[str]:
+    """Delete a group; what is left of it, conversations (archived ones too) and workflows, is in none after it.
+
+    ``with_conversations`` deletes the conversations the sidebar shows in it, for
+    good, and returns their ids: not a pinned or an archived one, which the user
+    does not see there. ``409``, with nothing deleted, while one of them is
+    writing an answer. The caller drains the reaps.
+    """
     group = await _own_group(db, user_id, group_id)
+    deleted: list[str] = []
+    if with_conversations:
+        shown = list(await db.scalars(
+            select(ConversationTable)
+            .where(
+                ConversationTable.group_id == group_id,
+                ConversationTable.user_id == user_id,
+                ConversationTable.is_pinned.is_(False),
+                ConversationTable.is_archived.is_(False),
+            )
+            .with_for_update()
+        ))
+        deleted = [conversation.id for conversation in shown]
+        if await _is_answering(db, deleted):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A chat in this group is still working. Wait for it to finish, or stop it first.",
+            )
+        for conversation in shown:
+            await remove_conversation(db, user_id, conversation)
     await db.execute(
         update(ConversationTable)
         .where(ConversationTable.group_id == group_id)
@@ -90,6 +119,7 @@ async def delete_group(db: AsyncSession, user_id: str, group_id: str) -> None:
     )
     await db.delete(group)
     await db.commit()
+    return deleted
 
 
 async def order_groups(db: AsyncSession, user_id: str, group_ids: list[str]) -> None:
@@ -174,6 +204,20 @@ async def _in_order(db: AsyncSession, user_id: str) -> list[ConversationGroupTab
             )
         ).scalars()
     )
+
+
+async def _is_answering(db: AsyncSession, conversation_ids: list[str]) -> bool:
+    """Whether an answer is being written in one of these, or in one nested under them."""
+    return bool(await db.scalar(select(
+        exists().where(
+            MessageTable.conversation_id == ConversationTable.id,
+            MessageTable.streaming_status.in_(("queued", "running")),
+            or_(
+                ConversationTable.id.in_(conversation_ids),
+                ConversationTable.nested_parent_id.in_(conversation_ids),
+            ),
+        )
+    )))
 
 
 async def _own_group(db: AsyncSession, user_id: str, group_id: str) -> ConversationGroupTable:

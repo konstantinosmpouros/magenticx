@@ -37,6 +37,7 @@ export function ConfirmDialog({
   cancelLabel: cancelLabelProp,
   destructive = true,
   onConfirm,
+  alternative,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -47,17 +48,20 @@ export function ConfirmDialog({
   destructive?: boolean;
   /** Resolves when the action is done; the dialog closes on success only. */
   onConfirm: () => Promise<void> | void;
+  /** A second destructive answer that does more; quieter than the first, so it is not pressed by habit. */
+  alternative?: { label: string; onConfirm: () => Promise<void> | void };
 }) {
   const { t } = useTranslation("common");
   const confirmLabel = confirmLabelProp ?? t("actions.delete");
   const cancelLabel = cancelLabelProp ?? t("actions.cancel");
-  const [busy, setBusy] = useState(false);
+  const [running, setRunning] = useState<"confirm" | "alternative" | null>(null);
+  const busy = running !== null;
 
-  const confirm = async () => {
+  const run = async (which: "confirm" | "alternative", action: () => Promise<void> | void) => {
     if (busy) return;
-    setBusy(true);
+    setRunning(which);
     try {
-      await onConfirm();
+      await action();
       onOpenChange(false);
     } catch (error) {
       // The caller has surfaced the error; the dialog stays open so the user can
@@ -65,7 +69,7 @@ export function ConfirmDialog({
       // so a rethrow would only be an unhandled rejection.
       if (import.meta.env.DEV) console.error("ConfirmDialog action failed:", error);
     } finally {
-      setBusy(false);
+      setRunning(null);
     }
   };
 
@@ -87,7 +91,7 @@ export function ConfirmDialog({
             </div>
           </div>
         </DialogHeader>
-        <DialogFooter className="gap-2 sm:gap-2">
+        <DialogFooter className="gap-2 sm:flex-wrap sm:gap-2">
           <button
             type="button"
             onClick={() => onOpenChange(false)}
@@ -96,9 +100,20 @@ export function ConfirmDialog({
           >
             {cancelLabel}
           </button>
+          {alternative ? (
+            <button
+              type="button"
+              onClick={() => void run("alternative", alternative.onConfirm)}
+              disabled={busy}
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-destructive/40 px-4 text-sm font-semibold text-destructive transition-colors hover:bg-destructive/10 focus-ring disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {running === "alternative" ? <Loader2 size={14} className="animate-spin" aria-hidden /> : null}
+              {alternative.label}
+            </button>
+          ) : null}
           <button
             type="button"
-            onClick={() => void confirm()}
+            onClick={() => void run("confirm", onConfirm)}
             disabled={busy}
             className={cn(
               "inline-flex items-center justify-center gap-2 h-10 rounded-full px-4 text-sm font-semibold transition-all",
@@ -109,7 +124,7 @@ export function ConfirmDialog({
                 : "bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-primary/60",
             )}
           >
-            {busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : null}
+            {running === "confirm" ? <Loader2 size={14} className="animate-spin" aria-hidden /> : null}
             {confirmLabel}
           </button>
         </DialogFooter>

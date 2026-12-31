@@ -69,9 +69,13 @@ export async function renameConversationGroup(
   });
 }
 
-/** Delete a group. What is in it goes back to Recent. */
-export async function deleteConversationGroup(userId: string, groupId: string): Promise<void> {
-  await requestVoid(`${CONVERSATION_GROUPS_BASE_PATH}/${userId}/${groupId}`, {
+/** Delete a group. What is in it goes back to Recent, or its conversations are deleted with it. */
+export async function deleteConversationGroup(
+  userId: string,
+  groupId: string,
+  withConversations: boolean,
+): Promise<void> {
+  await requestVoid(`${CONVERSATION_GROUPS_BASE_PATH}/${userId}/${groupId}?withConversations=${withConversations}`, {
     method: "DELETE",
     csrf: true,
     fallbackMessage: saveFailed(),

@@ -33,7 +33,8 @@ const state = () => useWorkspaceStore.getState();
 const groupOf = (id: string) => state().conversations.find((row) => row.id === id)?.groupId;
 
 const toast = vi.fn();
-const handlers = () => createGroupHandlers({ userId: "u1", toast });
+const dropDeletedConversation = vi.fn();
+const handlers = () => createGroupHandlers({ userId: "u1", toast, dropDeletedConversation });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -83,6 +84,22 @@ describe("changing the groups", () => {
     await handlers().handleDeleteGroup("g1");
     expect(state().conversationGroups?.map((group) => group.id)).toEqual(["g2"]);
     expect(groupOf("a")).toBeNull();
+  });
+
+  it("takes the chats a group shows off the screen when they are deleted with it", async () => {
+    state().setConversations([
+      chat("a", 1, { groupId: "g1" }),
+      chat("pinned", 1, { groupId: "g1", isPinned: true }),
+      chat("other", 2, { groupId: "g2" }),
+    ]);
+    // The live list takes the row away before the request is answered.
+    api.deleteConversationGroup.mockImplementationOnce(async () => {
+      state().setConversations((rows) => rows.filter((row) => row.id !== "a"));
+      return undefined;
+    });
+    await handlers().handleDeleteGroup("g1", true);
+    expect(api.deleteConversationGroup).toHaveBeenCalledWith("u1", "g1", true);
+    expect(dropDeletedConversation.mock.calls).toEqual([["a"]]);
   });
 
   it("puts the name and the order back when they are refused", async () => {

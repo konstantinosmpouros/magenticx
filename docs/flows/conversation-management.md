@@ -226,7 +226,7 @@ A user's own sections of the sidebar, between Pinned and Recent, for conversatio
 | `GET /{user_id}` | The groups in order, each with the ids of its workflows (`workflowIds`) |
 | `GET /{user_id}/conversations` | A page of the conversations in any group, newest first, each with its `groupId` |
 | `POST /{user_id}` `{name}` | A new group, above the others. `409` past `MAX_CONVERSATION_GROUPS` (50) |
-| `PATCH /{user_id}/{group_id}` `{name}`, `DELETE …` | Rename; delete |
+| `PATCH /{user_id}/{group_id}` `{name}`, `DELETE …` `?withConversations=true` | Rename; delete, or delete with its conversations |
 | `PUT /{user_id}/order` `{groupIds}` | The order. An unknown id is passed over, a group not named goes on top |
 | `PUT /{user_id}/conversations/{conversation_id}` `{groupId}` | Into a group, or out of it (`null`); answers with the row |
 | `PUT /{user_id}/workflows/{workflow_id}` `{groupId}` | The same for a workflow; the agents service says whose it is |
@@ -234,7 +234,7 @@ A user's own sections of the sidebar, between Pinned and Recent, for conversatio
 - **One group at most.** A conversation's group is a column of its own row (`conversations.group_id`), a workflow's a row keyed by the workflow (`conversation_group_workflows`, no foreign key: its definition is in the agents service's database).
 - **A pin wins.** A pinned conversation shows under Pinned and keeps its group, where it goes back when unpinned.
 - **Nested ones follow their parent** and have no group of their own (`409`); neither have private ones. An archived one keeps its group but cannot be moved.
-- **Deleting a group deletes nothing in it:** its conversations and workflows go back to Recent.
+- **Deleting a group deletes nothing in it:** its conversations and workflows go back to Recent. With `withConversations` the conversations the sidebar shows in it are deleted for good, in the same transaction, and those nested under them; pinned and archived ones and workflows stay. `409`, with nothing deleted, while one of them is writing an answer. What the agents service holds of them goes after the answer (`drain_all_runtime_reaps`).
 - **Moving is not activity:** `updated_at` and `last_message_at` keep their values.
 - **Other screens.** A moved conversation is told as its row, and every other change as the whole list of groups (`{"type": "conversation_groups", "groups": […]}`), on the stream [their list already follows](inference-streaming.md#the-list-is-live-too).
 - **Older clients** (a mobile app from before groups) see no difference: `GET /v1/conversations/{user_id}` still has every unpinned conversation. A client that shows groups asks for `?ungrouped=true` and reads the grouped ones apart, so an old one is in its group before Recent gets that far.
@@ -458,7 +458,7 @@ The bridge serves disjoint lists — `/v1/conversations/{user_id}/pinned`, `/v1/
 - The plus at the right of Recent's heading, or **New group…** in a chat's menu, opens a field for the name in place (`GroupNameField`): Enter saves; Escape, an empty name or a press elsewhere gives up.
 - **Move to group** in a chat's menu lists the groups with its own one marked, the way out, and New group…. On a phone the choices open inside the menu, where a submenu has no room.
 - With a mouse, chats and workflows are dragged onto a group or Recent, and a group's heading to another place (`useSidebarDrag`: pointer events, since not every browser drags a button). A dragged group swaps places with the one it reaches as it goes, sliding (`groupMotion`); letting go keeps the order that shows, Escape puts it back. From the keyboard, Alt+↑ / Alt+↓ on a heading move the group. A finger only scrolls. A workflow moves by dragging alone.
-- A heading's `⋯` renames the group in place or deletes it, after a question.
+- A heading's `⋯` renames the group in place or deletes it, after a question whose second answer (when the group shows any chats) deletes them too.
 - Changes show at once and are put back when the bridge refuses them (`handlers/groups.ts`); only making and deleting a group wait for the answer.
 
 Above 60 rows a section's list is virtualized (`SidebarRows`), measured inside the common scroll. Loading more starts near the end of the scroll, which is the end of Recent, and pauses while Recent is folded.

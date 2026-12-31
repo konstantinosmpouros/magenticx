@@ -1403,6 +1403,7 @@ export function useChatWorkspace({
   // Conversation handlers
   const {
     handleConversationSelect,
+    dropDeletedConversation,
     handleDeleteConversation,
     handleNewChat,
     handleTitleClick,
@@ -1445,7 +1446,7 @@ export function useChatWorkspace({
     },
   });
 
-  const groupHandlers = createGroupHandlers({ userId, toast: toastWrapper });
+  const groupHandlers = createGroupHandlers({ userId, toast: toastWrapper, dropDeletedConversation });
 
   const {
     handleOpenSharedConversation,

@@ -261,6 +261,26 @@ describe("a group's own menu", () => {
     expect(onDelete).toHaveBeenCalledWith("g1");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
+
+  it("deletes it with its chats as a second answer, which says how many go", async () => {
+    const onDelete = vi.fn(async () => {});
+    render(sidebar({ conversations: chats, groups: [work, trips], onDeleteGroup: onDelete }));
+    openGroupMenu("Work");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete group" }));
+    const dialog = screen.getByRole("dialog", { name: "Delete “Work”?" });
+    // "Plan" alone: the pinned one stays, and the one nested under it is not counted.
+    expect(dialog).toHaveTextContent("1 chat is deleted for good");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete with chats" }));
+    expect(onDelete).toHaveBeenCalledWith("g1", true);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("does not offer that for a group without chats", () => {
+    render(sidebar({ conversations: chats, groups: [work, trips] }));
+    openGroupMenu("Trips");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete group" }));
+    expect(screen.queryByRole("button", { name: "Delete with chats" })).toBeNull();
+  });
 });
 
 describe("dragging", () => {

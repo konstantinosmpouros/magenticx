@@ -140,7 +140,6 @@ export function SidebarGroupSection({
               </div>
               <span>{t("chat:groups.delete")}</span>
             </DropdownMenuItem>
-            <p className="px-2.5 pb-1 pl-[2.875rem] text-xs text-muted-foreground">{t("chat:groups.deleteNote")}</p>
           </DropdownMenuContent>
         </DropdownMenu>
       }
