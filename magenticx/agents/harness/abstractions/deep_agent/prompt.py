@@ -118,6 +118,7 @@ class PromptMixin:
                 and self.async_task_id is None
             ),
             search_past_convs=bool(ctx.get("search_past_convs")),
+            can_look_back=bool(ctx.get("user_id") and ctx.get("conversation_id")),
             # Stated whether or not a search service is connected now: one
             # added or removed must not change the prompt (plan 59).
             has_source_tools=True,

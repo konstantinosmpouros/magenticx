@@ -2890,6 +2890,9 @@ export const ApprovalModeResponseSchema = z.object({
   mode: z.enum(["always_ask", "ask_changes", "ask_selected", "autopilot"]),
 });
 
+// `{"allowedTools": […]}`: the tools that no longer ask in a conversation, as tool keys.
+export const AllowedToolsResponseSchema = z.object({ allowedTools: z.array(z.string()) });
+
 // ------------------------------------------------------
 // Get started checklist (the onboarding section of the user's preferences)
 // ------------------------------------------------------

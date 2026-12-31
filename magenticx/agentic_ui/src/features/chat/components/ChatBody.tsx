@@ -1110,7 +1110,7 @@ export default function ChatBody({
                     data-message-id={message.id}
                     // The parts of one answer stand as close as the blocks inside
                     // one (`!mt-*` beats the column's space-y sibling selector).
-                    className="animate-message-in !mt-3"
+                    className="animate-message-in !mt-[var(--answer-gap)]"
                   >
                     <TaskNoticeRow message={message} />
                   </div>
@@ -1154,7 +1154,7 @@ export default function ChatBody({
                   // answer starts where the thinking orb sits.
                   // A later message of an answer (a sub-agent woke the agent)
                   // goes on where the one before it stopped, without the column's gap.
-                  className={cn("animate-message-in space-y-2 empty:hidden", continuesAnswer && "!mt-3")}
+                  className={cn("animate-message-in space-y-2 empty:hidden", continuesAnswer && "!mt-[var(--answer-gap)]")}
                 >
                   <ChatMessage
                     message={message}
@@ -1210,7 +1210,7 @@ export default function ChatBody({
                     groupBranchData={groupBranchData}
                   />
                   {compactingMessageId === message.id ? (
-                    <CompactionMarker trigger="manual" status="running" />
+                    <CompactionMarker trigger="manual" status="running" className="py-2" />
                   ) : message.compaction && !message.compaction.undoneAt ? (
                     <CompactionMarker
                       trigger="manual"
@@ -1221,6 +1221,7 @@ export default function ChatBody({
                       summarizedMessages={message.compaction.summarizedMessages}
                       keptMessages={message.compaction.keptMessages}
                       summary={message.compaction.summary}
+                      className="py-2"
                     />
                   ) : null}
                 </div>

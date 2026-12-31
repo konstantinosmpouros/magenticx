@@ -12,16 +12,19 @@ A conversation runs in one of four modes, most careful first:
 * **A scheduled task's run** starts in the mode chosen for the task.
 * **The live value.** The agents service decides every tool call from the mode
   pinned before each model step, read from Redis ``approval:{conversation_id}``
-  (``{"mode": …, "gates": {tool key: ask first}}``), else from the run context.
+  (``{"mode": …, "gates": {tool key: ask first}, "allowed": [tool key]}``), else
+  from the run context.
   This module writes that key at run start, when the person switches mode, and
-  when they change an "Ask first" gate of an agent that is running — so a
+  when they change an "Ask first" gate of an agent that is running, and when
+  they allow a tool for the chat or take it back (``allowed``,
+  ``engine/inference/chat_allows.py``) — so a
   change reaches the running agent at its next step. Every write is best effort:
   Redis down only means the run keeps the mode it started with.
 """
 from __future__ import annotations
 
 import json
-from typing import Any, Mapping, Optional
+from typing import Any, Mapping, Optional, Sequence
 
 from redis.exceptions import RedisError
 from sqlalchemy import select
@@ -61,22 +64,57 @@ class LiveApprovalPolicy(LazyRedis):
     """
 
     async def publish(
-        self, conversation_id: str, mode: str, gates: Optional[Mapping[str, bool]] = None
+        self,
+        conversation_id: str,
+        mode: str,
+        gates: Optional[Mapping[str, bool]] = None,
+        *,
+        allowed: Sequence[str],
     ) -> None:
         """Make ``mode`` (and, when given, ``gates``) the conversation's live policy.
 
         Without ``gates`` the agent keeps the gates its run started with.
+        ``allowed`` is always the conversation's whole list: a value without it
+        allows nothing.
         """
-        payload: dict[str, Any] = {"mode": mode}
-        if gates is not None:
-            payload["gates"] = dict(gates)
+        await self._write(conversation_id, {"mode": mode, **({} if gates is None else {"gates": dict(gates)})}, allowed)
+
+    async def publish_allowed(self, conversation_id: str, allowed: Sequence[str], *, mode: str) -> bool:
+        """Change only what is allowed for the chat; the live mode and gates stay.
+
+        ``mode`` is the one to write when there is no live value. Returns whether
+        a running agent will see it.
+        """
+        try:
+            client = await self._get_client()
+            raw = await client.get(redis_key(conversation_id))
+        except (RedisError, OSError) as exc:
+            self._failed(conversation_id, exc)
+            return False
+        try:
+            live = json.loads(raw or "{}")
+        except ValueError:
+            live = {}
+        kept = live if isinstance(live, dict) and parse_mode(live.get("mode")) else {"mode": mode}
+        return await self._write(conversation_id, kept, allowed)
+
+    async def _write(self, conversation_id: str, policy: Mapping[str, Any], allowed: Sequence[str]) -> bool:
+        payload = {key: value for key, value in policy.items() if key != "allowed"}
+        if allowed:
+            payload["allowed"] = list(allowed)
         try:
             client = await self._get_client()
             await client.set(redis_key(conversation_id), json.dumps(payload), ex=LIVE_TTL_SECONDS)
         except (RedisError, OSError) as exc:
-            logger.warning("approval_mode_publish_failed",
-                           "Could not publish the live approval mode; the run keeps the one it started with",
-                           conversation_id=conversation_id, error_type=type(exc).__name__)
+            self._failed(conversation_id, exc)
+            return False
+        return True
+
+    @staticmethod
+    def _failed(conversation_id: str, exc: Exception) -> None:
+        logger.warning("approval_mode_publish_failed",
+                       "Could not publish the live approval mode; the run keeps the one it started with",
+                       conversation_id=conversation_id, error_type=type(exc).__name__)
 
 
 live_policy = LiveApprovalPolicy()
@@ -131,7 +169,8 @@ async def set_conversation_mode(
     conversation.approval_mode = mode
     await set_last_mode(db, user_id, mode)
     await db.commit()
-    await live_policy.publish(str(conversation.id), mode)
+    await db.refresh(conversation, ["allowed_tools"])
+    await live_policy.publish(str(conversation.id), mode, allowed=conversation.allowed_tools or [])
     logger.info("approval_mode_switched", "Switched a conversation's approval mode",
                 conversation_id=str(conversation.id), mode=mode,
                 running=bool(conversation.active_assistant_message_id))
@@ -159,7 +198,8 @@ async def publish_gates_to_running(db: AsyncSession, user_id: str, agent_id: str
     config = await agent_tool_prefs.read_config(db, user_id, str(agent_slug))
     gates = config.get("approvals") or {}
     for conversation in running:
-        await live_policy.publish(str(conversation.id), await conversation_mode(db, conversation), gates)
+        await live_policy.publish(str(conversation.id), await conversation_mode(db, conversation), gates,
+                                  allowed=conversation.allowed_tools or [])
     logger.info("approval_gates_published", "Gave running conversations the agent's new Ask-first gates",
                 agent_id=agent_id, conversations=len(running))
     return len(running)

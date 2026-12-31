@@ -24,6 +24,7 @@ import { MarkdownRenderer } from "@/shared/ui/markdownRenderer";
 import { COMPACT_MARKDOWN } from "@/shared/lib/consts";
 import { cn } from "@/shared/lib/utils";
 import { NOTIFY_USER_TOOL } from "@/features/chat/lib/notifyUser";
+import { isHistoryRead, LOOK_BACK_TOOL } from "@/features/chat/lib/lookBack";
 import { DISCOVER_TOOLS } from "@/features/chat/lib/onDemandTools";
 import type { TimelineToolExecution } from "@/shared/lib/types";
 import {
@@ -54,6 +55,7 @@ import { SourceCards } from "./SourceCards";
 import { DiffView, GrepView, ListView, StreamingWrite, WriteView } from "./tool_views/FileToolViews";
 import { Quiet } from "./tool_views/FileParts";
 import { ArgRows, McpArgNote, ReadableResult } from "./tool_views/GenericToolViews";
+import { LookBackView } from "./tool_views/LookBackView";
 import { FoundSourcesView } from "./tool_views/OnDemandToolViews";
 import { CheckView, TaskListView } from "./tool_views/TaskToolViews";
 
@@ -178,6 +180,8 @@ export function ToolStepBody({ tool, args: rawArgs, liveArgs, isMcp, hasMeta }: 
     return <Preparing />;
   }
   const a = args ?? {};
+  // A look into the kept history, from before `look_back`: its row says it all.
+  if (isHistoryRead(tool.name, a)) return null;
 
   let body: ReactNode;
   switch (tool.name) {
@@ -249,6 +253,9 @@ export function ToolStepBody({ tool, args: rawArgs, liveArgs, isMcp, hasMeta }: 
       break;
     case DISCOVER_TOOLS:
       body = <FoundSourcesView result={tool.result} />;
+      break;
+    case LOOK_BACK_TOOL:
+      body = failed ? null : <LookBackView result={tool.result} />;
       break;
     case "search_past_conversations":
       body = failed ? null : <PastChatsView tool={tool} />;

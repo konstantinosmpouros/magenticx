@@ -73,6 +73,9 @@ class InheritedContext(BaseModel):
     # The user's time zone and locale (validated by the launcher): a task's
     # brief carries its ``<context>`` time line in the same zone as its parent's.
     time_zone: str | None = Field(default=None, max_length=64)
+    # Whether the launcher's chat can hold allowed tools: the task's own requests
+    # then offer it too. Never the tools themselves, which are read live.
+    chat_allows: bool = False
     locale: str | None = Field(default=None, max_length=35)
 
 

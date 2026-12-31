@@ -8,6 +8,7 @@ import { i18n } from "@/shared/lib/i18n";
 import type { ThinkingBlockItem, TimelineToolExecution } from "@/shared/lib/types";
 
 import { isConversationChange, parseConversationChange } from "./conversationTools";
+import { isHistoryRead } from "./lookBack";
 import { stepFailed } from "./toolOutcome";
 import type { McpToolOriginOf } from "./mcpToolDirectory";
 import { asToolArgs, isMcpTool, parseToolArgs, type ToolArgs } from "./toolPresentation";
@@ -45,7 +46,7 @@ const TOOL_KINDS: Record<string, { kind: WorkKind; by?: string }> = {
 };
 
 /** The agent's own bookkeeping, and what already stands in the conversation itself (a question, a file shown). */
-const NOT_COUNTED = new Set(["write_todos", "list_async_tasks", "list_conversations", "user_setup", "discover_tools", "load_tools", "ask_user", "present_artifact"]);
+const NOT_COUNTED = new Set(["write_todos", "list_async_tasks", "list_conversations", "user_setup", "discover_tools", "load_tools", "look_back", "ask_user", "present_artifact"]);
 
 /** What was touched, by kind; a kind keeps the place it first came up at. */
 type Tally = Map<WorkKind, Set<string>>;
@@ -62,7 +63,7 @@ export const stepDone = (item: ThinkingBlockItem): item is TimelineToolExecution
   !stepFailed(item);
 
 function countTool(tally: Tally, item: TimelineToolExecution, originOf?: McpToolOriginOf | null) {
-  if (NOT_COUNTED.has(item.name)) return;
+  if (NOT_COUNTED.has(item.name) || isHistoryRead(item.name, parseToolArgs(item.argsText))) return;
   if (isConversationChange(item.name)) {
     // One renamed, then pinned, is one conversation tidied.
     parseConversationChange(item.result)?.done.forEach((row) => add(tally, "tidy", row.id));

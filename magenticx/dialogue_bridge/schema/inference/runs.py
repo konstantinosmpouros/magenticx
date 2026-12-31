@@ -166,6 +166,10 @@ class InferenceRunResumeIn(BaseModel):
     on, or for a different decision on one already answered (the identical
     decision again is accepted once). The agents service resumes exactly that
     interrupt.
+
+    ``allowForChat`` also lets the approved tool run without asking for the rest
+    of this conversation. Which tool that is comes from the pending interrupt
+    itself, never from here.
     """
     model_config = ConfigDict(populate_by_name=True)
 
@@ -175,3 +179,12 @@ class InferenceRunResumeIn(BaseModel):
     reason: Optional[str] = None
     value: Optional[Any] = None
     decisions: Optional[List[ResumeActionDecisionIn]] = None
+    allowForChat: bool = False
+
+    @model_validator(mode="after")
+    def _allow_only_what_is_approved(self) -> "InferenceRunResumeIn":
+        """Allowing for the chat names its approval and approves every call of it."""
+        approved = self.decision == "approve" and all(d.decision == "approve" for d in self.decisions or [])
+        if self.allowForChat and not (self.interruptId and approved):
+            raise ValueError("allowForChat needs an interruptId and an approval of every action.")
+        return self

@@ -545,6 +545,11 @@ class ConversationTable(Base):
     # NULL until the person switches it: the run then starts in their last
     # mode (engine/agents/approval_modes.py).
     approval_mode = Column(String, nullable=True)
+    # The tools the person allowed for this conversation (migration 0107): a list
+    # of tool keys (``server_id/tool``, or a built-in's name) that no longer ask
+    # here, whatever the mode. NULL when there is none; a fork, a nested
+    # conversation and a continued share start with none (engine/inference/chat_allows.py).
+    allowed_tools = Column(_nullable_jsonb(), nullable=True)
 
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now(), nullable=False)

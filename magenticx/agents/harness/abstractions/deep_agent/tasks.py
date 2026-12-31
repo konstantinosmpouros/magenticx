@@ -97,6 +97,7 @@ class TaskTreeMixin:
             # A child reads the clock in the same zone as its launcher.
             time_zone=parse_time_zone(ctx.get("time_zone")),
             locale=parse_locale(ctx.get("locale")),
+            chat_allows=ctx.get("chat_allowed_tools") is not None,
         )
 
 

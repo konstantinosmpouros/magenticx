@@ -14,7 +14,10 @@ Pinned here:
 * **through a real deepagents agent and checkpointer** — an unselected tool runs
   and a selected one asks; every MCP tool asks in "Ask before changes"; a mode switched in Redis applies from the next model call; a switch
   during an approval pause does not break the resume (the decision is pinned in
-  the step's state).
+  the step's state);
+* **allowed for this chat** — an exact tool, in every mode; never one the run
+  does not know; offered on the request only in a chat; nothing is allowed when
+  Redis cannot say what the person took back.
 """
 from __future__ import annotations
 
@@ -232,6 +235,66 @@ def test_redis_down_or_garbage_falls_back_to_the_runs_snapshot(ap):
 
 
 # ---------------------------------------------------------------------------
+# Allowed for this chat
+# ---------------------------------------------------------------------------
+def _chat_policy(ap, *, allowed=(), tools=(), **context):
+    return ap.build_policy(
+        list(tools), builtin_names=["execute", "read_file", "write_file", "ask_user"], author_gates={},
+        legacy_gated={"execute": True}, approvals={},
+        context={"conversation_id": "c1", "chat_allowed_tools": list(allowed), **context},
+    )
+
+
+def test_an_allowed_tool_does_not_ask_in_any_mode_and_only_that_one(ap):
+    policy = _chat_policy(ap, allowed=["execute", "unknown/tool"])
+    for mode in (*MODES, None):
+        snapshot = ap.Snapshot(mode=ap.ApprovalMode.parse(mode), allowed=policy.start.allowed)
+        assert policy.decide("execute", snapshot) == (False, "allowed_in_chat"), mode
+    always = ap.Snapshot(mode=ap.ApprovalMode.ALWAYS_ASK, allowed=frozenset({"execute", "tool", "unknown"}))
+    assert policy.decide("write_file", always)[0]
+    # A name this run does not have is never let through, whatever the list says.
+    assert policy.decide("tool", always)[0] and policy.decide("unknown", always)[0]
+
+
+def test_an_mcp_tool_is_allowed_by_its_key_not_by_its_name(ap):
+    search = _tool("search", {"mcp_key": "arxiv/search"})
+    snapshot = lambda key: ap.Snapshot(mode=ap.ApprovalMode.ASK_CHANGES, allowed=frozenset({key}))  # noqa: E731
+    policy = _chat_policy(ap, tools=[search])
+    assert not policy.decide("search", snapshot("arxiv/search"))[0]
+    assert policy.decide("search", snapshot("search"))[0]
+    assert policy.decide("search", snapshot("other/search"))[0]
+
+
+def test_the_offer_rides_on_the_request_only_in_a_chat(ap):
+    def offered(policy):
+        return policy.interrupt_on(["execute"])["execute"]["allowed_decisions"][4:]
+
+    assert offered(_chat_policy(ap)) == ["allow_for_chat:execute"]
+    assert offered(_policy(ap)) == []  # a trial, a workflow's step: the bridge names no list
+
+
+def test_a_background_task_offers_it_as_its_launcher_did_and_starts_with_nothing_allowed(agents_service):
+    task_context = importlib.import_module("harness.async_tasks.run_context").task_context
+    task = {"user_id": "u", "conversation_id": "c", "task_id": "t", "branch_thread_id": "b", "root_run_id": "r"}
+    assert task_context({**task, "context": {"chat_allows": True}}, "run")["chat_allowed_tools"] == []
+    assert "chat_allowed_tools" not in task_context(task, "run")
+
+
+def test_the_live_value_decides_what_is_allowed_and_a_failed_read_allows_nothing(ap):
+    class _Down:
+        async def get(self, key):
+            raise RedisConnectionError("down")
+
+    policy = _chat_policy(ap, allowed=["execute"], approval_mode="ask_changes")
+    client = fakeredis.aioredis.FakeRedis(decode_responses=True)
+    assert asyncio.run(_middleware(ap, policy, client).abefore_model({}, None))[ap.SNAPSHOT_KEY]["allowed"] == ["execute"]
+    asyncio.run(client.set(ap.redis_key("c1"), json.dumps({"mode": "ask_changes", "allowed": []})))
+    for source in (client, _Down()):
+        pinned = asyncio.run(_middleware(ap, policy, source).abefore_model({}, None))[ap.SNAPSHOT_KEY]
+        assert pinned == {"mode": "ask_changes", "gates": {}}
+
+
+# ---------------------------------------------------------------------------
 # Through a real deepagents agent and checkpointer
 # ---------------------------------------------------------------------------
 class _Scripted(FakeMessagesListChatModel):
@@ -369,6 +432,23 @@ def test_a_switch_during_the_pause_does_not_break_the_resume(ap, switch_to, expe
 
     assert sorted(RAN) == sorted(expected_ran)
     assert _paused_on(final) == []
+
+
+def test_allowing_a_tool_during_the_pause_holds_from_the_next_model_call(ap):
+    client = fakeredis.aioredis.FakeRedis(decode_responses=True)
+    agent = _agent(ap, [_call(("c1", "publish", {"text": "a"}), ("c2", "publish", {"text": "b"})),
+                        _call(("c3", "publish", {"text": "c"})), _call(("c4", "lookup", {"query": "d"})),
+                        AIMessage(content="done")], mode="always_ask", client=client)
+    config = {"configurable": {"thread_id": "allow"}}
+
+    state = _run(agent, {"messages": [{"role": "user", "content": "go"}]}, config)
+    assert _paused_on(state) == ["publish", "publish"]
+
+    asyncio.run(client.set(ap.redis_key("c1"), json.dumps({"mode": "always_ask", "allowed": ["publish"]})))
+    final = _run(agent, Command(resume={"decisions": [{"type": "approve"}, {"type": "approve"}]}), config)
+
+    assert RAN == ["publish"] * 3
+    assert _paused_on(final) == ["lookup"]  # every other tool still asks
 
 
 def test_a_rejected_call_stays_rejected_after_a_switch_to_autopilot(ap):

@@ -339,6 +339,8 @@
     "forgetMemory": "Forget a memory",
     "removedForGood": "removed from memory for good",
     "searchPastFor": "Search your past chats for",
+    "lookBack": "Look back in this chat",
+    "lookBackFor": "Look back in this chat for",
     "searchPast": "Search your past chats",
     "createNamedSkill": "Create the skill",
     "createSkill": "Create a skill",
@@ -388,6 +390,8 @@
     "forgetMemory": "Forget a memory",
     "searchPastFor": "Search past chats for {{query}}",
     "searchPast": "Search past chats",
+    "lookBack": "Look back in this chat",
+    "lookBackFor": "Look back in this chat for {{words}}",
     "createNamedSkill": "Create the skill {{name}}",
     "createSkill": "Create a skill",
     "purpose": "Purpose",
@@ -500,6 +504,8 @@
     "remembered": "Remembered \"{{name}}\"",
     "forgot": "Forgot \"{{name}}\"",
     "searchedPast": "Searched past chats for \"{{query}}\"",
+    "lookedBack": "Looked back in this chat",
+    "lookedBackFor": "Looked back in this chat for “{{words}}”",
     "view": "View {{name}}",
     "createdSkill": "Created skill \"{{name}}\"",
     "handOff": "Hand off to the {{name}} sub-agent",
@@ -922,6 +928,8 @@
     "reasonPlaceholder": "If you deny: why (optional)",
     "deny": "Deny",
     "allow": "Allow",
+    "allowForChat": "Allow for this chat",
+    "receiptForChat": "for this chat",
     "aria": "Approval",
     "batchTitle": "{{count}} actions need your OK",
     "sendFailed": "Couldn't send: {{error}}",
@@ -1178,6 +1186,7 @@
     "asked_one": "Asked you a question",
     "asked_other": "Asked you {{count}} questions",
     "thoughtForTitle": "Thought for {{duration}}",
+    "thought": "Thought",
     "reasoning": "Reasoning"
   },
   "parts": {
@@ -1390,7 +1399,9 @@
   "runSettings": {
     "tooltip": "Approvals · Shift+Tab cycles",
     "approvals": "Approvals",
-    "label": "Run settings: {{mode}}"
+    "label": "Run settings: {{mode}}",
+    "allowedInChat": "Allowed in this chat",
+    "takeBack": "Ask again: {{tool}}"
   },
   "slash": {
     "aria": "Slash commands",
@@ -1554,6 +1565,22 @@
     "received": "Received a message",
     "sent": "Sent a message"
   },
+  "stepGroups": {
+    "read_one": "Read {{count}} file",
+    "read_other": "Read {{count}} files",
+    "write_one": "Wrote {{count}} file",
+    "write_other": "Wrote {{count}} files",
+    "edit_one": "Edited {{count}} file",
+    "edit_other": "Edited {{count}} files",
+    "run_one": "Ran {{count}} command",
+    "run_other": "Ran {{count}} commands",
+    "searchedFiles": "Searched files",
+    "searchedWeb": "Searched the web",
+    "searches_one": "{{count}} search",
+    "searches_other": "{{count}} searches",
+    "times_one": "{{count}} time",
+    "times_other": "{{count}} times"
+  },
   "workSummary": {
     "read_one": "{{count}} file read",
     "read_other": "{{count}} file reads",
@@ -1677,6 +1704,16 @@
         "title": "Nothing used yet",
         "text": "The sites, connectors and memory the agent uses will show here."
       }
+    }
+  },
+  "lookBack": {
+    "nothingFound": "Nothing about it was found earlier in this chat.",
+    "allInView": "Nothing has been compacted here yet: the whole chat is in view.",
+    "who": {
+      "user": "You",
+      "agent": "The agent",
+      "note": "Another agent",
+      "tool": "The result of an action"
     }
   },
   "onDemand": {

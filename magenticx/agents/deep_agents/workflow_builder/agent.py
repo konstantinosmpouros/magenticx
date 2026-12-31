@@ -9,7 +9,7 @@ What it has, on purpose, is small:
 
 * **its own tools only** — the thirteen ``harness.tools.workflow_builder``
   tools (catalogue, schemas, the owner's tools/agents/models/workflows, the
-  draft) and ``ask_user``. No sub-agents, no filesystem, no ``execute``, no web tools, no
+  draft) and ``ask_user``, plus ``look_back``, for a conversation that was compacted. No sub-agents, no filesystem, no ``execute``, no web tools, no
   memory, and none of the user's MCP tools as callables: their listing is
   captured for ``workflow_tools`` and never bound.
 * **a bounded loop** — :class:`harness.middlewares.build_budget.BuildBudgetMiddleware`
@@ -166,7 +166,7 @@ class WorkflowBuilderAgent(DeepAgent):
         # What a compaction from the context panel runs on this agent's thread (plan 34).
         self.summarizer = summarizer
         self.bind_prompt_layout(stack, self.instructions)
-        tools = self.builder_tools(session)
+        tools = [*self.builder_tools(session), *self.look_back_tools()]
         # Only a run that can ask must ask before ending empty (the budget middleware's guard).
         session.can_ask = any(getattr(tool, "name", None) == ASK_USER_TOOL_NAME for tool in tools)
         logger.info("workflow_builder_built", "Workflow builder assembled", build_id=session.build_id,

@@ -56,6 +56,7 @@
     "untitledChat": "Chat senza titolo",
     "voiceUnavailable": "La modalità vocale non è disponibile",
     "approvalModeFailed": "Impossibile cambiare la modalità di approvazione",
+    "takeBackFailed": "Impossibile far chiedere di nuovo allo strumento",
     "sessionExpired": "Sessione scaduta",
     "sessionExpiredBody": "Accedi di nuovo per continuare.",
     "unknownAgent": "Agente sconosciuto",

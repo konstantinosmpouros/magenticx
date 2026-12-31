@@ -94,6 +94,29 @@ export const hitlActionRequests = (content: unknown): HitlActionRequest[] => {
   return Array.isArray(requests) ? requests.map(readActionRequest) : [];
 };
 
+/** Opens the entry of an action's `allowed_decisions` that offers to allow its tool for the chat. */
+const CHAT_ALLOW_PREFIX = "allow_for_chat:";
+
+const offeredChatAllow = (config: unknown): string | undefined => {
+  const decisions = (config as { allowed_decisions?: unknown } | null)?.allowed_decisions;
+  if (!Array.isArray(decisions)) return undefined;
+  return decisions.find((entry): entry is string => typeof entry === "string" && entry.startsWith(CHAT_ALLOW_PREFIX));
+};
+
+/**
+ * Whether an approval offers "Allow for this chat": every one of its actions is
+ * the same tool, and one the backend lets the chat allow. The bridge checks the
+ * same again; an older approval offers nothing.
+ */
+export const canAllowForChat = (content: unknown): boolean => {
+  const count = hitlActionRequests(content).length;
+  const wrapped = ((content as Record<string, unknown> | null)?.value ?? content) as { review_configs?: unknown } | null;
+  const configs = wrapped?.review_configs;
+  if (!count || !Array.isArray(configs) || configs.length !== count) return false;
+  const offers = new Set(configs.map(offeredChatAllow));
+  return offers.size === 1 && !offers.has(undefined);
+};
+
 /** The calls that start a sub-agent: once approved, its card in the chat is the record. */
 export const AGENT_STARTS: ReadonlySet<string | undefined> = new Set(["start_async_task", "task"]);
 

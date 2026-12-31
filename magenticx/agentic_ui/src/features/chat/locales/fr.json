@@ -343,6 +343,8 @@
     "forgetMemory": "Oublier un souvenir",
     "removedForGood": "définitivement retiré de la mémoire",
     "searchPastFor": "Rechercher dans vos anciens chats",
+    "lookBack": "Regarder plus haut dans ce chat",
+    "lookBackFor": "Chercher plus haut dans ce chat :",
     "searchPast": "Rechercher dans vos anciens chats",
     "createNamedSkill": "Créer la compétence",
     "createSkill": "Créer une compétence",
@@ -396,6 +398,8 @@
     "forgetMemory": "Oublier un souvenir",
     "searchPastFor": "Rechercher {{query}} dans les anciens chats",
     "searchPast": "Rechercher dans les anciens chats",
+    "lookBack": "Regarder plus haut dans ce chat",
+    "lookBackFor": "Chercher {{words}} plus haut dans ce chat",
     "createNamedSkill": "Créer la compétence {{name}}",
     "createSkill": "Créer une compétence",
     "purpose": "Objectif",
@@ -508,6 +512,8 @@
     "remembered": "A mémorisé « {{name}} »",
     "forgot": "A oublié « {{name}} »",
     "searchedPast": "A recherché « {{query}} » dans les anciens chats",
+    "lookedBack": "A regardé plus haut dans ce chat",
+    "lookedBackFor": "A cherché « {{words}} » plus haut dans ce chat",
     "view": "Afficher {{name}}",
     "createdSkill": "A créé la compétence « {{name}} »",
     "handOff": "Confier au sous-agent {{name}}",
@@ -954,6 +960,8 @@
     "reasonPlaceholder": "Si vous refusez : pourquoi (facultatif)",
     "deny": "Refuser",
     "allow": "Autoriser",
+    "allowForChat": "Autoriser pour ce chat",
+    "receiptForChat": "pour ce chat",
     "aria": "Approbation",
     "batchTitle": "{{count}} actions attendent votre accord",
     "sendFailed": "Envoi impossible : {{error}}",
@@ -1220,6 +1228,7 @@
     "asked_many": "Vous a posé {{count}} questions",
     "asked_other": "Vous a posé {{count}} questions",
     "thoughtForTitle": "A réfléchi pendant {{duration}}",
+    "thought": "A réfléchi",
     "reasoning": "Raisonnement"
   },
   "parts": {
@@ -1439,7 +1448,9 @@
   "runSettings": {
     "tooltip": "Approbations · Shift+Tab pour changer",
     "approvals": "Approbations",
-    "label": "Réglages d’exécution : {{mode}}"
+    "label": "Réglages d’exécution : {{mode}}",
+    "allowedInChat": "Autorisé dans ce chat",
+    "takeBack": "Redemander : {{tool}}"
   },
   "slash": {
     "aria": "Commandes slash",
@@ -1608,6 +1619,28 @@
     "received": "A reçu un message",
     "sent": "A envoyé un message"
   },
+  "stepGroups": {
+    "read_one": "A lu {{count}} fichier",
+    "read_many": "A lu {{count}} fichiers",
+    "read_other": "A lu {{count}} fichiers",
+    "write_one": "A écrit {{count}} fichier",
+    "write_many": "A écrit {{count}} fichiers",
+    "write_other": "A écrit {{count}} fichiers",
+    "edit_one": "A modifié {{count}} fichier",
+    "edit_many": "A modifié {{count}} fichiers",
+    "edit_other": "A modifié {{count}} fichiers",
+    "run_one": "A exécuté {{count}} commande",
+    "run_many": "A exécuté {{count}} commandes",
+    "run_other": "A exécuté {{count}} commandes",
+    "searchedFiles": "A cherché dans les fichiers",
+    "searchedWeb": "A cherché sur le web",
+    "searches_one": "{{count}} recherche",
+    "searches_many": "{{count}} recherches",
+    "searches_other": "{{count}} recherches",
+    "times_one": "{{count}} fois",
+    "times_many": "{{count}} fois",
+    "times_other": "{{count}} fois"
+  },
   "workSummary": {
     "read_one": "{{count}} fichier lu",
     "read_many": "{{count}} fichiers lus",
@@ -1755,6 +1788,16 @@
         "title": "Rien d'utilisé pour l'instant",
         "text": "Les sites, connecteurs et la mémoire utilisés par l'agent apparaîtront ici."
       }
+    }
+  },
+  "lookBack": {
+    "nothingFound": "Rien trouvé à ce sujet plus haut dans ce chat.",
+    "allInView": "Rien n’a encore été compacté ici : tout le chat est visible.",
+    "who": {
+      "user": "Vous",
+      "agent": "L’agent",
+      "note": "Un autre agent",
+      "tool": "Le résultat d’une action"
     }
   },
   "onDemand": {

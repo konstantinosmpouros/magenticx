@@ -128,6 +128,7 @@ export default function ChatView() {
     inputBarAgent,
     agentEffort,
     approvalMode,
+    allowedTools,
     connectorSwitches,
     activeHitlInterrupt,
     activeConversationRun,
@@ -607,6 +608,7 @@ export default function ChatView() {
                     <RunSettingsPicker
                       mode={approvalMode.mode}
                       onModeChange={approvalMode.setMode}
+                      allowed={allowedTools}
                     />
                     <ContextMeter
                       context={conversationContext}
@@ -715,6 +717,14 @@ export default function ChatView() {
                     resumeInferenceRunHandler(activeConversationRun.id, {
                       interruptId: activeHitlInterrupt.id,
                       threadId: activeHitlInterrupt.threadId,
+                      ...approvalResumeFields(decisions),
+                    })
+                  }
+                  onAllowForChat={(decisions) =>
+                    resumeInferenceRunHandler(activeConversationRun.id, {
+                      interruptId: activeHitlInterrupt.id,
+                      threadId: activeHitlInterrupt.threadId,
+                      allowForChat: true,
                       ...approvalResumeFields(decisions),
                     })
                   }

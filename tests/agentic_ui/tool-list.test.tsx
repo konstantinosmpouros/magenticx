@@ -66,7 +66,10 @@ describe("ToolList", () => {
   it("turns a whole server on in one call, sending only the rows that change", () => {
     const onSetAll = vi.fn();
     renderList(<ToolList tools={rows} onToggle={vi.fn()} onSetAll={onSetAll} />);
-    fireEvent.click(screen.getByRole("switch", { name: "tavily: switch every tool on" }));
+    // On only when every tool is: with one of two on it stands off, never half-way.
+    const whole = screen.getByRole("switch", { name: "tavily: switch every tool on" });
+    expect(whole).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(whole);
     expect(onSetAll).toHaveBeenCalledTimes(1);
     const [busyKey, sent, on] = onSetAll.mock.calls[0];
     expect(busyKey).toBe("source:tavily");

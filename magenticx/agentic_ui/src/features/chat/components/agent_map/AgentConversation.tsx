@@ -177,7 +177,7 @@ export function AgentConversation({ node, answer, from, onOpenNode }: AgentConve
       />
 
       <BackgroundTasksContext.Provider value={mapTasks}>
-        <div className="flex w-full min-w-0 flex-col gap-3 text-card-foreground">
+        <div className="answer-parts w-full min-w-0 text-card-foreground">
           {hasReply ? (
             <TimelineSequence
               timeline={transcript.timeline}

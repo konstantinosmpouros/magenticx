@@ -67,8 +67,9 @@ The box has Python with the usual packages for data, charts, documents and image
 | `rename_conversations` | Gives conversations new titles | Yes |
 | `pin_conversations` | Pins or unpins conversations | Yes |
 | `archive_conversations` | Archives conversations, or brings them back | Yes |
+| `look_back` | Finds what was said earlier in the same conversation, after it was compacted. It cannot see any other conversation | No |
 
-An agent can never delete a conversation. Scheduled tasks and workflows do not have these tools.
+An agent can never delete a conversation. Scheduled tasks and workflows do not have these tools, except `look_back`, which every agent and helper has.
 
 ## The app itself
 

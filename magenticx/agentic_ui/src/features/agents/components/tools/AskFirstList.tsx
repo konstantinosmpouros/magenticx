@@ -62,9 +62,9 @@ export function AskFirstList({
       onToggleOpen={() => filter.toggleOpen(group.id)}
       word="ask"
       rowLabel={(row) => t("approvals.rowLabel", { name: row.name })}
-      groupLabel={(state) => {
+      groupLabel={(allOn) => {
         const name = group.id === BUILT_IN_GROUP ? t("approvals.builtInTools") : group.name;
-        return state === "on" ? t("approvals.stopAskingAll", { name }) : t("approvals.askAll", { name });
+        return allOn ? t("approvals.stopAskingAll", { name }) : t("approvals.askAll", { name });
       }}
       onSetRows={(keys, on) => onSetRows(group.id, keys, on)}
       onSetGroup={(keys, on) => (onSetGroup ?? onSetRows)(group.id, keys, on)}

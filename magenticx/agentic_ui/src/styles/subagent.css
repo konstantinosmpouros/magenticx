@@ -147,7 +147,7 @@
   position: absolute;
   left: calc(0.875rem - 0.5px);
   top: 2rem;
-  bottom: -0.5rem;
+  bottom: calc(0.25rem - var(--answer-gap));
   width: 1px;
   background: hsl(var(--border));
 }

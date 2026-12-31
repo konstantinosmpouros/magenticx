@@ -65,7 +65,11 @@ const renderStep = (tool: TimelineToolExecution, wrap: (node: ReactNode) => Reac
   );
 
 /** Opens the step's collapsible (its trigger is labelled "Toggle <title> details"). */
-const expand = (title: string) => fireEvent.click(screen.getByRole("button", { name: `Toggle ${title} details` }));
+const expand = (title: string) => {
+  const trigger = screen.getByRole("button", { name: `Toggle ${title} details` });
+  // A block's only step starts open.
+  if (trigger.getAttribute("aria-expanded") !== "true") fireEvent.click(trigger);
+};
 
 const askMessage = (commentId: string): MessageOut =>
   ({

@@ -62,6 +62,14 @@ What you deny does not run. The agent goes on without it, and often tries anothe
 
 A request waits for as long as you need. There are three exceptions: a scheduled run stops after 10 minutes, a research closes after 30 minutes without an answer, and a workflow fails after 24 hours.
 
+### Allow a tool for the whole chat
+
+**Allow** counts for this one time. **Allow for this chat** also stops the agent, and the helpers it starts, from asking again for that same tool in this conversation. Other tools still ask, and so does the same tool in your other conversations. For code, it counts for every command.
+
+To take it back, open the approvals button under the message box. Under **Allowed in this chat**, choose the cross next to the tool. It asks again from the agent's next step.
+
+You do not see this button for actions that always ask, such as sending an email or deleting a file in a connector.
+
 ## Choose the tools that ask
 
 On an agent's page, open **Approvals**. Under **Ask first**, switch on the tools that should wait for you. The list counts in **Ask for selected tools**. In the other three modes the mode alone decides.

@@ -7,6 +7,8 @@ type HitlInputTakeoverProps = {
   /** Interrupts waiting in this chat, this one included: "1 of 3 waiting". */
   pendingCount: number;
   onResolve: (decisions: HitlActionDecision[]) => Promise<void>;
+  /** Also stop asking for their tool in this chat; without it the card never offers that. */
+  onAllowForChat?: (decisions: HitlActionDecision[]) => Promise<void>;
   /** The chat is on Autopilot: these calls were asked before the switch. */
   autopilot?: boolean;
   originOf?: McpToolOriginOf;

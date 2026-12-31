@@ -19,11 +19,13 @@ reading closely. A crop smaller than ``MIN_DETAIL_EDGE`` is scaled up, because
 a 60x20 slice of a screenshot carries the same few pixels of text whether or
 not the model is told to look harder.
 
-Bound **per run** to the run's conversation files, and readable from three
+Bound **per run** to the run's conversation files, and readable from four
 folders: ``/conversation/input/`` (the user's uploads),
-``/conversation/output/`` (what the agent has produced) and
+``/conversation/output/`` (what the agent has produced),
 ``/large_tool_results/images/`` (a tool result's images past the ones the model
-was shown at once, saved by ``ToolImagesMiddleware``).
+was shown at once, saved by ``ToolImagesMiddleware``) and
+``/conversation_history/media/`` (the images of messages a compaction folded
+away, as ``look_back`` names them).
 """
 from __future__ import annotations
 
@@ -41,6 +43,7 @@ from core.settings import settings
 from harness.conversation_files import ConversationFiles, InputsUnavailable
 from harness.conversation_files.inputs import UNAVAILABLE_MESSAGE
 from harness.conversation_files.paths import (
+    HISTORY_MEDIA_PREFIX,
     INPUT_PREFIX,
     OUTPUT_PREFIX,
     TOOL_IMAGES_PREFIX,
@@ -218,7 +221,7 @@ def build_view_image_tool(*, files: ConversationFiles) -> StructuredTool:
             resolved = normalise((path or "").strip())
         except InvalidPath as exc:
             return _failure(f"Could not view the image: {exc}", tool_call_id)
-        if not resolved.startswith((INPUT_PREFIX, OUTPUT_PREFIX, TOOL_IMAGES_PREFIX)):
+        if not resolved.startswith((INPUT_PREFIX, OUTPUT_PREFIX, TOOL_IMAGES_PREFIX, HISTORY_MEDIA_PREFIX)):
             return _failure(
                 f"Could not view the image: path must be under {INPUT_PREFIX}, "
                 f"{OUTPUT_PREFIX} or {TOOL_IMAGES_PREFIX}: {path!r}",

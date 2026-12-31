@@ -1,5 +1,5 @@
 import { requestJson } from "../http";
-import { ApprovalModeResponseSchema } from "../schemas";
+import { AllowedToolsResponseSchema, ApprovalModeResponseSchema } from "../schemas";
 import type { ApprovalMode } from "../types/conversations";
 import { CONVERSATIONS_BASE_PATH, PREFERENCES_BASE_PATH } from "./paths";
 import { i18n } from "../i18n";
@@ -19,6 +19,18 @@ export async function setConversationApprovalMode(
     fallbackMessage: i18n.t("common:errors.api.couldNotSwitchApprovalMode"),
   });
   return data.mode;
+}
+
+/** Make a tool allowed for a conversation ask again; returns what is still allowed. */
+export async function takeBackAllowedTool(userId: string, conversationId: string, key: string): Promise<string[]> {
+  const query = new URLSearchParams({ key });
+  const data = await requestJson(`${CONVERSATIONS_BASE_PATH}/${userId}/${conversationId}/allowed-tools?${query}`, {
+    method: "DELETE",
+    csrf: true,
+    schema: AllowedToolsResponseSchema,
+    fallbackMessage: i18n.t("common:errors.api.couldNotTakeBackTool"),
+  });
+  return data.allowedTools;
 }
 
 /** The mode you last used: a new chat starts in it. */

@@ -127,6 +127,7 @@ async def test_the_run_context_carries_the_mode_and_the_live_value_is_published(
 
     context = upstream.payloads[0]["config"]["context"]
     assert context["approval_mode"] == "ask_selected"
+    assert context["chat_allowed_tools"] == []  # a new chat starts with nothing allowed
     async with session_factory() as db:
         run = await db.get(MessageTable, response.message.id)
     assert await _live(run.conversation_id) == {"mode": "ask_selected", "gates": {}}

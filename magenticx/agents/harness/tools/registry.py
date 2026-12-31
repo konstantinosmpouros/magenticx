@@ -51,6 +51,7 @@ from harness.tools.conversations import (
 from harness.tools.conversations.client import ConversationCaller
 from harness.tools.create_skill import build_create_skill_tool
 from harness.tools.forget import build_forget_tool
+from harness.tools.look_back import LOOK_BACK_TOOL_NAME, build_look_back_tool
 from harness.tools.memory_search import build_memory_search_tool
 from harness.tools.notify_user import NOTIFY_USER_TOOL_NAME, build_notify_user_tool
 from harness.tools.present_artifact import build_present_artifact_tool
@@ -193,6 +194,8 @@ def register_native_tool(defn: NativeToolDef) -> NativeToolDef:
 #                            (``manage_conversations``) and the run is not a
 #                            background task; all but the list are changes, so
 #                            the approval mode decides whether they ask.
+#   look_back              → attached whenever there is a conversation, to a
+#                            background task too (its own thread's history); a read.
 #   user_guide             → always, where the image has the guide; a read.
 #   user_setup             → the conversation tools' gate; a read.
 #   notify_user            → attached where the bridge says so (``notify_user``:
@@ -402,6 +405,18 @@ for _name, _description, _build in (
             builder=lambda ctx, build=_build: build(ctx.conversation_caller) if ctx.conversation_caller else None,
         )
     )
+
+# What a compaction folded away of the run's own conversation.
+register_native_tool(
+    NativeToolDef(
+        name=LOOK_BACK_TOOL_NAME,
+        description="Search and read the earlier part of this conversation, after it was compacted. Read only.",
+        auto_attach=True,
+        builder=lambda ctx: (
+            build_look_back_tool(files=ctx.files, is_subagent=ctx.async_task_id is not None) if ctx.files else None
+        ),
+    )
+)
 
 # The app's user guide: the same pages for every agent.
 register_native_tool(

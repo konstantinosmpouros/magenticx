@@ -39,6 +39,14 @@ itself a question, and a question cannot need approval. The per-tool
 "selected tools". In ``ask_changes`` the mode alone decides, so one switch
 never means two things depending on the mode.
 
+**Allowed for this chat.** The person may let one exact tool run without asking
+in one conversation, its sub-agents and background tasks included
+(``Snapshot.allowed``, tool keys the bridge stores on the conversation). It
+counts in every mode, whatever the call's arguments. It relaxes neither a
+guarded tool nor one this run does not know, and only a tool that may be
+allowed carries the offer (:func:`chat_allow_offer`) on its approval request:
+the bridge reads the key from there, never from what a client names.
+
 **Where it is decided.** Not at build time any more: every tool reaches
 LangChain's ``HumanInTheLoopMiddleware`` (built by deepagents, in its usual
 place in the stack) with a ``when`` predicate, :meth:`ApprovalPolicy.should_ask`.
@@ -63,7 +71,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import Enum
 from typing import Annotated, Any
 
@@ -85,6 +93,7 @@ from harness.tools.builtins import (
     ToolCategory,
     has_finished,
 )
+from harness.tools.gates import key_set
 from utils import get_tool_cache_key
 from utils.mcp_items import ItemReader
 from utils.mcp_sessions import META_RULE, RULE_GUARDED, RULE_READ, item_reader_of
@@ -122,6 +131,17 @@ ITEMS_KEY = "approval_items"
 
 #: Every decision a gated call accepts — what ``interrupt_on={name: True}`` gave.
 _ALL_DECISIONS = ["approve", "edit", "reject", "respond"]
+
+#: Opens the extra entry of an approval request's ``allowed_decisions`` that says
+#: the tool may be allowed for the whole chat, and under which key. The library
+#: copies that list into the interrupt as it is and never acts on an entry it
+#: does not know; the bridge (``engine/inference/hitl.py``) reads the same prefix.
+CHAT_ALLOW_PREFIX = "allow_for_chat:"
+
+
+def chat_allow_offer(key: str) -> str:
+    """The ``allowed_decisions`` entry offering to allow the tool ``key`` for the chat."""
+    return f"{CHAT_ALLOW_PREFIX}{key}"
 
 
 def redis_key(conversation_id: str) -> str:
@@ -162,20 +182,30 @@ def category_of(name: str, tool: Any | None = None) -> ToolCategory:
 
 @dataclass(frozen=True)
 class Snapshot:
-    """The policy one step decides with: the mode and the person's gates."""
+    """The policy one step decides with: the mode, the person's gates and what they allowed for this chat."""
 
     mode: ApprovalMode | None
     #: ``{tool key: ask first}`` — a cache key (``server/tool``) or a builtin name.
     gates: Mapping[str, bool] = field(default_factory=dict)
+    #: The tool keys the person allowed for this conversation: these do not ask.
+    allowed: frozenset[str] = frozenset()
 
     def as_state(self) -> dict[str, Any]:
-        return {"mode": self.mode.value if self.mode else None, "gates": dict(self.gates)}
+        return {
+            "mode": self.mode.value if self.mode else None,
+            "gates": dict(self.gates),
+            **({"allowed": sorted(self.allowed)} if self.allowed else {}),
+        }
 
     @classmethod
     def from_state(cls, value: Any) -> "Snapshot | None":
         if not isinstance(value, Mapping):
             return None
-        return cls(mode=ApprovalMode.parse(value.get("mode")), gates=_clean_gates(value.get("gates")))
+        return cls(
+            mode=ApprovalMode.parse(value.get("mode")),
+            gates=_clean_gates(value.get("gates")),
+            allowed=key_set(value.get("allowed")),
+        )
 
 
 def _clean_gates(value: Any) -> dict[str, bool]:
@@ -224,6 +254,15 @@ class ApprovalPolicy:
     rules: Mapping[str, str] = field(default_factory=dict)
     #: A connector's tools by name → what reads the item their call is about.
     readers: Mapping[str, ItemReader] = field(default_factory=dict)
+    #: Whether the run belongs to a chat a tool can be allowed for.
+    in_chat: bool = False
+
+    def chat_key(self, name: str) -> str | None:
+        """The key ``name`` may be allowed for the chat under; None when it never may:
+        a UX tool, a connector's guarded one, or a tool this run does not know."""
+        if self.categories.get(name, ToolCategory.UX) is ToolCategory.UX or self.rules.get(name) == RULE_GUARDED:
+            return None
+        return self.key_of.get(name)
 
     def gate(self, name: str, snapshot: Snapshot) -> bool:
         """Whether "Ask first" is on for ``name``: the person's choice, else the author's."""
@@ -240,6 +279,8 @@ class ApprovalPolicy:
         rule = self.rules.get(name)
         if rule == RULE_GUARDED:
             return True, "guarded"
+        if self.chat_key(name) in snapshot.allowed:
+            return False, "allowed_in_chat"
         mode = snapshot.mode
         if mode is None:
             return name in self.legacy_gated, "legacy"
@@ -296,12 +337,17 @@ class ApprovalPolicy:
         item = items.get(tool_call.get("id")) if isinstance(items, Mapping) else None
         return f"{text}\nItem: {json.dumps(item, ensure_ascii=False)}" if item else text
 
+    def _decisions(self, name: str) -> list[str]:
+        """What the person may answer for ``name``, with the offer to allow it for the chat when it stands."""
+        key = self.chat_key(name) if self.in_chat else None
+        return [*_ALL_DECISIONS, chat_allow_offer(key)] if key else list(_ALL_DECISIONS)
+
     def interrupt_on(self, names: Sequence[str]) -> dict[str, InterruptOnConfig]:
         """What deepagents gets instead of a fixed map: every gateable tool, with
         :meth:`should_ask` as its ``when``. A UX tool gets no entry at all."""
         return {
             name: InterruptOnConfig(
-                allowed_decisions=list(_ALL_DECISIONS),
+                allowed_decisions=self._decisions(name),
                 when=self.should_ask,
                 **({"description": self.describe} if name in self.readers else {}),
             )
@@ -350,7 +396,11 @@ def build_policy(
         if isinstance(name, str)
     }
     ctx = context or {}
-    start = Snapshot(mode=ApprovalMode.parse(ctx.get("approval_mode")), gates=_clean_gates(approvals))
+    start = Snapshot(
+        mode=ApprovalMode.parse(ctx.get("approval_mode")),
+        gates=_clean_gates(approvals),
+        allowed=key_set(ctx.get("chat_allowed_tools")),
+    )
     return ApprovalPolicy(
         key_of=key_of,
         categories=categories,
@@ -359,6 +409,9 @@ def build_policy(
         start=start,
         rules=rules,
         readers=readers,
+        # The bridge names the list, even empty, for a chat that can hold one: not
+        # for a "Try it" trial or a workflow's step, which have nowhere to take it back.
+        in_chat=ctx.get("chat_allowed_tools") is not None,
     )
 
 
@@ -382,9 +435,11 @@ class ApprovalModeMiddleware(AgentMiddleware):
     """Pins the conversation's approval mode into the state before each model call.
 
     Reads the live value from Redis (the bridge writes it when the person
-    switches mode or changes a gate); falls back to the snapshot the run
-    started with. Writes the state only when the value changed. Fails open to
-    the start snapshot: a Redis failure never stops a step.
+    switches mode, changes a gate, or allows a tool for the chat); falls back to
+    the snapshot the run started with. Writes the state only when the value
+    changed. A Redis failure never stops a step: it decides with the start's mode
+    and gates, and with nothing allowed, since what the person took back since
+    cannot be known.
 
     After the call it reads what the connector calls that will ask are about
     (``utils.mcp_items``). Here and not in the approval step, which runs again on
@@ -453,7 +508,7 @@ class ApprovalModeMiddleware(AgentMiddleware):
         except (RedisError, OSError) as exc:
             logger.warning("approval_policy_read_failed", "Could not read the live approval mode; using the run's",
                            conversation_id=self._conversation_id, error_type=type(exc).__name__)
-            return None
+            return replace(self._policy.start, allowed=frozenset())
         if not raw:
             return None
         try:
@@ -464,12 +519,11 @@ class ApprovalModeMiddleware(AgentMiddleware):
         if snapshot is None or snapshot.mode is None:
             return None
         # A live value without gates keeps the run's (the bridge may write the mode alone).
-        if not isinstance(payload, Mapping) or "gates" not in payload:
-            snapshot = Snapshot(mode=snapshot.mode, gates=self._policy.start.gates)
-        return snapshot
+        return snapshot if "gates" in payload else replace(snapshot, gates=self._policy.start.gates)
 
 
 __all__ = [
+    "CHAT_ALLOW_PREFIX",
     "ITEMS_KEY",
     "SNAPSHOT_KEY",
     "ApprovalMode",
@@ -479,6 +533,7 @@ __all__ = [
     "build_policy",
     "category_from_hints",
     "category_of",
+    "chat_allow_offer",
     "mcp_category",
     "redis_key",
 ]

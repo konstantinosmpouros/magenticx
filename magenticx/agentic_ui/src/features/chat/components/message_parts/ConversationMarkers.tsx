@@ -143,7 +143,7 @@ export function CompactionMarker({
     <div
       role="separator"
       aria-label={running ? t("markers.compactingAria") : headline}
-      className={cn("flex w-full flex-col gap-1.5 py-2", className)}
+      className={cn("flex w-full flex-col gap-1.5", className)}
     >
       {running ? null : (
         <Collapsible open={open} onOpenChange={setOpen}>
@@ -203,7 +203,7 @@ export function TaskMarker({ status, text, onOpen, className }: TaskMarkerProps)
   const { t } = useTranslation("chat");
   const outcome = taskOutcome(status);
   return (
-    <div role="separator" aria-label={text} className={cn("flex w-full flex-col gap-1 py-0.5", className)}>
+    <div role="separator" aria-label={text} className={cn("flex w-full flex-col gap-1", className)}>
       {onOpen ? (
         <button
           type="button"

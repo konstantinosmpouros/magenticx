@@ -17,6 +17,7 @@ import {
   FileX2,
   FolderOpen,
   Globe,
+  History,
   Image,
   ListChecks,
   ListTodo,
@@ -108,6 +109,8 @@ export const TOOL_PRESENTATION = {
     icon: Archive,
     iconFor: (args) => (args?.archived === false ? ArchiveRestore : Archive),
   },
+  // Earlier in this chat, before it was compacted.
+  look_back: { icon: History },
   // The app itself: its user guide, and what the user has set up in it.
   user_guide: { icon: BookMarked },
   user_setup: { icon: SlidersHorizontal },

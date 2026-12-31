@@ -263,8 +263,9 @@ async def build_request_config(
     agent_command = await command_agent_context(
         db, str(user_id), agent, messages=conversation.messages, user_message_id=run.parent_message_id
     )
+    allowed_tools = list(conversation.allowed_tools or [])
     await live_policy.publish(str(run.conversation_id), approval_mode,
-                              tool_config.get("approvals") or {})
+                              tool_config.get("approvals") or {}, allowed=allowed_tools)
 
     # Shared config block forwarded to both the initial /stream call
     # and any /resume legs. thread_id keys the durable saver (branch-
@@ -290,6 +291,10 @@ async def build_request_config(
             # Which tool calls ask first (plan 39); the agent prefers
             # the live value in Redis, this is its fallback.
             "approval_mode": approval_mode,
+            # What the user allowed for this chat; naming the list, even empty,
+            # is what lets an approval offer it. A trial has nowhere to take a
+            # tool back, so it never does.
+            **({} if conversation.is_trial else {"chat_allowed_tools": allowed_tools}),
             # The user's per-agent tool choices, from chat_db,
             # decoded once by the agent's abstraction layer. They
             # ride the run config rather than being materialised on

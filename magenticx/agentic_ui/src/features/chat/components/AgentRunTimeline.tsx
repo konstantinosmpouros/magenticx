@@ -30,6 +30,7 @@ type AgentRunTimelineProps = {
 // thought. The sub-agents' cards always stay in view. Every message of an answer group (an orchestrator's reply
 // plus one wake-up per finished background task) draws its own part, in its
 // place. Which rows are open is `expandedThinking`, by run and first block.
+// The gap between the parts is one, whatever they are (styles/answer.css).
 export function AgentRunTimeline({
   timeline,
   runId,
@@ -62,7 +63,7 @@ export function AgentRunTimeline({
   }
 
   return (
-    <div className={cn("flex w-full flex-col gap-3", className)}>
+    <div className={cn("answer-parts w-full", className)}>
       <TimelineSequence
         timeline={timeline}
         runId={runId}

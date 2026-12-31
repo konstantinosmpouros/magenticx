@@ -37,7 +37,7 @@ export function MessageTaskTree({ message, timeline }: MessageTaskTreeProps) {
   );
   if (!tasks || !roots.length) return null;
   return (
-    <section aria-label={t("parts.backgroundTasks")} className="space-y-1.5">
+    <section aria-label={t("parts.backgroundTasks")} className="!mt-[var(--answer-gap)] space-y-1.5">
       <p className="px-1 text-xs text-muted-foreground">{t("parts.backgroundTasks")}</p>
       <TaskTreeCards roots={roots} tasks={tasks} />
     </section>

@@ -27,6 +27,10 @@ import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
  */
 const MIN_INTERVAL_MS = 3_000;
 
+/** Whether two lists of allowed tools say the same. */
+export const sameTools = (a: string[] = [], b: string[] = []): boolean =>
+  a.length === b.length && a.every((key, i) => key === b[i]);
+
 /**
  * The open conversation with what the server has and this screen lacks.
  *
@@ -52,6 +56,7 @@ export function mergeStoredConversation(
   ];
   const unchanged =
     stored.title === open.title &&
+    sameTools(stored.allowedTools, open.allowedTools) &&
     messages.length === open.messages.length &&
     messages.every((message, i) => message === open.messages[i]);
   if (unchanged) return open;
@@ -59,6 +64,7 @@ export function mergeStoredConversation(
   return {
     ...open,
     title: stored.title,
+    allowedTools: stored.allowedTools,
     messages,
     ...(newRunId ? { activeRunId: newRunId, isStreaming: true } : {}),
   };

@@ -55,6 +55,18 @@ def test_no_choice_of_the_user_clears_a_guarded_tool():
     assert policy.decide("send_message", snapshot) == (True, "guarded")
 
 
+def test_allowed_for_the_chat_never_reaches_a_guarded_tool():
+    context = {"approval_mode": "always_ask", "conversation_id": "c1",
+               "chat_allowed_tools": ["gmail/send_message", "gmail/create_draft"]}
+    policy = build_policy(TOOLS, builtin_names=[], author_gates={}, legacy_gated={}, context=context, approvals={})
+    assert policy.decide("send_message", policy.start) == (True, "guarded")
+    assert policy.decide("create_draft", policy.start) == (False, "allowed_in_chat")
+    offers = {name: config["allowed_decisions"][4:]
+              for name, config in policy.interrupt_on([tool.name for tool in TOOLS]).items()}
+    assert offers["send_message"] == []
+    assert offers["create_draft"] == ["allow_for_chat:gmail/create_draft"]
+
+
 def test_the_bundle_carries_the_rules_and_an_older_bridges_carries_none():
     access = McpServerAccess(id="gmail", kind="catalogue", url="https://gmailmcp.googleapis.com/mcp/v1",
                              read_tools=["search_threads"], guarded_tools=["send_message"])

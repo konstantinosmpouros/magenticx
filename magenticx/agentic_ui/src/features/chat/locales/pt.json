@@ -343,6 +343,8 @@
     "forgetMemory": "Esquecer uma memória",
     "removedForGood": "removida da memória para sempre",
     "searchPastFor": "Pesquisar nas suas conversas anteriores por",
+    "lookBack": "Olhar para trás nesta conversa",
+    "lookBackFor": "Olhar para trás nesta conversa:",
     "searchPast": "Pesquisar nas suas conversas anteriores",
     "createNamedSkill": "Criar a habilidade",
     "createSkill": "Criar uma habilidade",
@@ -396,6 +398,8 @@
     "forgetMemory": "Esquecer uma memória",
     "searchPastFor": "Pesquisar conversas anteriores por {{query}}",
     "searchPast": "Pesquisar conversas anteriores",
+    "lookBack": "Olhar para trás nesta conversa",
+    "lookBackFor": "Olhar para trás nesta conversa: {{words}}",
     "createNamedSkill": "Criar a habilidade {{name}}",
     "createSkill": "Criar uma habilidade",
     "purpose": "Finalidade",
@@ -508,6 +512,8 @@
     "remembered": "Lembrou \"{{name}}\"",
     "forgot": "Esqueceu \"{{name}}\"",
     "searchedPast": "Pesquisou conversas anteriores por \"{{query}}\"",
+    "lookedBack": "Olhou para trás nesta conversa",
+    "lookedBackFor": "Olhou para trás nesta conversa: “{{words}}”",
     "view": "Ver {{name}}",
     "createdSkill": "Criou a habilidade \"{{name}}\"",
     "handOff": "Passar para o subagente {{name}}",
@@ -954,6 +960,8 @@
     "reasonPlaceholder": "Se negar: por quê (opcional)",
     "deny": "Negar",
     "allow": "Permitir",
+    "allowForChat": "Permitir nesta conversa",
+    "receiptForChat": "nesta conversa",
     "aria": "Aprovação",
     "batchTitle": "{{count}} ações precisam do seu OK",
     "sendFailed": "Não foi possível enviar: {{error}}",
@@ -1220,6 +1228,7 @@
     "asked_many": "Fez {{count}} perguntas a você",
     "asked_other": "Fez {{count}} perguntas a você",
     "thoughtForTitle": "Pensou por {{duration}}",
+    "thought": "Pensou",
     "reasoning": "Raciocínio"
   },
   "parts": {
@@ -1439,7 +1448,9 @@
   "runSettings": {
     "tooltip": "Aprovações · Shift+Tab alterna",
     "approvals": "Aprovações",
-    "label": "Configurações de execução: {{mode}}"
+    "label": "Configurações de execução: {{mode}}",
+    "allowedInChat": "Permitidos nesta conversa",
+    "takeBack": "Voltar a perguntar: {{tool}}"
   },
   "slash": {
     "aria": "Comandos de barra",
@@ -1608,6 +1619,28 @@
     "received": "Recebeu uma mensagem",
     "sent": "Enviou uma mensagem"
   },
+  "stepGroups": {
+    "read_one": "Leu {{count}} arquivo",
+    "read_many": "Leu {{count}} arquivos",
+    "read_other": "Leu {{count}} arquivos",
+    "write_one": "Escreveu {{count}} arquivo",
+    "write_many": "Escreveu {{count}} arquivos",
+    "write_other": "Escreveu {{count}} arquivos",
+    "edit_one": "Editou {{count}} arquivo",
+    "edit_many": "Editou {{count}} arquivos",
+    "edit_other": "Editou {{count}} arquivos",
+    "run_one": "Executou {{count}} comando",
+    "run_many": "Executou {{count}} comandos",
+    "run_other": "Executou {{count}} comandos",
+    "searchedFiles": "Pesquisou em arquivos",
+    "searchedWeb": "Pesquisou na web",
+    "searches_one": "{{count}} pesquisa",
+    "searches_many": "{{count}} pesquisas",
+    "searches_other": "{{count}} pesquisas",
+    "times_one": "{{count}} vez",
+    "times_many": "{{count}} vezes",
+    "times_other": "{{count}} vezes"
+  },
   "workSummary": {
     "read_one": "{{count}} arquivo lido",
     "read_many": "{{count}} arquivos lidos",
@@ -1755,6 +1788,16 @@
         "title": "Nada usado ainda",
         "text": "Os sites, conectores e a memória que o agente usar aparecerão aqui."
       }
+    }
+  },
+  "lookBack": {
+    "nothingFound": "Nada sobre isso foi encontrado antes nesta conversa.",
+    "allInView": "Nada foi compactado aqui ainda: toda a conversa está à vista.",
+    "who": {
+      "user": "Você",
+      "agent": "O agente",
+      "note": "Outro agente",
+      "tool": "O resultado de uma ação"
     }
   },
   "onDemand": {

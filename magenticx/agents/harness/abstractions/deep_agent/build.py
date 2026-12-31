@@ -224,6 +224,7 @@ class GraphBuildMixin:
         for level in chain:
             node_model = level.get("model") or node_model
             node_tools = without_ask_user(level["tools"]) if "tools" in level else node_tools
+        node_tools = unique_by_name([*node_tools, *self.look_back_tools()])
         # This node's model on the task run's keys (fetched from the bridge for its owner).
         node_model = self._resolve_model(node_model)
         spec = chain[-1]

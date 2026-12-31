@@ -230,7 +230,8 @@ class DeepResearchAgent(DeepAgent):
         self.bind_prompt_layout(stack, self.instructions, tools=search)
         count_start = research_start_counter(user_id=session.owner_user_id, agent_slug=self.name,
                                              command=session.command)
-        tools = [*build_research_tools(session, files=self.conversation_files, count_start=count_start), *search]
+        tools = [*build_research_tools(session, files=self.conversation_files, count_start=count_start), *search,
+                 *self.look_back_tools()]
         logger.info("deep_research_built", "Deep Research assembled", research_id=session.research_id,
                     search_tools=len(search), search_kind=(session.search_source or {}).get("kind"),
                     can_ask=session.can_ask, mode=session.mode,

@@ -91,11 +91,14 @@ export const ChainOfThoughtHeader = memo(
 );
 
 export type ChainOfThoughtStepProps = Omit<ComponentProps<"div">, "children"> & {
-  icon?: ComponentType<{ className?: string }>;
+  /** Null: a step without an icon of its own, listed inside another one. */
+  icon?: ComponentType<{ className?: string }> | null;
   label?: ReactNode;
   description?: string;
   status?: "complete" | "active" | "pending";
   hideConnector?: boolean;
+  /** A thin line under the icon, down the side of what the step opened to. */
+  rail?: boolean;
   children?: ReactNode;
 };
 
@@ -107,6 +110,7 @@ export const ChainOfThoughtStep = memo(
     description,
     status = "complete",
     hideConnector = false,
+    rail = false,
     children,
     ...props
   }: ChainOfThoughtStepProps) => {
@@ -126,15 +130,18 @@ export const ChainOfThoughtStep = memo(
         )}
         {...props}
       >
-        <div className="relative mt-0.5">
-          <Icon className="size-4" />
-          {!hideConnector && (
-            // Starts just below the icon and overshoots the row's bottom edge to
-            // bridge the inter-step gap — collapsed single-line rows otherwise
-            // leave the connector zero-height and invisible.
-            <div className="-mx-px absolute top-5 -bottom-5 left-1/2 w-px bg-border" />
-          )}
-        </div>
+        {Icon ? (
+          <div className="relative mt-0.5">
+            <Icon className="size-4" />
+            {!hideConnector && (
+              // Starts just below the icon and overshoots the row's bottom edge to
+              // bridge the inter-step gap — collapsed single-line rows otherwise
+              // leave the connector zero-height and invisible.
+              <div className="-mx-px absolute top-5 -bottom-5 left-1/2 w-px bg-border" />
+            )}
+            {rail && <div className="-mx-px absolute top-6 bottom-0 left-1/2 w-px bg-border" />}
+          </div>
+        ) : null}
         <div className="min-w-0 flex-1 space-y-2">
           {label != null && label !== "" && <div>{label}</div>}
           {description && <div className="text-muted-foreground text-xs">{description}</div>}

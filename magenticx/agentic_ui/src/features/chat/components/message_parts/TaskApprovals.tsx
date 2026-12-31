@@ -6,7 +6,7 @@ import {
   toTitleCase,
   type BackgroundTasksContextValue,
 } from "@/features/inference";
-import type { AsyncTask } from "@/shared/lib/types";
+import type { AsyncTask, HitlActionDecision } from "@/shared/lib/types";
 import { ApprovalCard } from "@/features/chat/components/ApprovalCard";
 import { approvalResumeFields } from "@/features/chat/lib/approvalActions";
 import { useMcpToolOriginOf } from "@/features/chat/lib/mcpToolOriginContext";
@@ -43,6 +43,13 @@ export function TaskApprovals({ task, tasks }: TaskApprovalsProps) {
     );
   }
   const asker = { name: toTitleCase(task.name) ?? t("parts.subagent"), task: task.description.split("\n")[0] || undefined };
+  const resume = (approval: (typeof approvals)[number], decisions: HitlActionDecision[], allowForChat = false) =>
+    resumeTask(task.taskId, {
+      interruptId: approval.id,
+      threadId: approval.threadId,
+      allowForChat,
+      ...approvalResumeFields(decisions),
+    });
   return (
     <>
       {approvals.map((approval) => (
@@ -56,13 +63,8 @@ export function TaskApprovals({ task, tasks }: TaskApprovalsProps) {
           asker={asker}
           originOf={originOf}
           sent={isDecisionSent(approval.id)}
-          onResolve={(decisions) =>
-            resumeTask(task.taskId, {
-              interruptId: approval.id,
-              threadId: approval.threadId,
-              ...approvalResumeFields(decisions),
-            })
-          }
+          onResolve={(decisions) => resume(approval, decisions)}
+          onAllowForChat={(decisions) => resume(approval, decisions, true)}
         />
       ))}
     </>

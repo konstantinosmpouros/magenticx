@@ -15,6 +15,7 @@ import {
   RENAME_CONVERSATIONS_TOOL,
   START_CONVERSATION_TOOL,
 } from "./conversationTools";
+import { isHistoryRead, LOOK_BACK_TOOL } from "./lookBack";
 import { mcpMeta, mcpToolTitle } from "./mcpToolPresentation";
 import { NOTIFY_USER_TOOL, wasNotSent } from "./notifyUser";
 
@@ -112,6 +113,11 @@ const TITLES: Record<string, (args: ToolArgs | null) => string | null> = {
   forget: (a) => (str(a, "name") ? i18n.t("chat:toolTitle.forgot", { name: str(a, "name") }) : null),
   search_past_conversations: (a) =>
     str(a, "query") ? i18n.t("chat:toolTitle.searchedPast", { query: clip(str(a, "query"), 50) }) : null,
+  // Earlier in this chat, before it was compacted.
+  [LOOK_BACK_TOOL]: (a) =>
+    str(a, "words")
+      ? i18n.t("chat:toolTitle.lookedBackFor", { words: clip(str(a, "words"), 50) })
+      : i18n.t("chat:toolTitle.lookedBack"),
   view_image: (a) => (str(a, "path") ? i18n.t("chat:toolTitle.view", { name: basename(str(a, "path")) }) : null),
   create_skill: (a) => (str(a, "name") ? i18n.t("chat:toolTitle.createdSkill", { name: str(a, "name") }) : null),
   task: (a) =>
@@ -183,7 +189,7 @@ export const parseToolArgs = (argsText: string): unknown => {
 
 /** A title built from the call's arguments, for the tools we know; else null. */
 export const titleFromArgs = (name: string, args: unknown): string | null =>
-  TITLES[name]?.(asToolArgs(args)) || null;
+  isHistoryRead(name, args) ? i18n.t("chat:toolTitle.lookedBack") : TITLES[name]?.(asToolArgs(args)) || null;
 
 /** The title of one of our own tools: from its arguments, else its name in words. Null for any other. */
 export const knownToolTitle = (name: string, args: unknown): string | null =>
@@ -214,6 +220,7 @@ export const toDiff = (oldText: string, newText: string): string =>
 
 /** Full path (or pattern) for the title's hover text, where it was shortened. */
 export const toolTitleHint = (name: string, args: unknown): string | undefined => {
+  if (isHistoryRead(name, args)) return undefined;
   const a = asToolArgs(args);
   const path = str(a, "file_path") || str(a, "path");
   if (path) return path;
@@ -669,6 +676,7 @@ export const toolMeta = (
 ): string | undefined => {
   const a = asToolArgs(args);
   if (isMcpTool(name, serverId)) return mcpMeta(a);
+  if (isHistoryRead(name, args)) return undefined;
   switch (name) {
     case "read_file": {
       const range = parseReadRange(result);

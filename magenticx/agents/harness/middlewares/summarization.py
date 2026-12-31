@@ -8,6 +8,7 @@ fires on its own, where every compaction cuts (the latest question, plan 34),
 and stamps an automatic compaction on the reply that follows it, so the AG-UI
 normalizer can show it in the conversation.
 """
+import re
 from typing import Any, Awaitable, Callable, Optional
 
 from deepagents import HarnessProfile, register_harness_profile
@@ -41,6 +42,21 @@ SESSION_ID_KEY = "_summarization_session_id"
 #: Key on ``AIMessage.response_metadata`` the normalizer reads: set on the reply
 #: of the model call an automatic compaction ran in front of.
 COMPACTION_KEY = "mx_compaction"
+
+#: Where a summary message names the file of what it folds. Not in its text: the
+#: agent goes there with ``look_back``, and a path in front of it ends in an answer.
+HISTORY_PATH_KEY = "mx_history_path"
+#: The path in the text of a summary from before that.
+_NAMED_HISTORY = re.compile(r"/conversation_history/[^/\s]+\.md")
+
+_SUMMARY_TEXT = """\
+You are in the middle of a conversation whose older part was folded into this summary.
+
+Its full text is kept. When your answer depends on a detail the summary does not settle, find it with `look_back`.
+
+<summary>
+{summary}
+</summary>"""
 
 # Profile keys we have already registered the exclusion for this process. The
 # registry is global and merge-idempotent, but guarding avoids re-merging (and
@@ -82,6 +98,18 @@ def summary_cutoff(messages: list[AnyMessage]) -> int:
         if isinstance(messages[index], HumanMessage) and not is_summary(messages[index]):
             return 0 if index == 1 and is_summary(messages[0]) else index
     return 0
+
+
+def history_path_of(messages: list[AnyMessage]) -> Optional[str]:
+    """The history file the summary at the front of ``messages`` came from; None without one."""
+    summary = next((message for message in messages if is_summary(message)), None)
+    if summary is None:
+        return None
+    path = (summary.additional_kwargs or {}).get(HISTORY_PATH_KEY)
+    if isinstance(path, str):
+        return path
+    named = _NAMED_HISTORY.search(str(summary.content))
+    return named.group(0) if named else None
 
 
 def visible_messages(messages: list[AnyMessage], start: int, end: int) -> int:
@@ -141,7 +169,8 @@ class ConfigurableSummarizationMiddleware(SummarizationMiddleware):
     Additions (plan 34): it cuts at the latest question (:func:`summary_cutoff`)
     instead of keeping a share of the window, its summary reads ALL of what it
     folds (deepagents trims that to the newest 4000 tokens, which left a long
-    answer unsummarizable), and it stamps an automatic compaction on the reply
+    answer unsummarizable), its summary message leads to ``look_back`` instead
+    of naming the history file, and it stamps an automatic compaction on the reply
     it ran in front of
     (``response_metadata["mx_compaction"]``) — deep agents stream no custom
     channel, so like the usage metrics the stamp rides the settled message.
@@ -179,6 +208,34 @@ class ConfigurableSummarizationMiddleware(SummarizationMiddleware):
         if thread_id is not None:
             return str(thread_id)
         return super()._get_session_id(state)
+
+    def _build_new_messages_with_path(self, summary: str, file_path: Optional[str]) -> list[AnyMessage]:
+        """The summary message, leading to ``look_back`` where deepagents names the file."""
+        [message] = super()._build_new_messages_with_path(summary, None)
+        if file_path is None:
+            return [message]
+        return [message.model_copy(update={
+            "content": _SUMMARY_TEXT.format(summary=summary),
+            "additional_kwargs": {**message.additional_kwargs, HISTORY_PATH_KEY: file_path},
+        })]
+
+    async def _aoffload_to_backend(self, backend: Any, messages: list[AnyMessage], session_id: str) -> Optional[str]:
+        """Append what is folded to the thread's history, which begins with the one before it.
+
+        A branch made by an edit starts from its source's compaction, whose
+        file has the source's name. Its own first one copies that, so one file
+        always holds everything this branch folded.
+        """
+        source, own = history_path_of(messages), self._get_history_path(session_id)
+        if source and source != own:
+            try:
+                ours, theirs = await backend.adownload_files([own, source])
+                if ours.content is None and theirs.content:
+                    await backend.awrite(own, theirs.content.decode("utf-8"))
+            except (OSError, RuntimeError, ValueError) as exc:
+                logger.warning("compaction_history_not_carried", "A branch's history starts without its source's",
+                               thread_id=session_id, error_type=type(exc).__name__)
+        return await super()._aoffload_to_backend(backend, messages, session_id)
 
     async def awrap_model_call(self, request: Any, handler: Callable[[Any], Awaitable[Any]]) -> Any:
         state = request.state or {}

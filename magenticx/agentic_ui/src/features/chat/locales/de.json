@@ -339,6 +339,8 @@
     "forgetMemory": "Eine Erinnerung vergessen",
     "removedForGood": "endgültig aus dem Gedächtnis entfernt",
     "searchPastFor": "Frühere Chats durchsuchen nach",
+    "lookBack": "In diesem Chat zurückblicken",
+    "lookBackFor": "In diesem Chat zurückblicken nach",
     "searchPast": "Frühere Chats durchsuchen",
     "createNamedSkill": "Den Skill erstellen",
     "createSkill": "Einen Skill erstellen",
@@ -388,6 +390,8 @@
     "forgetMemory": "Eine Erinnerung vergessen",
     "searchPastFor": "Frühere Chats nach {{query}} durchsuchen",
     "searchPast": "Frühere Chats durchsuchen",
+    "lookBack": "In diesem Chat zurückblicken",
+    "lookBackFor": "In diesem Chat nach {{words}} zurückblicken",
     "createNamedSkill": "Den Skill {{name}} erstellen",
     "createSkill": "Einen Skill erstellen",
     "purpose": "Zweck",
@@ -500,6 +504,8 @@
     "remembered": "\"{{name}}\" gemerkt",
     "forgot": "\"{{name}}\" vergessen",
     "searchedPast": "Frühere Chats nach \"{{query}}\" durchsucht",
+    "lookedBack": "In diesem Chat zurückgeblickt",
+    "lookedBackFor": "In diesem Chat nach „{{words}}“ zurückgeblickt",
     "view": "{{name}} ansehen",
     "createdSkill": "Skill \"{{name}}\" erstellt",
     "handOff": "An den Subagent {{name}} übergeben",
@@ -922,6 +928,8 @@
     "reasonPlaceholder": "Falls du ablehnst: warum (optional)",
     "deny": "Ablehnen",
     "allow": "Erlauben",
+    "allowForChat": "Für diesen Chat erlauben",
+    "receiptForChat": "für diesen Chat",
     "aria": "Freigabe",
     "batchTitle": "{{count}} Aktionen brauchen dein OK",
     "sendFailed": "Senden fehlgeschlagen: {{error}}",
@@ -1178,6 +1186,7 @@
     "asked_one": "Hat Ihnen eine Frage gestellt",
     "asked_other": "Hat Ihnen {{count}} Fragen gestellt",
     "thoughtForTitle": "{{duration}} nachgedacht",
+    "thought": "Nachgedacht",
     "reasoning": "Überlegung"
   },
   "parts": {
@@ -1390,7 +1399,9 @@
   "runSettings": {
     "tooltip": "Freigaben · Shift+Tab wechselt",
     "approvals": "Freigaben",
-    "label": "Ausführungseinstellungen: {{mode}}"
+    "label": "Ausführungseinstellungen: {{mode}}",
+    "allowedInChat": "In diesem Chat erlaubt",
+    "takeBack": "Wieder nachfragen: {{tool}}"
   },
   "slash": {
     "aria": "Slash-Befehle",
@@ -1554,6 +1565,22 @@
     "received": "Hat eine Nachricht erhalten",
     "sent": "Hat eine Nachricht gesendet"
   },
+  "stepGroups": {
+    "read_one": "{{count}} Datei gelesen",
+    "read_other": "{{count}} Dateien gelesen",
+    "write_one": "{{count}} Datei geschrieben",
+    "write_other": "{{count}} Dateien geschrieben",
+    "edit_one": "{{count}} Datei bearbeitet",
+    "edit_other": "{{count}} Dateien bearbeitet",
+    "run_one": "{{count}} Befehl ausgeführt",
+    "run_other": "{{count}} Befehle ausgeführt",
+    "searchedFiles": "Dateien durchsucht",
+    "searchedWeb": "Im Web gesucht",
+    "searches_one": "{{count}} Suche",
+    "searches_other": "{{count}} Suchen",
+    "times_one": "{{count}} Mal",
+    "times_other": "{{count}} Mal"
+  },
   "workSummary": {
     "read_one": "{{count}} Datei gelesen",
     "read_other": "{{count}} Dateien gelesen",
@@ -1677,6 +1704,16 @@
         "title": "Noch nichts verwendet",
         "text": "Websites, Konnektoren und Gedächtnis, die der Agent nutzt, erscheinen hier."
       }
+    }
+  },
+  "lookBack": {
+    "nothingFound": "Dazu wurde weiter oben in diesem Chat nichts gefunden.",
+    "allInView": "Hier wurde noch nichts komprimiert: Der ganze Chat ist sichtbar.",
+    "who": {
+      "user": "Du",
+      "agent": "Der Agent",
+      "note": "Ein anderer Agent",
+      "tool": "Das Ergebnis einer Aktion"
     }
   },
   "onDemand": {

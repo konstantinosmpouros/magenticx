@@ -275,7 +275,7 @@ export function TimelineSequence({
 function PauseExpiredNote({ seconds }: { seconds: number }) {
   const { t } = useTranslation("chat");
   return (
-    <p className="mt-2 flex items-center gap-2 text-[13px] text-muted-foreground" data-testid="pause-expired">
+    <p className="flex items-center gap-2 text-[13px] text-muted-foreground" data-testid="pause-expired">
       <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden />
       {t("pauseExpired", { count: Math.max(1, Math.round(seconds / 60)) })}
     </p>

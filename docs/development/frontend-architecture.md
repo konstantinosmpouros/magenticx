@@ -28,6 +28,7 @@ src/
     private-pet.css                       #   a private chat's persona on the greeting pet: eye glances and face modes (§ The private personas)
     private.css                           #   the private chat's always-violet card
     avatar.css                            #   the avatar's space (§ The avatar)
+    answer.css                            #   the one gap between the parts of an answer, whatever they are
     agent-map.css  plan.css  subagent.css #   the agent map's tree; the plan checklist; the live border of running work
     login.css  welcome.css  brand-mark.css  #   the sign-in sky; the first-visit welcome; the soft-node mark
     motion.css                            #   Radix panels' open / close, mirrors shared/lib/motion/panels.ts
@@ -106,7 +107,7 @@ src/
                    #   presented `.md` in the canvas; absent on a share, so no canvas there —
                    #   the user bubble's CanvasEditChip, plan 44 Phase 4.3, opens through it too),
                    #   workedRow (the answer's "Worked for …" rows: which blocks share one, their
-                   #   time), cotTitle + workSummary (what a row says),
+                   #   time), cotTitle + workSummary (what a row says), stepGroups (its rows),
                    #   artifactRuns (consecutive presented files → one wrapping row of tiles),
                    #   thumbnailContext (the chat body's ThumbnailStore for the artifact tiles;
                    #   ChatBody provides it, null on a share),

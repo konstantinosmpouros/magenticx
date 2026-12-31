@@ -151,6 +151,9 @@ export type ResumeInferenceRunBody = {
   // replicating the single `decision`. The `decision` field stays as the
   // overall/legacy fallback.
   decisions?: ResumeActionDecision[];
+  // Also let the approved tool run without asking for the rest of the chat.
+  // Which tool it is the backend reads from the approval itself.
+  allowForChat?: boolean;
 };
 
 // Folder-internal: the resume body's wire shape, shared with a waiting task's
@@ -162,6 +165,7 @@ export const toResumeWireBody = (body: ResumeInferenceRunBody): Record<string, u
   reason: body.reason ?? null,
   value: body.value ?? null,
   decisions: body.decisions ?? null,
+  ...(body.allowForChat ? { allowForChat: true } : {}),
 });
 
 export async function resumeInferenceRun(

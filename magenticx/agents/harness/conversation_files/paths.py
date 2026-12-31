@@ -23,6 +23,9 @@ LARGE_TOOL_RESULTS_ROOT = "/large_tool_results"
 TOOL_IMAGES_ROOT = f"{LARGE_TOOL_RESULTS_ROOT}/images"
 TOOL_IMAGES_PREFIX = f"{TOOL_IMAGES_ROOT}/"
 CONVERSATION_HISTORY_ROOT = "/conversation_history"
+#: The pictures and recordings of messages a compaction folded away; ``look_back``
+#: names them and ``view_image`` opens them.
+HISTORY_MEDIA_PREFIX = f"{CONVERSATION_HISTORY_ROOT}/media/"
 #: The three routes this store backs. ``/conversation/input/`` sits inside the
 #: first, served from the bridge's attachments rather than the table.
 MOUNT_ROOTS = (CONVERSATION_ROOT, LARGE_TOOL_RESULTS_ROOT, CONVERSATION_HISTORY_ROOT)

@@ -8,6 +8,7 @@ import {
 
 import { i18n } from "@/shared/lib/i18n";
 
+import { isHistoryRead, LOOK_BACK_TOOL } from "./lookBack";
 import { mcpToolTitle } from "./mcpToolPresentation";
 import {
   asToolArgs,
@@ -173,8 +174,16 @@ const PRESENTERS: Record<string, (a: ToolArgs) => Omit<ApprovalSummary, "note">>
       : [],
   }),
   read_file: (a) => ({
-    title: titleFromArgs("read_file", a) ?? i18n.t("chat:approvalSummary.readFile"),
-    fields: pathField(str(a, "file_path")),
+    title: isHistoryRead("read_file", a)
+      ? i18n.t("chat:approvalSummary.lookBack")
+      : (titleFromArgs("read_file", a) ?? i18n.t("chat:approvalSummary.readFile")),
+    fields: isHistoryRead("read_file", a) ? [] : pathField(str(a, "file_path")),
+  }),
+  [LOOK_BACK_TOOL]: (a) => ({
+    title: str(a, "words")
+      ? i18n.t("chat:approvalSummary.lookBackFor", { words: quote(str(a, "words")) })
+      : i18n.t("chat:approvalSummary.lookBack"),
+    fields: [],
   }),
   view_image: (a) => ({
     title: titleFromArgs("view_image", a) ?? i18n.t("chat:approvalSummary.viewImage"),

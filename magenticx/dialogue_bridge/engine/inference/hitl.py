@@ -47,6 +47,8 @@ class ResumeOutcome(str, Enum):
     CONFLICTING_DECISION = "conflicting_decision"
     #: No interrupt id given, and every pending interrupt already has a decision.
     NOTHING_UNDECIDED = "nothing_undecided"
+    #: "Allow for this chat" on an approval that does not offer it.
+    NOT_OFFERED = "not_offered"
 
     @property
     def accepted(self) -> bool:
@@ -63,7 +65,41 @@ _DETAILS = {
     ResumeOutcome.UNKNOWN_INTERRUPT: "This approval is not pending on the run any more. Reload to see its current state.",
     ResumeOutcome.CONFLICTING_DECISION: "A different decision for this approval was already received.",
     ResumeOutcome.NOTHING_UNDECIDED: "Every pending approval on this run already has a decision.",
+    ResumeOutcome.NOT_OFFERED: "This action cannot be allowed for the whole chat.",
 }
+
+#: Opens the entry of an action's ``allowed_decisions`` that offers to allow its
+#: tool for the chat; the tool's key follows. Written by the agents service
+#: (``harness/tools/approval_policy.py``).
+CHAT_ALLOW_PREFIX = "allow_for_chat:"
+
+
+def offered_chat_allow(interrupt: Any) -> str | None:
+    """The key of the one tool a ``HITL_INTERRUPT`` value offers to allow for the chat.
+
+    None unless every action of the approval is that same tool and offers it: a
+    guarded tool, a question or an older agents service's approval offers nothing.
+    """
+    wrapped = interrupt.get("interrupt") if isinstance(interrupt, dict) else None
+    request = wrapped.get("value") if isinstance(wrapped, dict) else None
+    if not isinstance(request, dict):
+        return None
+    actions, configs = request.get("action_requests"), request.get("review_configs")
+    if not isinstance(actions, list) or not isinstance(configs, list) or len(actions) != len(configs):
+        return None
+    offered = {_offered_key(config) for config in configs}
+    return offered.pop() if len(offered) == 1 else None
+
+
+def _offered_key(config: Any) -> str | None:
+    """The key one action's review config offers, or None."""
+    decisions = config.get("allowed_decisions") if isinstance(config, dict) else None
+    keys = [
+        decision.removeprefix(CHAT_ALLOW_PREFIX)
+        for decision in (decisions if isinstance(decisions, list) else [])
+        if isinstance(decision, str) and decision.startswith(CHAT_ALLOW_PREFIX)
+    ]
+    return keys[0] or None if len(keys) == 1 else None
 
 # The fields that make up a decision (the interrupt id is the key, not a field).
 _DECISION_FIELDS = ("decision", "reason", "value", "decisions")

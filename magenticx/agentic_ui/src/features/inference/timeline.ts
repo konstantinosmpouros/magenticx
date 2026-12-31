@@ -331,6 +331,17 @@ function ensureThinking(session: Session, ts?: number): ThinkingBlock {
 }
 
 /**
+ * When a new thought of this block began, for its "Thought for 6s": once the
+ * step before it ended, else with the block itself. Its first piece comes only
+ * after the model has thought for a while, so that one's time would be short.
+ */
+function thoughtStart(thinking: ThinkingBlock): number | undefined {
+  const last = thinking.items.at(-1);
+  if (!last) return thinking.startedAt;
+  return last.kind === "thought" || last.kind === "tool" ? last.endedAt : undefined;
+}
+
+/**
  * A piece of thinking text. Inside a streaming thought (START seen, END not
  * yet) it grows that thought's one item, so the step fills in live as the
  * model writes it; otherwise — a thought sent whole — it is a step of its own.
@@ -340,15 +351,22 @@ function appendThought(session: Session, event: RawEvent): void {
   const thinking = ensureThinking(session, eventTimestamp(event));
   const blockIndex = fold.openThinkingIndex;
   const delta = String(event.delta ?? "");
+  const endedAt = eventEndTimestamp(event);
   const open = fold.openThought;
   if (open && open.item !== null && open.block === blockIndex) {
     const current = thinking.items[open.item];
     if (current?.kind === "thought") {
-      thinking.items[open.item] = { ...current, text: current.text + delta };
+      thinking.items[open.item] = { ...current, text: current.text + delta, endedAt: endedAt ?? current.endedAt };
       return;
     }
   }
-  const thought: TimelineThought = { kind: "thought", id: nextItemId(session), text: delta };
+  const thought: TimelineThought = {
+    kind: "thought",
+    id: nextItemId(session),
+    text: delta,
+    startedAt: thoughtStart(thinking) ?? eventTimestamp(event),
+    endedAt,
+  };
   thinking.items.push(thought);
   if (open && blockIndex !== null) {
     fold.openThought = { block: blockIndex, item: thinking.items.length - 1 };
@@ -1688,6 +1706,8 @@ function applySubagentInnerEvent(session: Session, key: string, inner: RawEvent)
       kind: "thought",
       id: nextItemId(session),
       text: String(inner.delta ?? ""),
+      startedAt: thoughtStart(thinking) ?? eventTimestamp(inner),
+      endedAt: eventEndTimestamp(inner),
     };
     thinking.items.push(thought);
     return;

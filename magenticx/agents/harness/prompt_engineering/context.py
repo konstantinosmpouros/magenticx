@@ -43,6 +43,8 @@ class PromptContext:
     #: The tool list is fixed and the rest is reached through ``use_tool``
     #: (plan 59): every agent built by ``build_deep_agent``.
     tools_on_demand: bool = False
+    #: ``look_back`` is attached: a user's conversation, a sub-agent's run in one included.
+    can_look_back: bool = False
     #: The sandbox is enabled, so ``execute`` exists.
     sandbox_enabled: bool = False
     #: This agent has sub-agents, so the "only the orchestrator presents"

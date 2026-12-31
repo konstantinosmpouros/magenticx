@@ -1,0 +1,37 @@
+/* The parts of an answer: texts, "Worked for …" rows, cards, tiles, charts,
+   reports, and the next messages of the same answer. Between any two of them
+   stands one visible gap, `--answer-gap`; no part carries an outer margin of
+   its own. Used by AgentRunTimeline, the agent map's transcript and ChatBody
+   (a message that goes on with the answer before it). */
+
+:root {
+  --answer-gap: 1.125rem;
+}
+
+.answer-parts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--answer-gap);
+}
+
+/* A line box is taller than its letters, which reads as extra gap. The first
+   and last lines of a text give that room back (1.6em lines, letters 1.36em
+   tall), so the gap is measured from the letters, as it is from a card's edge. */
+.answer-parts .chat-markdown > :is(p, ul, ol):first-child {
+  margin-top: -0.12em;
+}
+.answer-parts .chat-markdown > :is(p, ul, ol):last-child {
+  margin-bottom: -0.12em;
+}
+
+/* A sub-agent's card has no edge: its header's padding (0.375rem) is only room
+   to press, so the gap is measured from what the header shows. */
+.answer-parts [data-agent-card]:not([data-agent-card] *) {
+  margin-block: -0.375rem;
+}
+
+/* A closed row keeps the empty box of its content last. It shows nothing, so it
+   takes no room (the row's own `space-y-*` would give it some). */
+.answer-parts > * > [data-state="closed"]:empty:last-child {
+  margin-top: 0;
+}

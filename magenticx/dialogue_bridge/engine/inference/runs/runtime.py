@@ -8,6 +8,7 @@ from copy import deepcopy
 from typing import Any
 from core.settings import settings
 from engine.agents.connector_activity import ConnectorCall, connector_call
+from engine.inference.hitl import offered_chat_allow
 from engine.inference.output_capture import DOCUMENT_SUFFIX, OUTPUT_PREFIX, SOURCE_PATH_MAX_CHARS
 from schema.base import CONTEXT_PARTS
 from utils.pricing import call_cost_micros
@@ -239,6 +240,9 @@ class InferenceRunRuntime:
         # SUBAGENT_EVENT) while each /resume resolves exactly one interrupt —
         # a counter drifts upward and the run never finalises.
         self.pending_interrupt_ids: list[str] = []
+        # By interrupt id, the tool its approval offers to allow for the chat
+        # (None: it offers none). Kept after the answer, for a repeated request.
+        self.chat_allow_offers: dict[str, str | None] = {}
         # Per-run token usage, summed across every AI message (main + sub-agents,
         # across all resume legs). Deduped by message_id since a settled AI
         # message can surface both directly and wrapped in a SUBAGENT_EVENT.
@@ -430,6 +434,7 @@ class InferenceRunRuntime:
         token = str(raw_id) if raw_id is not None else f"anon-{self.next_seq}"
         if token not in self.pending_interrupt_ids:
             self.pending_interrupt_ids.append(token)
+        self.chat_allow_offers[token] = offered_chat_allow(value)
 
     def _register_presented_artifact(self, value: Any) -> None:
         """Record a PRESENT_ARTIFACT event's metadata, deduped by path.

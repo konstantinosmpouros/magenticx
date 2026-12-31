@@ -56,6 +56,7 @@
     "untitledChat": "Chat sin título",
     "voiceUnavailable": "El modo de voz no está disponible",
     "approvalModeFailed": "No se pudo cambiar el modo de aprobación",
+    "takeBackFailed": "No se pudo hacer que la herramienta vuelva a preguntar",
     "sessionExpired": "Sesión caducada",
     "sessionExpiredBody": "Vuelve a iniciar sesión para continuar.",
     "unknownAgent": "Agente desconocido",

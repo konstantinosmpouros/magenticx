@@ -47,6 +47,7 @@ from harness.middlewares.steering import INTERJECTION_DATA_KEY, INTERJECTION_SOU
 from harness.middlewares.summarization import COMPACTION_KEY
 from harness.middlewares.tool_metrics import TOOL_METRICS_KEY
 from harness.middlewares.usage_metrics import METRICS_KEY as USAGE_METRICS_KEY
+from harness.tools.builtins import LOOK_BACK_TOOL_NAME
 from harness.tools.charts import normalize_chart_payload
 from harness.tools.on_demand.names import (
     DISCOVER_TOOLS_NAME,
@@ -762,8 +763,9 @@ class AGUIStreamNormalizer:
                 and isinstance(block.get("text"), str) and block["text"] != note
             )
         # What the agent reads of its own tools is for the agent: the chat gets
-        # what was looked at (``discover_tools``' artifact), never a definition.
-        if not error and getattr(msg, "name", None) in (DISCOVER_TOOLS_NAME, LOAD_TOOLS_NAME):
+        # what was looked at (``discover_tools``' artifact), never a definition,
+        # and of the earlier conversation the quotes (``look_back``'s artifact).
+        if not error and getattr(msg, "name", None) in (DISCOVER_TOOLS_NAME, LOAD_TOOLS_NAME, LOOK_BACK_TOOL_NAME):
             output = json.dumps(artifact, ensure_ascii=False) if isinstance(artifact, dict) else ""
         self._add(out, self.emitter.tool_call_result(
             tool_call_id=call_id, thread_id=self.thread_id,

@@ -19,6 +19,9 @@ export type TimelineThought = {
   kind: "thought";
   id: string;
   text: string;
+  /** From the end of the step before it (else the block's start) to its last piece. */
+  startedAt?: number;
+  endedAt?: number;
 };
 
 // One action's resolved outcome inside a batched HITL interrupt. Index-aligned

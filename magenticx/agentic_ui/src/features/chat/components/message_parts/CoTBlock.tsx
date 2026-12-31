@@ -1,7 +1,7 @@
 import { i18n } from "@/shared/lib/i18n";
 import { useTranslation } from "react-i18next";
 import { formatNumber } from "@/shared/lib/i18n/format";
-import { type ComponentType, memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   Check,
@@ -22,7 +22,9 @@ import {
 } from "@/shared/ui/ai-elements/chain-of-thought";
 import { toolIconFor } from "@/shared/lib/consts";
 import { useMcpToolOriginOf } from "@/features/chat/lib/mcpToolOriginContext";
-import { mcpToolTitle } from "@/features/chat/lib/mcpToolPresentation";
+import { mcpToolName, mcpToolTitle } from "@/features/chat/lib/mcpToolPresentation";
+import { isHistoryRead, LOOK_BACK_TOOL } from "@/features/chat/lib/lookBack";
+import { stepGroups, type StepRow } from "@/features/chat/lib/stepGroups";
 import { isSubagentCheck } from "@/features/chat/lib/agentTalk";
 import { DISCOVER_TOOLS, foundSources, LOAD_TOOLS, loadedTools, lookTitle, subjectOrigin } from "@/features/chat/lib/onDemandTools";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/shared/ui/collapsible";
@@ -47,7 +49,8 @@ import {
 import { FadingLine } from "./FadingLine";
 import { ToolStepBody } from "./ToolCallViews";
 import { LoadedToolsView } from "./tool_views/OnDemandToolViews";
-import { ServerMark } from "./tool_views/ServerMark";
+import { ApprovedMark, STEP_TRIGGER, StepChevron, StepGroupRow, ThoughtRow } from "./StepRows";
+import { mcpStepIcon } from "./tool_views/mcpStepIcon";
 import { ExecutePanel, type ExecuteApprovalFace } from "./tool_views/ExecutePanel";
 import { StepErrorLine } from "./tool_views/StepErrorLine";
 import { useTaskName } from "@/features/chat/hooks/useTaskName";
@@ -71,8 +74,8 @@ import type {
 
 // The CoT (chain-of-thought) object: one collapsible thinking block rendering
 // its ordered items — thoughts, tool executions (carrying their own HITL
-// approval lifecycle), and resolved HITL records — ending in the Done sentinel
-// once the run is terminal.
+// approval lifecycle), and resolved HITL records. Opened, a finished thought is
+// one line and same-kind steps next to each other share a row (`stepGroups`).
 
 const toolDurationLabel = (tool: TimelineToolExecution): string | undefined => {
   if (typeof tool.startedAt !== "number" || typeof tool.endedAt !== "number") return undefined;
@@ -98,21 +101,11 @@ const PendingApprovalIcon = ({ className }: { className?: string }) => (
 // same step), or rejected (never ran).
 type ToolApprovalFace = ExecuteApprovalFace;
 
-/**
- * A settled MCP step's glyph: its server's own icon (the catalogue logo, else
- * the vendor site's icon through the bridge's proxy), so a column of steps
- * reads GitHub, Tavily, Exa at a glance.
- */
-const mcpStepIcon = (logo: string | null, site: string | null): ComponentType<{ className?: string }> => {
-  const StepMark = ({ className }: { className?: string }) => <ServerMark logo={logo} site={site} className={className} />;
-  return StepMark;
-};
-
 const toolStepIcon = (
   tool: TimelineToolExecution,
   face: ToolApprovalFace,
   args?: unknown,
-  mcpMark: ComponentType<{ className?: string }> | null = null,
+  mcpMark: ReturnType<typeof mcpStepIcon> | null = null,
 ) => {
   // Approval and failure outrank identity: a rejected `ls` must not read as a
   // successful one at a glance, so those states keep their own glyph.
@@ -122,12 +115,17 @@ const toolStepIcon = (
   // A settled call shows what it *did* where we have a glyph for it — a column
   // of identical wrenches gives the eye nothing to scan by.
   // A tool from an MCP server carries its server's mark.
-  if (tool.state === "output-available") return mcpMark ?? (toolIconFor(tool.name, asToolArgs(args)) ?? Wrench);
+  if (tool.state === "output-available") {
+    const name = isHistoryRead(tool.name, args) ? LOOK_BACK_TOOL : tool.name;
+    return mcpMark ?? (toolIconFor(name, asToolArgs(args)) ?? Wrench);
+  }
   return RunningToolIcon;
 };
 
 /** Tools whose step is its row alone: a read is told by its title (a failed one adds its error line). */
-const TITLE_ONLY_TOOLS = new Set(["read_file", "user_guide"]);
+const TITLE_ONLY_TOOLS = new Set([
+  "read_file", "user_guide", "forget", "cancel_async_task", "check_subagent", "check_session",
+]);
 
 /** A failed step keeps its own design; only its glyph turns red. */
 const FailedToolIcon = ({ className }: { className?: string }) => (
@@ -146,11 +144,29 @@ const argText = (args: unknown, key: string): string => {
  * gated call looks exactly like the same tool's step: the decision is the
  * composer's approval card's; the row only carries "Needs approval". A sandbox
  * run is its row and the command panel under it.
+ *
+ * `place`: a `row` of the opened chain of thought has an arrow when it opens
+ * and no line to the next; `nested` is one listed inside a group, so without an
+ * icon or its server's name. Left out (the live peek, Deep research's activity)
+ * it is a plain step joined to the next one. `sole`: the block holds nothing
+ * else, so once it is finished it starts open.
  */
 export const TimelineToolItem = memo(
-  ({ tool, runId, isLast }: { tool: TimelineToolExecution; runId: string; isLast: boolean }) => {
+  ({
+    tool,
+    runId,
+    isLast = true,
+    place,
+    sole = false,
+  }: {
+    tool: TimelineToolExecution;
+    runId: string;
+    isLast?: boolean;
+    place?: "row" | "nested";
+    sole?: boolean;
+  }) => {
     const { t } = useTranslation("chat");
-    const [open, setOpen] = useState(false);
+    const [choice, setChoice] = useState<boolean | null>(null);
     const hitl = useHitl();
     const args = useMemo(() => parseToolArgs(tool.argsText), [tool.argsText]);
     const duration = toolDurationLabel(tool);
@@ -192,8 +208,11 @@ export const TimelineToolItem = memo(
       : tool.name === REVIEW_SUGGESTIONS_TOOL
         ? reviewSuggestionsTitle(args, tool)
         : mcpOrigin
-          ? mcpToolTitle(mcpOrigin.tool, mcpOrigin.serverName)
-          : toolTitle(tool.name, args);
+          ? (place === "nested" && mcpToolName(mcpOrigin.tool, mcpOrigin.serverName)) ||
+            mcpToolTitle(mcpOrigin.tool, mcpOrigin.serverName)
+          : place === "nested" && isMcp
+            ? mcpToolName(tool.name)
+            : toolTitle(tool.name, args);
     const liveTitle = streaming ? streamingToolTitle(tool.name, tool.argsText) : null;
     if (liveTitle) title = liveTitle;
     else if (taskName) {
@@ -229,7 +248,9 @@ export const TimelineToolItem = memo(
           ? "decision-sent"
           : "pending"
         : approval.status;
-    const icon = failed && !face ? FailedToolIcon : toolStepIcon(tool, face, args, mcpMark);
+    const icon =
+      place === "nested" ? null : failed && !face ? FailedToolIcon : toolStepIcon(tool, face, args, mcpMark);
+    const joined = { hideConnector: isLast || Boolean(place), className: place === "nested" ? "text-[13px]" : "text-sm" };
     // A refusal is no error: "Rejected" says it, and opened, whose choice it was.
     const errorLine = face === "rejected" ? null : (
       <StepErrorLine tool={tool} args={args} title={title} isMcp={isMcp} serverName={mcpOrigin?.serverName} />
@@ -245,7 +266,7 @@ export const TimelineToolItem = memo(
       ) : null;
 
     const row = (
-      <span className="flex max-w-full items-center gap-2">
+      <span className="flex min-w-0 max-w-full items-center gap-2">
         <span className="truncate font-medium" title={titleHint}>
           {title}
         </span>
@@ -258,10 +279,7 @@ export const TimelineToolItem = memo(
         ) : face === "decision-sent" ? (
           <span className="shrink-0 text-muted-foreground text-xs">{t("cot.decisionSent")}</span>
         ) : face === "approved" ? (
-          <span className="flex shrink-0 items-center gap-1 text-success text-xs font-medium">
-            <Check className="size-3" />
-            {t("cot.approved")}
-          </span>
+          <ApprovedMark />
         ) : face === "rejected" ? (
           <span className="shrink-0 text-destructive text-xs font-medium">{t("cot.rejected")}</span>
         ) : null}
@@ -273,7 +291,7 @@ export const TimelineToolItem = memo(
     // connector runs on like every other step's.
     if (tool.name === "execute") {
       return (
-        <ChainOfThoughtStep hideConnector={isLast} className="text-sm">
+        <ChainOfThoughtStep icon={place === "nested" ? null : undefined} {...joined}>
           <ExecutePanel tool={tool} args={asToolArgs(liveArgs ?? args)} face={face} duration={duration ?? null} />
         </ChainOfThoughtStep>
       );
@@ -282,7 +300,7 @@ export const TimelineToolItem = memo(
     // The tools it got ready, by name, under the row: nothing more to open.
     if (tool.name === LOAD_TOOLS) {
       return (
-        <ChainOfThoughtStep icon={icon} hideConnector={isLast} className="text-sm" label={row}>
+        <ChainOfThoughtStep icon={icon} {...joined} label={row}>
           {errorLine}
           <LoadedToolsView tools={loadedTools(args, originOf)} />
         </ChainOfThoughtStep>
@@ -290,28 +308,31 @@ export const TimelineToolItem = memo(
     }
 
     // One service looked at is told by its row; several open to a line of marks.
-    if ((TITLE_ONLY_TOOLS.has(tool.name) || (tool.name === DISCOVER_TOOLS && found.length < 2)) && !approval) {
+    // An older chat's look back found no quotes to open to.
+    const titleOnly =
+      TITLE_ONLY_TOOLS.has(tool.name) ||
+      isHistoryRead(tool.name, args) ||
+      (tool.name === DISCOVER_TOOLS && found.length < 2);
+    if (titleOnly && face !== "rejected") {
       return (
-        <ChainOfThoughtStep icon={icon} hideConnector={isLast} className="text-sm" label={row}>
+        <ChainOfThoughtStep icon={icon} {...joined} label={row}>
           {errorLine}
         </ChainOfThoughtStep>
       );
     }
 
     // Arguments still arriving show live, without waiting for a click.
-    const shown = open || streaming;
+    const finished = tool.state === "output-available" || tool.state === "output-error";
+    const shown = (choice ?? (sole && finished)) || streaming;
     return (
-      <Collapsible open={shown} onOpenChange={setOpen}>
+      <Collapsible open={shown} onOpenChange={setChoice}>
         <ChainOfThoughtStep
           icon={icon}
-          hideConnector={isLast}
-          className="text-sm"
+          {...joined}
           label={
-            <CollapsibleTrigger
-              className="flex w-full items-center gap-2 text-left transition-colors hover:text-foreground"
-              aria-label={t("cot.toggleDetails", { title })}
-            >
+            <CollapsibleTrigger className={STEP_TRIGGER} aria-label={t("cot.toggleDetails", { title })}>
               {row}
+              {place ? <StepChevron open={shown} /> : null}
             </CollapsibleTrigger>
           }
         >
@@ -338,11 +359,9 @@ const TimelineHitlItem = memo(
   ({
     approval,
     runId,
-    isLast,
   }: {
     approval: TimelineHitlApproval;
     runId: string;
-    isLast: boolean;
   }) => {
     const { t } = useTranslation("chat");
     const [open, setOpen] = useState(false);
@@ -374,7 +393,7 @@ const TimelineHitlItem = memo(
       <Collapsible open={open} onOpenChange={setOpen}>
         <ChainOfThoughtStep
           icon={rejected ? ShieldX : Check}
-          hideConnector={isLast}
+          hideConnector
           className={cn("text-sm", rejected ? "text-destructive" : "text-success")}
           label={
             <CollapsibleTrigger
@@ -479,13 +498,11 @@ const TimelineAskUserItem = memo(
     approval,
     questions,
     runId,
-    isLast,
     soleItem,
   }: {
     approval: TimelineHitlApproval;
     questions: AskUserQuestion[];
     runId: string;
-    isLast: boolean;
     // The block holds nothing else: open on the answers straight away.
     soleItem: boolean;
   }) => {
@@ -508,7 +525,7 @@ const TimelineAskUserItem = memo(
       <Collapsible open={expanded} onOpenChange={setOpen}>
         <ChainOfThoughtStep
           icon={MessageCircleQuestion}
-          hideConnector={isLast}
+          hideConnector
           className={cn("text-sm", skipped ? "text-muted-foreground" : "text-primary")}
           label={
             <CollapsibleTrigger
@@ -548,11 +565,9 @@ TimelineAskUserItem.displayName = "TimelineAskUserItem";
 const TimelineDelegationItem = memo(
   ({
     item,
-    isLast,
     onOpen,
   }: {
     item: TimelineDelegation;
-    isLast: boolean;
     onOpen?: (taskId: string) => void;
   }) => {
     const { t } = useTranslation("chat");
@@ -560,7 +575,7 @@ const TimelineDelegationItem = memo(
     return (
       <ChainOfThoughtStep
         icon={Network}
-        hideConnector={isLast}
+        hideConnector
         className="text-sm"
         label={
           onOpen ? (
@@ -638,6 +653,7 @@ export const CoTBlock = memo(
           : null,
       [isLiveActive, block.items, mcpOriginOf],
     );
+    const rows = useMemo(() => (open ? stepGroups(block.items, mcpOriginOf) : []), [open, block.items, mcpOriginOf]);
     const awaitingApproval = block.items.some(
       (item) =>
         (item.kind === "hitl" && item.status === "pending") ||
@@ -659,16 +675,14 @@ export const CoTBlock = memo(
       : 0;
     if (!block.items.length && !ended && !isLiveActive) return null;
 
-    // One step, drawn the same in the open block and in the collapsed peek.
-    const renderItem = (item: (typeof block.items)[number], index: number, inPeek = false) => {
-      const isLastItem = index === block.items.length - 1;
-      const isLastRendered = inPeek || isLastItem;
+    // One step in full: a row of the open block, or the collapsed peek.
+    const renderItem = (item: (typeof block.items)[number], inPeek = false) => {
       if (item.kind === "thought") {
         return (
           <ChainOfThoughtStep
             key={item.id}
-            status={isLiveActive && isLastItem ? "active" : "complete"}
-            hideConnector={isLastRendered}
+            status={isLiveActive ? "active" : "complete"}
+            hideConnector
             className="text-sm"
           >
             <MarkdownRenderer
@@ -685,7 +699,13 @@ export const CoTBlock = memo(
       }
       if (item.kind === "tool") {
         return (
-          <TimelineToolItem key={item.id} tool={item} runId={runId} isLast={isLastRendered} />
+          <TimelineToolItem
+            key={item.id}
+            tool={item}
+            runId={runId}
+            place={inPeek ? undefined : "row"}
+            sole={!inPeek && block.items.length === 1}
+          />
         );
       }
       if (item.kind === "delegation") {
@@ -693,7 +713,6 @@ export const CoTBlock = memo(
           <TimelineDelegationItem
             key={item.id}
             item={item}
-            isLast={isLastRendered}
             onOpen={onOpenDelegation}
           />
         );
@@ -705,7 +724,6 @@ export const CoTBlock = memo(
             approval={item}
             questions={item.questions}
             runId={runId}
-            isLast={isLastRendered}
             soleItem={askedOnly}
           />
         );
@@ -715,8 +733,25 @@ export const CoTBlock = memo(
           key={item.id}
           approval={item}
           runId={runId}
-          isLast={isLastRendered}
         />
+      );
+    };
+    const renderRow = (row: StepRow, index: number) => {
+      if (row.kind === "group") {
+        return (
+          <StepGroupRow key={row.id} group={row} sole={rows.length === 1}>
+            {row.steps.map((step) => (
+              <TimelineToolItem key={step.id} tool={step} runId={runId} place="nested" />
+            ))}
+          </StepGroupRow>
+        );
+      }
+      // A thought is one line, unless it is still being written or is all there is to read.
+      const inFull = rows.length === 1 || (isLiveActive && index === rows.length - 1);
+      return row.kind === "thought" && !inFull ? (
+        <ThoughtRow key={row.item.id} thought={row.item} />
+      ) : (
+        renderItem(row.item)
       );
     };
     // A running block, collapsed, shows its newest step under its header.
@@ -774,11 +809,11 @@ export const CoTBlock = memo(
           )}
         </ChainOfThoughtHeader>
         <ChainOfThoughtPeek stepKey={peekItem ? peekItem.id : null}>
-          {peekItem ? renderItem(peekItem, lastIndex, true) : null}
+          {peekItem ? renderItem(peekItem, true) : null}
         </ChainOfThoughtPeek>
-        <ChainOfThoughtContent className="space-y-5">
+        <ChainOfThoughtContent className="space-y-3">
           {/* Only what was really done, one under the other: no closing "Done" row. */}
-          {block.items.map((item, index) => renderItem(item, index))}
+          {rows.map(renderRow)}
         </ChainOfThoughtContent>
       </ChainOfThought>
     );

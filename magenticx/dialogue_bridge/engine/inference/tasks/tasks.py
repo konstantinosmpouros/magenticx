@@ -47,6 +47,8 @@ from core.settings import settings
 from engine.agents.connector_activity import calls_in, record_activity
 from schema import ActiveConversationsOut, OutboxItem, TaskOut, TaskResumeIn, TaskStatusEntry
 from engine.inference.channel import publish_task_frame
+from engine.inference.chat_allows import allow_tool, take_back_tool
+from engine.inference.hitl import ResumeOutcome, offered_chat_allow
 from engine.inference.runs.runtime import append_coalesced, truncate_tool_result
 from engine.inference.runs.decisions import hitl_resolved_value, overall_hitl_decision
 from utils.pricing import call_cost_micros
@@ -575,10 +577,41 @@ def _resume_value(payload: TaskResumeIn) -> dict[str, Any]:
     }
 
 
+async def _offered_by_task(task_id: str, interrupt_id: str) -> str | None:
+    """The key of the tool a task's approval offers to allow for the chat, from the task's own events."""
+    for event in reversed(await capture_task_events(task_id)):
+        value = event.get("value")
+        interrupt = value.get("interrupt") if isinstance(value, dict) else None
+        if event.get("name") == "HITL_INTERRUPT" and isinstance(interrupt, dict) and interrupt.get("id") == interrupt_id:
+            return offered_chat_allow(value)
+    return None
+
+
+async def _resume_allowing_tool(
+    db: AsyncSession, user_id: str, task_id: str, interrupt_id: str, body: dict[str, Any]
+) -> TaskOut:
+    """Approve a task's paused calls and allow their tool for the task's conversation."""
+    conversation_id = (await _authorised_task(db, user_id, task_id)).conversation_id
+    key = await _offered_by_task(task_id, interrupt_id)
+    if key is None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=ResumeOutcome.NOT_OFFERED.detail)
+    added = await allow_tool(db, user_id, conversation_id, key)
+    try:
+        return await _task_action(db, user_id, task_id, "/resume", body)
+    except HTTPException:
+        if added:
+            await take_back_tool(db, user_id, conversation_id, key)
+        raise
+
+
 async def resume_task_for_user(db: AsyncSession, user_id: str, task_id: str, payload: TaskResumeIn) -> TaskOut:
     """An approval decision for a ``waiting`` task (plan 41 §3.8)."""
     resume_item = _resume_value(payload)
-    task = await _task_action(db, user_id, task_id, "/resume", {"decisions": {payload.interruptId: resume_item}})
+    body = {"decisions": {payload.interruptId: resume_item}}
+    if payload.allowForChat:
+        task = await _resume_allowing_tool(db, user_id, task_id, str(payload.interruptId), body)
+    else:
+        task = await _task_action(db, user_id, task_id, "/resume", body)
     # The same resolved marker a run's log gets (inference_runs), written into
     # the task's own event stream: without it the drill-down keeps showing the
     # gated tool as "Needs approval" after the task resumed and even settled.

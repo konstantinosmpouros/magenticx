@@ -152,6 +152,11 @@ class InferenceRunManager(RunLegs):
             event.set()
         return outcome
 
+    def offered_chat_allow(self, run_id: str, interrupt_id: str) -> str | None:
+        """The key of the tool this approval of a live run offers to allow for the chat, or None."""
+        runtime = self._runtimes.get(run_id)
+        return runtime.chat_allow_offers.get(interrupt_id) if runtime is not None else None
+
     def has_live_task(self, run_id: str) -> bool:
         task = self._tasks.get(run_id)
         return bool(task and not task.done())

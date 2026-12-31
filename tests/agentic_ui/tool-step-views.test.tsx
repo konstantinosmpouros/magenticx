@@ -43,7 +43,11 @@ const block = (...items: ThinkingBlock["items"]): ThinkingBlock => ({ kind: "thi
 const renderBlock = (items: ThinkingBlock["items"], { open = true, live = false } = {}) =>
   render(<CoTBlock block={block(...items)} runId="run-1" isLiveActive={live} open={open} onOpenChange={() => {}} />);
 
-const expand = (title: string) => fireEvent.click(screen.getByRole("button", { name: `Toggle ${title} details` }));
+const expand = (title: string) => {
+  const trigger = screen.getByRole("button", { name: `Toggle ${title} details` });
+  // A block's only step starts open.
+  if (trigger.getAttribute("aria-expanded") !== "true") fireEvent.click(trigger);
+};
 
 /** No step may show a JSON dump or the old PARAMETERS / RESULT panes. */
 const expectNoJson = (container: HTMLElement) => {
@@ -236,6 +240,8 @@ describe("the step views", () => {
         approval: { kind: "hitl", id: "i1", threadId: "t", status: "pending", content: {} },
       } as Partial<TimelineToolExecution>),
     ]);
+    // The one that went through is a folded row; opened, its panel.
+    fireEvent.click(screen.getByRole("button", { name: "Ran 1 command Check the repo" }));
     expect(screen.queryByText("Success")).not.toBeInTheDocument();
     expect(screen.getByText("Needs approval")).toBeInTheDocument();
     expect(screen.getAllByText("git")).toHaveLength(2);

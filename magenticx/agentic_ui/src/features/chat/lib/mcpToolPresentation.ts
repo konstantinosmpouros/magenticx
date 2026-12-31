@@ -55,6 +55,9 @@ export const mcpToolTitle = (name: string, serverId?: string): string => {
 /** The tool alone, in words: `search_threads` → `Search threads`. */
 export const mcpToolName = (name: string, serverId?: string): string => splitToolName(name, serverId).tool;
 
+/** The server a tool's name carries: `tavily__tavily_search` → `Tavily`; empty when it carries none. */
+export const mcpServerOf = (name: string): string => splitToolName(name).server;
+
 const splitToolName = (name: string, serverId?: string): { server: string; tool: string } => {
   let server = serverId ?? "";
   let tool = name;

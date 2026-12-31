@@ -56,6 +56,7 @@
     "untitledChat": "Unbenannter Chat",
     "voiceUnavailable": "Sprachmodus ist nicht verfügbar",
     "approvalModeFailed": "Freigabemodus konnte nicht gewechselt werden",
+    "takeBackFailed": "Das Tool fragt noch nicht wieder nach",
     "sessionExpired": "Sitzung abgelaufen",
     "sessionExpiredBody": "Bitte melde dich erneut an, um fortzufahren.",
     "unknownAgent": "Unbekannter Agent",

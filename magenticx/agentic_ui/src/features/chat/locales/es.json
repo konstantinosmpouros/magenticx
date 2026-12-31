@@ -343,6 +343,8 @@
     "forgetMemory": "Olvidar un recuerdo",
     "removedForGood": "se borra de la memoria para siempre",
     "searchPastFor": "Buscar en tus chats anteriores",
+    "lookBack": "Mirar atrás en este chat",
+    "lookBackFor": "Mirar atrás en este chat:",
     "searchPast": "Buscar en tus chats anteriores",
     "createNamedSkill": "Crear la habilidad",
     "createSkill": "Crear una habilidad",
@@ -396,6 +398,8 @@
     "forgetMemory": "Olvidar un recuerdo",
     "searchPastFor": "Buscar {{query}} en chats anteriores",
     "searchPast": "Buscar en chats anteriores",
+    "lookBack": "Mirar atrás en este chat",
+    "lookBackFor": "Mirar atrás en este chat: {{words}}",
     "createNamedSkill": "Crear la habilidad {{name}}",
     "createSkill": "Crear una habilidad",
     "purpose": "Propósito",
@@ -508,6 +512,8 @@
     "remembered": "Ha recordado \"{{name}}\"",
     "forgot": "Ha olvidado \"{{name}}\"",
     "searchedPast": "Ha buscado \"{{query}}\" en chats anteriores",
+    "lookedBack": "Ha mirado atrás en este chat",
+    "lookedBackFor": "Ha mirado atrás en este chat: «{{words}}»",
     "view": "Ver {{name}}",
     "createdSkill": "Ha creado la habilidad \"{{name}}\"",
     "handOff": "Pasar al subagente {{name}}",
@@ -954,6 +960,8 @@
     "reasonPlaceholder": "Si lo deniegas: por qué (opcional)",
     "deny": "Denegar",
     "allow": "Permitir",
+    "allowForChat": "Permitir en este chat",
+    "receiptForChat": "en este chat",
     "aria": "Aprobación",
     "batchTitle": "{{count}} acciones necesitan tu visto bueno",
     "sendFailed": "No se ha podido enviar: {{error}}",
@@ -1220,6 +1228,7 @@
     "asked_many": "Te ha hecho {{count}} preguntas",
     "asked_other": "Te ha hecho {{count}} preguntas",
     "thoughtForTitle": "Ha pensado durante {{duration}}",
+    "thought": "Ha pensado",
     "reasoning": "Razonamiento"
   },
   "parts": {
@@ -1439,7 +1448,9 @@
   "runSettings": {
     "tooltip": "Aprobaciones · Shift+Tab para cambiar",
     "approvals": "Aprobaciones",
-    "label": "Ajustes de ejecución: {{mode}}"
+    "label": "Ajustes de ejecución: {{mode}}",
+    "allowedInChat": "Permitido en este chat",
+    "takeBack": "Volver a preguntar: {{tool}}"
   },
   "slash": {
     "aria": "Comandos de barra",
@@ -1608,6 +1619,28 @@
     "received": "Recibió un mensaje",
     "sent": "Envió un mensaje"
   },
+  "stepGroups": {
+    "read_one": "Ha leído {{count}} archivo",
+    "read_many": "Ha leído {{count}} archivos",
+    "read_other": "Ha leído {{count}} archivos",
+    "write_one": "Ha escrito {{count}} archivo",
+    "write_many": "Ha escrito {{count}} archivos",
+    "write_other": "Ha escrito {{count}} archivos",
+    "edit_one": "Ha editado {{count}} archivo",
+    "edit_many": "Ha editado {{count}} archivos",
+    "edit_other": "Ha editado {{count}} archivos",
+    "run_one": "Ha ejecutado {{count}} comando",
+    "run_many": "Ha ejecutado {{count}} comandos",
+    "run_other": "Ha ejecutado {{count}} comandos",
+    "searchedFiles": "Ha buscado en archivos",
+    "searchedWeb": "Ha buscado en la web",
+    "searches_one": "{{count}} búsqueda",
+    "searches_many": "{{count}} búsquedas",
+    "searches_other": "{{count}} búsquedas",
+    "times_one": "{{count}} vez",
+    "times_many": "{{count}} veces",
+    "times_other": "{{count}} veces"
+  },
   "workSummary": {
     "read_one": "{{count}} archivo leído",
     "read_many": "{{count}} archivos leídos",
@@ -1755,6 +1788,16 @@
         "title": "Aún no se ha usado nada",
         "text": "Los sitios, conectores y la memoria que use el agente aparecerán aquí."
       }
+    }
+  },
+  "lookBack": {
+    "nothingFound": "No se ha encontrado nada al respecto antes en este chat.",
+    "allInView": "Aquí aún no se ha compactado nada: todo el chat está a la vista.",
+    "who": {
+      "user": "Tú",
+      "agent": "El agente",
+      "note": "Otro agente",
+      "tool": "El resultado de una acción"
     }
   },
   "onDemand": {

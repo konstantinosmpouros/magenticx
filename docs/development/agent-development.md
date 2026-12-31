@@ -620,6 +620,7 @@ harness/prompt_engineering/
     ├── documents_prompt.py      a canvas document, a file or the chat; editing a document (plan 44)
     ├── citations_prompt.py      citing the [src:ID] ids a search tool returns (plan 42)
     ├── on_demand_prompt.py      the tools the model does not see: discover, load, use (plan 59)
+    ├── look_back_prompt.py      when to go back to what a compaction folded, and when not
     ├── efficiency_prompt.py     write, measure once, fix with edit_file; a target is a target
     ├── progress_prompt.py       one sentence before the work, the whole result after it, hardly anything between
     ├── platform_prompt.py       the app the user is in: its pages, and what the mobile app lacks
@@ -642,7 +643,9 @@ Order is fixed in the composer, not at call sites:
    steps; files are named as the user knows them
 4. the platform verbs, the sandbox and background delegation
 5. documents, files and the chat — the format the user names decides (plan 44)
-6. citations (`has_source_tools`)
+6. citations (`has_source_tools`), then the tools looked up on demand and going
+   back to what was compacted (`can_look_back`; the text never changes, so the
+   first compaction does not cost the cached prompt)
 7. efficient file work
 8. when to write between tool calls — one sentence before the work, then the
    answer; in between only a different kind of work or a hand-off to a sub-agent

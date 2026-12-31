@@ -100,8 +100,8 @@ export function ToolList({
               ? t("tools.rowOnForAgent", { name: row.name })
               : t("tools.rowOffForAgent", { name: row.name })
           }
-          groupLabel={(state) =>
-            state === "on"
+          groupLabel={(allOn) =>
+            allOn
               ? t("tools.switchAllOff", { name: group.name })
               : t("tools.switchAllOn", { name: group.name })
           }

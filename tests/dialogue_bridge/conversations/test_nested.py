@@ -127,9 +127,10 @@ async def _history(session_factory, user, conversation_id: str, answer_id: str) 
 
 
 async def test_it_opens_under_its_parent_and_is_kept(parent, btw, copied, session_factory, seeded_user):
-    main = await parent()
+    main = await parent(allowed_tools=["execute"])
     child_id, _ = await btw(main["id"], main["answered"])
     child = await _get(session_factory, child_id)
+    assert child.allowed_tools is None  # allowed for the parent's chat alone
     assert (child.nested_parent_id, child.nested_message_id) == (main["id"], main["answered"])
     assert (child.is_private, child.approval_mode, child.forked_parent_id) == (False, "autopilot", None)
     assert copied == [("files", main["id"], child_id, "thread-1", [main["answered"]]), ("sources", main["id"], child_id)]

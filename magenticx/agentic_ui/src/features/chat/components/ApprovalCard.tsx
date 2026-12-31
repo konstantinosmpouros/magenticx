@@ -23,6 +23,7 @@ import {
   presentApprovalActions,
 } from "@/features/chat/lib/approvalActions";
 import type { McpToolOriginOf } from "@/features/chat/lib/mcpToolDirectory";
+import { canAllowForChat } from "@/features/inference/hitl";
 import { useRunBlockedReason } from "@/features/chat/lib/runBlockContext";
 
 type ApprovalCardProps = {
@@ -30,6 +31,11 @@ type ApprovalCardProps = {
   // One decision per action_request, in order. A single-action interrupt sends
   // a one-element list; a batched interrupt sends one entry per gated tool call.
   onResolve: (decisions: HitlActionDecision[]) => Promise<void>;
+  /**
+   * Allow every call and let their tool run without asking for the rest of the
+   * chat. Without it (the builder's Try it) the card never offers that.
+   */
+  onAllowForChat?: (decisions: HitlActionDecision[]) => Promise<void>;
   /** Interrupts waiting in this chat, this one included: "1 of 3 waiting". */
   pendingCount?: number;
   /** The chat is on Autopilot: these calls were asked before the switch. */
@@ -54,7 +60,7 @@ type ApprovalCardProps = {
 };
 
 type Receipt = { kind: "approved" | "rejected"; text: string; detail?: string };
-type BusyKind = "approve" | "reject" | "send";
+type BusyKind = "approve" | "reject" | "send" | "chat";
 /** The last decision sent, kept so a failed send can be tried again as it was. */
 type Sent = { resolved: HitlActionDecision[]; busy: BusyKind; receipt: Receipt };
 
@@ -83,12 +89,16 @@ const focusIfLost = (node: HTMLElement | null) => {
  * sends at once. "Allow all" is
  * offered only once the chat is on Autopilot (plan 39), as an explicit click.
  *
+ * "Allow for this chat" stands between them when the backend offers it: one call,
+ * or several of the same tool with none decided yet.
+ *
  * The approval mode itself is set only from the composer (its chip), never here.
  * Key it by the interrupt id, so a new interrupt starts a fresh card.
  */
 export function ApprovalCard({
   interrupt,
   onResolve,
+  onAllowForChat,
   pendingCount = 1,
   autopilot = false,
   originOf,
@@ -106,6 +116,7 @@ export function ApprovalCard({
   );
   const batch = actions.length > 1;
   const total = actions.length;
+  const offersChat = Boolean(onAllowForChat) && canAllowForChat(interrupt.content);
 
   const [busy, setBusy] = useState<BusyKind | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -129,7 +140,7 @@ export function ApprovalCard({
     setBusy(next.busy);
     setError(null);
     try {
-      await onResolve(next.resolved);
+      await (next.busy === "chat" && onAllowForChat ? onAllowForChat : onResolve)(next.resolved);
       setReceipt(next.receipt);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : t("approval.sendDecisionFailed"));
@@ -211,6 +222,18 @@ export function ApprovalCard({
       receipt: { kind: "approved", text: t("approval.receiptAll", { count: total }) },
     });
 
+  // ---- for the whole chat ----
+  const allowForChat = () =>
+    void send({
+      resolved: actions.map(() => ({ decision: "approve" as const })),
+      busy: "chat",
+      receipt: {
+        kind: "approved",
+        text: batch ? t("approval.receiptAll", { count: total }) : approvalSentence(single),
+        detail: t("approval.receiptForChat"),
+      },
+    });
+
   // What this card shows once decided: its own receipt, else — sent from an
   // earlier mount of it — a neutral one.
   const shown = receipt ?? (sent ? { kind: "sent" as const, text: batch ? t("approval.receiptCount", { count: total }) : approvalSentence(single) } : null);
@@ -219,10 +242,26 @@ export function ApprovalCard({
   const queued = !batch && pendingCount > 1 ? t("approval.queued", { count: pendingCount }) : undefined;
   const askerLine = asker ? <ApprovalAsker name={asker.name} task={asker.task} /> : null;
 
+  // A row of its own above the other two on a card too narrow for all three.
+  const chatButton = offersChat ? (
+    <Button
+      type="button"
+      variant="outline"
+      onClick={allowForChat}
+      disabled={disabled}
+      className="h-9 shrink-0 gap-1.5 rounded-full border-primary/60 bg-primary/10 px-4 text-[13px] font-semibold text-primary hover:bg-primary/15 hover:text-primary [@container(max-width:42rem)]:order-first [@container(max-width:42rem)]:col-span-2 [@container(max-width:42rem)]:w-full"
+    >
+      {busy === "chat" ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
+      {t("approval.allowForChat")}
+    </Button>
+  ) : null;
+
   // One call's Deny / Allow: beside the ask when the card is wide enough, two
   // equal halves below it when not. The card's own width decides (a container
   // query), not the screen's: it is narrow in the builder's Try it panel and in
-  // a task's side panel too.
+  // a task's side panel too. With the chat's button it takes a wider card.
+  const beside = offersChat ? "[@container(min-width:42rem)]:flex" : "[@container(min-width:30rem)]:flex";
+  const below = offersChat ? "[@container(min-width:42rem)]:hidden" : "[@container(min-width:30rem)]:hidden";
   const singleButtons = (
     <>
       <Button
@@ -230,11 +269,15 @@ export function ApprovalCard({
         variant="ghost"
         onClick={rejectSingle}
         disabled={disabled}
-        className="h-9 shrink-0 gap-1.5 rounded-full px-3.5 text-[13px] font-medium text-muted-foreground hover:text-destructive [@container(max-width:30rem)]:bg-muted/60"
+        className={cn(
+          "h-9 shrink-0 gap-1.5 rounded-full px-3.5 text-[13px] font-medium text-muted-foreground hover:text-destructive",
+          offersChat ? "[@container(max-width:42rem)]:bg-muted/60" : "[@container(max-width:30rem)]:bg-muted/60",
+        )}
       >
         {busy === "reject" ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
         {t("approval.deny")}
       </Button>
+      {chatButton}
       <Button
         type="button"
         onClick={approveSingle}
@@ -283,7 +326,7 @@ export function ApprovalCard({
                 <ApprovalMeta action={single} extra={queued} />
               </div>
             </div>
-            <div className="hidden shrink-0 items-center gap-1 [@container(min-width:30rem)]:flex">{singleButtons}</div>
+            <div className={cn("hidden shrink-0 items-center", offersChat ? "gap-2" : "gap-1", beside)}>{singleButtons}</div>
           </div>
           <ApprovalDetailPanel action={single} />
         </>
@@ -342,7 +385,7 @@ export function ApprovalCard({
         // One call: the footer is the optional reason, and a phone's two buttons under it.
         <div className="space-y-2 border-t border-border/60 p-2.5 [@container(min-width:30rem)]:px-3">
           <ApprovalReasonField value={reasons[0]} onChange={(value) => setReason(0, value)} disabled={disabled} />
-          <div className="grid grid-cols-2 gap-2 [@container(min-width:30rem)]:hidden">{singleButtons}</div>
+          <div className={cn("grid grid-cols-2 gap-2", below)}>{singleButtons}</div>
         </div>
       ) : (
         // Wraps: in a language with long words the buttons of a narrow card go under the count.
@@ -378,6 +421,7 @@ export function ApprovalCard({
               )}
             </span>
           </div>
+          {autopilot && decided === 0 ? chatButton : null}
           {autopilot && decided === 0 ? (
             <Button
               type="button"
@@ -406,6 +450,7 @@ export function ApprovalCard({
                   {t("approval.denyAll")}
                 </Button>
               ) : null}
+              {decided === 0 ? chatButton : null}
               <Button
                 type="button"
                 disabled={left > 0 || disabled}

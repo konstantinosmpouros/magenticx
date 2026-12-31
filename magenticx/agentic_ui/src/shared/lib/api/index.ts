@@ -37,6 +37,7 @@ export {
   setConversationApprovalMode,
   getLastApprovalMode,
   setLastApprovalMode,
+  takeBackAllowedTool,
 } from "./approvalModes";
 
 export {

@@ -14,6 +14,8 @@ import {
 } from "@/shared/lib/consts";
 import type { ApprovalMode } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
+import { AllowedToolsList } from "@/features/chat/components/AllowedToolsList";
+import type { AllowedTools } from "@/features/chat/hooks/useAllowedTools";
 import { FOOTER_BUTTON } from "@/features/chat/lib/footerButton";
 
 const MODE_ICONS: Record<ApprovalMode, LucideIcon> = {
@@ -26,6 +28,8 @@ const MODE_ICONS: Record<ApprovalMode, LucideIcon> = {
 type RunSettingsPickerProps = {
   mode: ApprovalMode;
   onModeChange: (mode: ApprovalMode) => void;
+  /** What no longer asks in this chat, whatever the mode. */
+  allowed?: AllowedTools;
 };
 
 /**
@@ -33,10 +37,10 @@ type RunSettingsPickerProps = {
  * while nothing asks, and its word where there is room (a narrow chat shows the
  * icon alone; the tooltip names the mode). It opens a
  * small panel with the four modes as icon tabs and the chosen one's line under
- * them. A change applies from the agent's next step; Shift+Tab in the composer
+ * them, then the tools allowed for this chat, when there are any. A change applies from the agent's next step; Shift+Tab in the composer
  * still cycles the mode without opening it.
  */
-export function RunSettingsPicker({ mode, onModeChange }: RunSettingsPickerProps) {
+export function RunSettingsPicker({ mode, onModeChange, allowed }: RunSettingsPickerProps) {
   const { t } = useTranslation("chat");
   const [open, setOpen] = React.useState(false);
   const autopilot = mode === "autopilot";
@@ -68,6 +72,7 @@ export function RunSettingsPicker({ mode, onModeChange }: RunSettingsPickerProps
       </Tooltip>
       <PopoverContent side="top" align="end" sideOffset={10} collisionPadding={16} className="w-[min(20rem,calc(100vw-2rem))] rounded-2xl p-3">
         <ApprovalTabs mode={mode} onChange={onModeChange} />
+        {allowed ? <AllowedToolsList {...allowed} /> : null}
       </PopoverContent>
     </Popover>
   );

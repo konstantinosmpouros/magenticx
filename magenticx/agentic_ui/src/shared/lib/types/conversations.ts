@@ -36,6 +36,8 @@ export type ConversationSummary = {
   isStreaming?: boolean;
   /** The conversation's approval mode; null until switched (your last mode applies). */
   approvalMode?: ApprovalMode | null;
+  /** The tools that no longer ask in it ("Allow for this chat"), as tool keys: `server_id/tool`, or a built-in's name. */
+  allowedTools?: string[];
   /** Background sub-agent tasks still working (plan 41): busy like a streaming answer. */
   hasActiveTasks?: boolean;
   lastMessage?: string;
@@ -64,6 +66,8 @@ export type ConversationDetail = {
   isStreaming?: boolean;
   /** The conversation's approval mode; null until switched (your last mode applies). */
   approvalMode?: ApprovalMode | null;
+  /** The tools that no longer ask in it ("Allow for this chat"), as tool keys. */
+  allowedTools?: string[];
   /** Background sub-agent tasks still working (plan 41). */
   hasActiveTasks?: boolean;
   /** The answer that started the latest working task: opening the conversation lands on its branch. */

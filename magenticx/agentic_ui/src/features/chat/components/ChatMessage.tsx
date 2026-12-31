@@ -206,7 +206,7 @@ function ChatMessageView({
             ? "cursor-pointer hover:ring-2 hover:ring-primary/30 focus-ring"
             : ""
         }`
-    : "bg-gradient-card text-card-foreground bg-transparent shadow-none border-transparent w-full max-w-full";
+    : "bg-gradient-card text-card-foreground bg-transparent shadow-none border-0 w-full max-w-full";
 
   /**
    * Open the editor on a click in the bubble, unless the click was really

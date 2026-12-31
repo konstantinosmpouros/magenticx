@@ -18,16 +18,16 @@ import { ICON_BUTTON } from "@/shared/lib/consts/panel";
  * one source (a connector or the built-ins) with its rows.
  *
  * A card has a logo (a server's with its status dot), its name, a line ("host ·
- * 3 of 46 on" / "2 of 3 ask"), one switch for every row it may move (half-filled
- * when only some are on) and an arrow that opens its rows: first five, then
- * "Show all N tools". A row is the tool's name, its description on up to two
+ * 3 of 46 on" / "2 of 3 ask"), one switch for every row it may move (on only
+ * when all of them are; the count tells the rest) and an arrow that opens its
+ * rows: first five, then "Show all N tools". A row is the tool's name, its description on up to two
  * lines and a switch; a held row (`locked`) shows a greyed switch and says why
  * at the head of its line. A server that can't be used now says so with a link
  * to Plugins and can't be switched.
  *
  * Written here rather than taken from shadcn: it is the Plugins page's server
- * row brought into the inspector, and nothing ready-made has the partial
- * whole-group switch.
+ * row brought into the inspector, and nothing ready-made is a card of one
+ * source with a switch for the whole of it.
  */
 
 /** Rows listed in a closed-up card before "Show all N tools". */
@@ -65,8 +65,6 @@ export function FilterSummary({ words, count, onClear }: { words: string[]; coun
   );
 }
 
-type GroupSwitchState = "on" | "some" | "off";
-
 /** One source's card: its header, and its rows when open. */
 export function ToolGroupCard({
   group,
@@ -91,8 +89,8 @@ export function ToolGroupCard({
   word: "on" | "ask";
   /** A row switch's accessible name, from the row and its state. */
   rowLabel: (row: ToolGroupRow) => string;
-  /** The card switch's accessible name, from its state. */
-  groupLabel: (state: GroupSwitchState) => string;
+  /** The card switch's accessible name, from whether every row it moves is on. */
+  groupLabel: (allOn: boolean) => string;
   /** Switch these rows on or off. */
   onSetRows: (keys: string[], on: boolean) => void;
   /** The card switch's own handler (one batch request), when it isn't `onSetRows`. */
@@ -113,8 +111,7 @@ export function ToolGroupCard({
   // The card switch moves only the rows the user may move; held ones stay.
   const movable = rows.filter((row) => !row.locked);
   const basis = movable.length ? movable : rows;
-  const basisOn = basis.filter((row) => row.on).length;
-  const state: GroupSwitchState = basisOn === 0 ? "off" : basisOn === basis.length ? "on" : "some";
+  const allOn = basis.length > 0 && basis.every((row) => row.on);
   // Narrowed by a search or filter, every match shows; else the first few.
   const list = group.narrowed || showAll ? group.visible : group.visible.slice(0, FIRST_TOOLS);
   const hidden = group.visible.length - list.length;
@@ -152,17 +149,17 @@ export function ToolGroupCard({
           <span className="block truncate text-sm font-semibold text-foreground">{group.name}</span>
           {!block ? <span className="block truncate text-xs tabular-nums text-muted-foreground">{line}</span> : null}
         </button>
-        <GroupSwitch
-          state={state}
-          disabled={Boolean(block) || movable.length === 0}
-          busy={busy}
-          label={groupLabel(state)}
+        <ToggleSwitch
+          checked={allOn}
+          disabled={Boolean(block) || movable.length === 0 || busy}
+          label={groupLabel(allOn)}
           onToggle={() =>
             onSetGroup(
               movable.map((row) => row.key),
-              state !== "on",
+              !allOn,
             )
           }
+          size="sm"
         />
         <button
           type="button"
@@ -269,54 +266,6 @@ export function ToolGroupCard({
         ) : null}
       </AnimatePresence>
     </li>
-  );
-}
-
-/**
- * The whole-card switch: on when every movable row is, off when none is, and a
- * half-filled track with the knob in the middle when only some are
- * (`aria-checked="mixed"`). Custom because the shared ToggleSwitch has two
- * states only; it copies that switch's `sm` look so the two read as one.
- * Toggling a partial card switches every movable row on.
- */
-function GroupSwitch({
-  state,
-  disabled,
-  busy,
-  label,
-  onToggle,
-}: {
-  state: GroupSwitchState;
-  disabled: boolean;
-  /** Saving: held, with the wait cursor (as the row switches show it). */
-  busy: boolean;
-  label: string;
-  onToggle: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={state === "on" ? true : state === "some" ? "mixed" : false}
-      aria-label={label}
-      aria-busy={busy || undefined}
-      disabled={disabled || busy}
-      onClick={onToggle}
-      className={cn(
-        "relative inline-flex h-5 w-9 flex-shrink-0 items-center rounded-full transition-colors focus-ring focus-visible:ring-offset-1 after:absolute after:-inset-3 after:content-['']",
-        state === "on" ? "bg-primary" : state === "some" ? "bg-primary/45" : "bg-muted ring-1 ring-inset ring-border",
-        disabled && "cursor-not-allowed opacity-50",
-        busy && "cursor-wait opacity-70",
-      )}
-    >
-      <span
-        aria-hidden
-        className={cn(
-          "inline-block h-4 w-4 transform rounded-full bg-background shadow transition-transform",
-          state === "on" ? "translate-x-4" : state === "some" ? "translate-x-2.5" : "translate-x-0.5",
-        )}
-      />
-    </button>
   );
 }
 

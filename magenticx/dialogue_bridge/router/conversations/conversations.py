@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from core.database import ConversationTable, get_db
 from core.http.disconnect import while_connected
 from schema import (
+    AllowedToolsOut,
     ApprovalModeIn,
     ApprovalModeOut,
     ArchivedMonthsOut,
@@ -55,6 +56,7 @@ from utils.http import encode_disposition
 from utils.citations import has_citation_markers
 from engine.conversations.live_rows import tell_screens
 from engine.inference.channel import publish_row_removed
+from engine.inference.chat_allows import take_back_tool
 from engine.conversations.file_branches import branch_of_path
 from engine.conversations.share_pdf.scope import conversation_pdf_filename, select_scoped_messages
 from engine.conversations.share_pdf.document import render_conversation_pdf
@@ -711,6 +713,25 @@ async def switchConversationApprovalMode(
     set_context(user_id=user_id, conversation_id=conversation_id)
     mode = await set_conversation_mode(db, user_id, current_conv, payload.mode)
     return ApprovalModeOut(mode=mode)
+
+
+@router.delete(
+    "/{user_id}/{conversation_id}/allowed-tools",
+    response_model=AllowedToolsOut,
+    status_code=status.HTTP_200_OK,
+    summary="Make a tool allowed for a conversation ask again",
+)
+async def takeBackAllowedTool(
+    user_id: str,
+    conversation_id: str,
+    key: Annotated[str, Query(min_length=1, max_length=512)],
+    current_user: AuthUser = Depends(validate_userId),
+    _: None = Depends(require_csrf_protection),
+    db: AsyncSession = Depends(get_db),
+):
+    """Take back "Allow for this chat" for the tool ``key``; a running agent asks from its next step."""
+    set_context(user_id=user_id, conversation_id=conversation_id)
+    return AllowedToolsOut(allowedTools=await take_back_tool(db, current_user.id, conversation_id, key))
 
 
 @router.patch(

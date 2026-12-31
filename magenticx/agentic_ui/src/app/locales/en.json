@@ -56,6 +56,7 @@
     "untitledChat": "Untitled chat",
     "voiceUnavailable": "Voice mode is unavailable",
     "approvalModeFailed": "Could not switch the approval mode",
+    "takeBackFailed": "Could not make the tool ask again",
     "sessionExpired": "Session expired",
     "sessionExpiredBody": "Please sign in again to continue.",
     "unknownAgent": "Unknown agent",

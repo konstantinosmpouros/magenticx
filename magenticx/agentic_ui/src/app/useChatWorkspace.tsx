@@ -34,6 +34,7 @@ import { useAttachmentPreview } from "@/features/attachments/hooks/useAttachment
 import { useOverlayMenus } from "@/features/chat/hooks/useOverlayMenus";
 import { useComposer } from "@/features/chat/hooks/useComposer";
 import { useAgentEffort } from "@/features/chat/hooks/useAgentEffort";
+import { useAllowedTools } from "@/features/chat/hooks/useAllowedTools";
 import { useApprovalMode } from "@/features/chat/hooks/useApprovalMode";
 import { useConnectorSwitches } from "@/features/chat/hooks/useConnectorSwitches";
 import { useComposerProviderGate } from "@/features/chat/hooks/useComposerProviderGate";
@@ -69,7 +70,7 @@ import {
 import { useActiveRunBranchSnap } from "@/features/chat/hooks/useActiveRunBranchSnap";
 import { createGroupHandlers } from "@/features/chat/handlers/groups";
 import { loadedBackTo } from "@/features/chat/lib/recentRows";
-import { mergeChangedConversations, rereadSidebar, useLiveSidebar, useScreenSync } from "@/features/chat/hooks/useScreenSync";
+import { mergeChangedConversations, rereadSidebar, sameTools, useLiveSidebar, useScreenSync } from "@/features/chat/hooks/useScreenSync";
 import { useTaskBusySidebar } from "@/features/chat/hooks/useTaskBusySidebar";
 import { useConversationSources } from "@/features/chat/hooks/useConversationSources";
 import { useComposerCommandModes } from "@/features/chat/hooks/useComposerCommandModes";
@@ -427,14 +428,16 @@ export function useChatWorkspace({
       for (const row of changed) forgetConversationDetail(queryClient, userId, row.id);
       setCurrentConversation((open) => {
         const mine = open && changed.find((row) => row.id === open.id);
-        return mine ? { ...open, title: mine.title, isPinned: mine.isPinned, pinnedAt: mine.pinnedAt } : open;
+        return mine
+          ? { ...open, title: mine.title, isPinned: mine.isPinned, pinnedAt: mine.pinnedAt, allowedTools: mine.allowedTools }
+          : open;
       });
       if (run) followRun(run);
     },
     [followRun, queryClient, setConversations, setCurrentConversation, userId],
   );
 
-  // A chat changed on another device: its open title follows, and no older copy of it is painted.
+  // A chat changed on another device: its open title and allowed tools follow, and no older copy of it is painted.
   const handleSidebarRow = useCallback(
     (row: ConversationSummary) => {
       if (!userId) return;
@@ -442,10 +445,11 @@ export function useChatWorkspace({
         forgetConversationDetail(queryClient, userId, row.id);
         return;
       }
-      const { title, isPinned, pinnedAt } = row;
+      const { title, isPinned, pinnedAt, allowedTools } = row;
       setCurrentConversation((open) =>
-        open?.id === row.id && (open.title !== title || open.isPinned !== isPinned)
-          ? { ...open, title, isPinned, pinnedAt }
+        open?.id === row.id &&
+        (open.title !== title || open.isPinned !== isPinned || !sameTools(open.allowedTools, allowedTools))
+          ? { ...open, title, isPinned, pinnedAt, allowedTools }
           : open,
       );
     },
@@ -1045,6 +1049,12 @@ export function useChatWorkspace({
     conversationId: currentConversation?.id ?? null,
     conversationMode: currentConversation?.approvalMode,
     onError: (error) => toastError(toastWrapper, t("workspace.approvalModeFailed"), error),
+  });
+  const allowedTools = useAllowedTools({
+    userId,
+    conversation: currentConversation,
+    setCurrentConversation,
+    onError: (error) => toastError(toastWrapper, t("workspace.takeBackFailed"), error),
   });
 
   // The user's connectors, for the "+" menu (plan 53).
@@ -1897,6 +1907,7 @@ export function useChatWorkspace({
     commandModes,
     agentEffort,
     approvalMode,
+    allowedTools,
     connectorSwitches,
     settledVoiceActive,
     isCurrentConversationBusy,

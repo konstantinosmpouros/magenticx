@@ -8,6 +8,7 @@ import {
   FileSearch,
   FolderOpen,
   Globe,
+  History,
   Image,
   ListChecks,
   Map as MapIcon,
@@ -47,6 +48,7 @@ import {
   RENAME_CONVERSATIONS_TOOL,
   START_CONVERSATION_TOOL,
 } from "./conversationTools";
+import { LOOK_BACK_TOOL } from "./lookBack";
 import { mcpServerTitle } from "./mcpToolPresentation";
 import {
   asToolArgs,
@@ -679,6 +681,13 @@ const BUILT_IN: Record<string, (a: ToolArgs) => Presented> = {
     tone: "neutral",
     verb: str(a, "query") ? i18n.t("chat:approvalAction.searchPastFor") : i18n.t("chat:approvalAction.searchPast"),
     subject: str(a, "query") ? { text: str(a, "query"), style: "quote" } : undefined,
+    meta: [],
+  }),
+  [LOOK_BACK_TOOL]: (a) => ({
+    icon: History,
+    tone: "neutral",
+    verb: str(a, "words") ? i18n.t("chat:approvalAction.lookBackFor") : i18n.t("chat:approvalAction.lookBack"),
+    subject: str(a, "words") ? { text: str(a, "words"), style: "quote" } : undefined,
     meta: [],
   }),
   create_skill: (a) => {

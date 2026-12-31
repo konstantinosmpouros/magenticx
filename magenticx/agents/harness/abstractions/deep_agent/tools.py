@@ -19,6 +19,7 @@ from harness.tools.ask_user import ASK_USER_TOOL_NAME
 from harness.tools.builtins import BUILTIN_BY_NAME
 from harness.tools.canvas_comments import CommentWriteBudget
 from harness.tools.gates import resolve_interrupt_on, strip_reserved_names, trust_level
+from harness.tools.look_back import build_look_back_tool
 from harness.tools.on_demand.catalogue import ToolCatalogue
 from harness.tools.registry import NativeToolContext, build_auto_attach_tools
 
@@ -131,6 +132,17 @@ class ToolsMixin:
             )
         )
 
+
+    def look_back_tools(self) -> list[Any]:
+        """``look_back`` alone, for an agent or sub-agent with a tool list of its own.
+
+        Each may be the one that reads a compacted thread, and the summary on
+        top of it leads there. Empty outside a user's conversation.
+        """
+        ctx = self.context or {}
+        if not (ctx.get("user_id") and ctx.get("conversation_id")):
+            return []
+        return [build_look_back_tool(files=self.conversation_files, is_subagent=self.async_task_id is not None)]
 
     @property
     def comment_writes(self) -> CommentWriteBudget:

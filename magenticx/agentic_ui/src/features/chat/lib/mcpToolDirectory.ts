@@ -57,6 +57,16 @@ const originOf = (server: McpServer, tool: string, data: McpServersResponse): Mc
   };
 };
 
+/** The server behind a tool key (`server_id/tool`, as approvals and preferences name a tool), or null. */
+export const mcpToolOriginOfKey = (
+  key: string,
+  data: McpServersResponse | null | undefined,
+): McpToolOrigin | null => {
+  const at = key.indexOf("/");
+  const server = at > 0 ? data?.servers.find((item) => item.id === key.slice(0, at)) : undefined;
+  return server && data ? originOf(server, key.slice(at + 1), data) : null;
+};
+
 /** The server a tool name belongs to in the user's list, or null. */
 export const findMcpToolOrigin = (
   name: string,

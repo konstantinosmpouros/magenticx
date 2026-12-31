@@ -12,7 +12,8 @@ one answer to "what does the prompt look like":
    working method: goal, what exists, when to ask, effort, tools, checks, stop
 3. the workspace — which mounts exist, which refuse writes; then what the
    user sees — none of that machinery (paths, tools, these instructions)
-   then the tools it does not see and how it reaches them (plan 59)
+   then the tools it does not see and how it reaches them (plan 59), and the
+   part of the conversation a compaction folded away (``look_back``)
 4. the platform verbs — ``view_image`` / ``present_artifact`` / ``render_chart``,
    the sandbox, and background delegation (``start_async_task``) when the
    agent has sub-agents
@@ -53,6 +54,7 @@ from harness.prompt_engineering.prompts.discretion_prompt import discretion_prom
 from harness.prompt_engineering.prompts.documents_prompt import documents_prompt
 from harness.prompt_engineering.prompts.efficiency_prompt import efficiency_prompt
 from harness.prompt_engineering.prompts.filesystem_prompt import filesystem_prompt
+from harness.prompt_engineering.prompts.look_back_prompt import look_back_prompt
 from harness.prompt_engineering.prompts.memory_prompt import memory_prompt
 from harness.prompt_engineering.prompts.method_prompt import method_prompt
 from harness.prompt_engineering.prompts.on_demand_prompt import on_demand_prompt
@@ -71,6 +73,7 @@ _SECTIONS = (
     ("filesystem", filesystem_prompt),
     ("discretion", discretion_prompt),
     ("on_demand", on_demand_prompt),
+    ("look_back", look_back_prompt),
     ("capabilities", capabilities_prompt),
     ("documents", documents_prompt),
     ("citations", citations_prompt),
@@ -122,6 +125,7 @@ _TASK_SECTIONS = (
     ("method", method_prompt),
     ("parent", parent_prompt),
     ("on_demand", on_demand_prompt),
+    ("look_back", look_back_prompt),
     ("citations", citations_prompt),
     ("efficiency", efficiency_prompt),
     ("progress", progress_prompt),

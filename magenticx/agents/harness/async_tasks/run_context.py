@@ -54,6 +54,10 @@ def task_context(task: Mapping[str, Any], run_id: str) -> dict[str, Any]:
         context["time_zone"] = inherited.time_zone
     if inherited.locale:
         context["locale"] = inherited.locale
+    if inherited.chat_allows:
+        # Empty: what is allowed is read live, and a tool the person took back
+        # since the launch must not come back with an old list.
+        context["chat_allowed_tools"] = []
     return context
 
 

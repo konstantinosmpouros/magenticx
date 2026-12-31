@@ -1,6 +1,6 @@
 """Conversation lifecycle DTOs: create/fork/update, summaries + detail, titles, suggestions, reports."""
-from typing import Any, List, Literal, Optional
-from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
+from typing import Annotated, Any, List, Literal, Optional
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, computed_field, model_validator
 from schema.base import UTCDateTime
 from schema.agents.catalog import AgentPublic
 from schema.conversations.messages import MessageIn, MessageOut
@@ -41,6 +41,11 @@ def _with_draft_agent(data: Any) -> Any:
     return _DraftAgentConversation(data)
 
 
+#: The tools the person allowed for the conversation, as tool keys (``server_id/tool``,
+#: or a built-in's name); the client names them from its own tool and server lists.
+AllowedTools = Annotated[list[str], BeforeValidator(lambda value: value or [])]
+
+
 class ConversationSummary(BaseModel):
     """
     Conversation DTO with partial info of a conversation.
@@ -67,6 +72,7 @@ class ConversationSummary(BaseModel):
     # Plan 39: the conversation's approval mode; None until switched (the
     # composer then shows the person's last mode).
     approvalMode: Optional[str] = Field(None, validation_alias="approval_mode")
+    allowedTools: AllowedTools = Field(default_factory=list, validation_alias="allowed_tools")
     # Background sub-agent tasks still working (plan 41): the row spins like a
     # streaming answer even after the orchestrator's own run ended.
     hasActiveTasks: bool = Field(False, validation_alias="has_active_tasks")
@@ -119,6 +125,7 @@ class ConversationDetail(BaseModel):
     # Plan 39: the conversation's approval mode; None until switched (the
     # composer then shows the person's last mode).
     approvalMode: Optional[str] = Field(None, validation_alias="approval_mode")
+    allowedTools: AllowedTools = Field(default_factory=list, validation_alias="allowed_tools")
     # Background sub-agent tasks still working, and the answer that started the
     # latest of them: opening the conversation lands on that answer's branch.
     hasActiveTasks: bool = Field(False, validation_alias="has_active_tasks")
@@ -182,6 +189,11 @@ class ApprovalModeIn(BaseModel):
 class ApprovalModeOut(BaseModel):
     """A conversation's approval mode, or the person's last one."""
     mode: ApprovalModeName
+
+
+class AllowedToolsOut(BaseModel):
+    """The tools that no longer ask in a conversation, as tool keys, oldest first."""
+    allowedTools: list[str]
 
 
 class ConversationTitleGenerateIn(BaseModel):

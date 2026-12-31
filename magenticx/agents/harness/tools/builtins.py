@@ -108,6 +108,10 @@ DEPRECATED_GATE_KEYS: dict[str, str] = {
     "check_session": CHECK_SUBAGENT_TOOL_NAME,
 }
 
+#: The way back to what a compaction folded away (``harness.tools.look_back``).
+#: Every agent has it, a sub-agent with a tool list of its own included.
+LOOK_BACK_TOOL_NAME = "look_back"
+
 #: deepagents' sandbox tool. Named once so the approval merge can force its
 #: gate by name (``gates.resolve_interrupt_on``) and validation can refuse a
 #: definition that tries to clear it.
@@ -191,6 +195,9 @@ BUILTIN_TOOLS: tuple[BuiltinTool, ...] = (
                 category=ToolCategory.CHANGE),
     BuiltinTool("archive_conversations", "Conversations", hitl_default=True, availability=Availability.CONVERSATION,
                 category=ToolCategory.CHANGE),
+    # The part of the run's own conversation that a compaction folded away: every
+    # agent has it, a sub-agent for its own thread.
+    BuiltinTool(LOOK_BACK_TOOL_NAME, "Conversations", availability=Availability.CONVERSATION),
     # The app itself: its user guide, for every agent, and what the user has
     # set up in it, with the conversation tools' gate. Both only read.
     BuiltinTool("user_guide", "App"),
@@ -292,6 +299,7 @@ __all__ = [
     "BuiltinTool",
     "DEPRECATED_GATE_KEYS",
     "EXECUTE_TOOL_NAME",
+    "LOOK_BACK_TOOL_NAME",
     "START_ASYNC_TASK_TOOL_NAME",
     "ToolCategory",
     "builtin_hitl_defaults",

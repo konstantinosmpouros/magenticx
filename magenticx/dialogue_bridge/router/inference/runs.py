@@ -28,6 +28,7 @@ from engine.inference.runs.finish import mark_run_launch_failed
 from engine.inference.runs.stream import stream_run_sse
 from engine.inference.channel import publish_run_started
 from engine.account.devices import device_of
+from engine.inference.chat_allows import resume_run_allowing_tool
 from engine.inference.hitl import ResumeOutcome
 from engine.inference.composer_queue import queue_if_busy
 from engine.inference.local_time import remember_client_clock
@@ -214,6 +215,9 @@ async def resumeInferenceRun(
     the run's ``BRIDGE_HITL_RESOLVED`` marker for it appears. Anything else is
     a 409 that says why: not paused, not a pending approval, or a different
     decision already received for it.
+
+    ``allowForChat`` also lets the approved tool run without asking for the rest
+    of the conversation; a 409 when the approval does not offer it.
     """
     run = await get_active_run_for_user(db, user_id, run_id)
     if not run:
@@ -226,7 +230,10 @@ async def resumeInferenceRun(
         "interrupt_id": payload.interruptId,
         "decisions": [d.model_dump() for d in payload.decisions] if payload.decisions else None,
     }
-    outcome = await request_run_resume(run, resume_payload)
+    if payload.allowForChat:
+        outcome = await resume_run_allowing_tool(db, user_id, run, resume_payload)
+    else:
+        outcome = await request_run_resume(run, resume_payload)
     if not outcome.accepted:
         logger.warning(
             "inference_run_resume_refused",

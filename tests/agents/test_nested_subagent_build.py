@@ -360,11 +360,12 @@ def test_no_node_at_any_depth_has_ask_user(build, tree_module):
     for path, names in tools.items():
         assert "ask_user" not in names, path
     # Inheriting means the tools of the node above, minus ask_user; an explicit
-    # list is kept (minus ask_user); an empty one stays empty.
-    assert tools[("researcher",)] == ["search", "lookup"]
-    assert tools[("researcher", "fact-checker")] == ["lookup"]
-    assert tools[("researcher", "fact-checker", "source-verifier")] == ["lookup"]
-    assert tools[("researcher", "citer")] == []
+    # list is kept (minus ask_user); an empty one stays empty. Whatever the list,
+    # each has the way back into its own compacted thread.
+    assert tools[("researcher",)] == ["search", "lookup", "look_back"]
+    assert tools[("researcher", "fact-checker")] == ["lookup", "look_back"]
+    assert tools[("researcher", "fact-checker", "source-verifier")] == ["lookup", "look_back"]
+    assert tools[("researcher", "citer")] == ["look_back"]
 
 
 def test_gates_apply_at_every_depth_and_a_locked_one_cannot_be_cleared(build, tree_module):

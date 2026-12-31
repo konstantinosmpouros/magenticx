@@ -2,8 +2,8 @@
 
 A deep agent keeps the whole conversation in its model's context until the
 context is nearly full. Then it **compacts**: it summarizes the older messages,
-offloads the full history to `/conversation_history/<thread>.md` (still readable
-to the agent), and works from `summary + recent messages`. deepagents stores a
+offloads the full history to `/conversation_history/<thread>.md` (which the agent
+reads with [`look_back`](#looking-back-at-what-was-folded)), and works from `summary + recent messages`. deepagents stores a
 compaction as one private key in the branch's LangGraph checkpoint,
 `_summarization_event = {cutoff_index, cutoff_message_id, summary_message, file_path, created_at_index}`.
 
@@ -146,6 +146,25 @@ stays booked, because it happened.
 
 ---
 
+## Looking back at what was folded
+
+A summary drops details. `look_back` (`harness/tools/look_back/`) finds them in the history file: every deep agent has it, a sub-agent whatever its tool list, and it asks like any other read.
+
+| Question | Answer |
+| --- | --- |
+| What it reads | The history of the run's own thread and nothing else: the `file_path` of the compaction in the run's state, else `/conversation_history/<thread_id>.md`. **No argument names a file, a conversation or a user**; a path outside that folder is refused. A sub-agent has its own thread, so it reads its own history |
+| Arguments | `words` (no case or accents, exact endings not needed), or `message` (a number from an earlier look: that message with what stood around it), or neither (the latest stretch). `page` goes on |
+| How much | At most 8 matches of 1,000 characters (a long message shows up to 3 of its places, the rarest words first), a stretch of 12,000 or one message 8,000 at a time |
+| How far back | Every compaction of the branch. A branch made by an edit names its source's file, so its own first compaction starts by copying that one (`_aoffload_to_backend`). Messages folded twice, because a compaction was undone and made again, count once |
+| Images | Named by their kept path (`/conversation_history/media/…`), which `view_image` opens |
+| When | The prompt section `look_back_prompt.py` and the tool's description: only for something no longer in view that the summary does not settle, one focused search first |
+
+The summary message says that the text is kept and to use `look_back`; it no longer names the file. The path rides in the message's `additional_kwargs["mx_history_path"]`.
+
+**In the chat** the step is "Looked back in this chat", with the words looked for. Its result on the AG-UI stream is not the text the model read but the tool message's artifact: `{"compacted": bool, "passages": [{"who": "user" | "agent" | "note" | "tool", "when": ISO time or null, "text": …}]}`, at most 6 quotes of 400 characters; `note` is another agent, and a `tool` passage has no text. No path, number or raw output. Older chats, where the agent read the file with `grep` or `read_file`, show the same title and no body (`features/chat/lib/lookBack.ts`).
+
+---
+
 ## Provider keys (plan 47)
 
 Compact and undo both run on the **user's own keys**: undo calls no model, but the agents service rebuilds the agent's graph to rewind its checkpoint, and that graph's models are built on the user's keys.
@@ -176,6 +195,7 @@ See [keys-and-providers](keys-and-providers.md).
 | Concern | File |
 | --- | --- |
 | Summarizer, stamp, manual twin | `magenticx/agents/harness/middlewares/summarization.py` |
+| Looking back | `magenticx/agents/harness/tools/look_back/{tool,history}.py`, `harness/prompt_engineering/prompts/look_back_prompt.py`; `…/chat/lib/lookBack.ts`, `…/message_parts/tool_views/LookBackView.tsx` |
 | Compact / undo on a checkpoint | `magenticx/agents/harness/checkpointer/compaction.py` |
 | Fork keeps compaction | `magenticx/agents/harness/checkpointer/fork.py` (`carry_compaction`) |
 | Endpoints | `magenticx/agents/router/inference.py`, `magenticx/agents/utils/compaction.py`, `magenticx/agents/schema/inference.py` |
