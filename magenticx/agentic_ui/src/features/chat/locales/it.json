@@ -1563,7 +1563,24 @@
       "research": "Report di ricerca",
       "deep": "Report di ricerca approfondita"
     },
-    "open": "Apri",
+    "openReport": "Apri report",
+    "sourcesSoFar_one": "{{count}} fonte finora",
+    "sourcesSoFar_other": "{{count}} fonti finora",
+    "sourcesSoFar_many": "{{count}} fonti finora",
+    "questionCount_one": "{{count}} domanda",
+    "questionCount_other": "{{count}} domande",
+    "questionCount_many": "{{count}} domande",
+    "stillOpen_one": "{{count}} ancora aperta",
+    "stillOpen_other": "{{count}} ancora aperte",
+    "stillOpen_many": "{{count}} ancora aperte",
+    "elapsed": {
+      "s": "{{s}} s",
+      "ms": "{{m}} min {{s}} s"
+    },
+    "page": {
+      "summary": "Sintesi",
+      "findings": "Risultati"
+    },
     "openReportAria": "Apri report: {{title}}",
     "openDraftAria": "Apri bozza: {{title}}",
     "detailsAria": "Dettagli di «{{title}}»",

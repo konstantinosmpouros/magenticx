@@ -139,6 +139,22 @@ Plate's block selection (`@platejs/selection`, MIT) works on the top-level block
 
 Every one of these is a change of the editor's value, so it marks the document unsaved, like typing.
 
+### Diagrams
+
+A code block whose language is `mermaid` shows the diagram it describes (`CanvasCodeBlockElement`); every other code block stays the plain block. The document holds the code and only the code: the drawing is worked out from it on screen, is never part of the editor's value, and so opening a document, drawing a diagram or showing its code leaves nothing to save.
+
+| Rule | Detail |
+| --- | --- |
+| Reading | Viewing, a phone, an earlier version, and while the agent edits: the diagram alone |
+| Editing, Suggesting | The diagram with a small button at its top right, **Edit the diagram's code**: the code opens above the diagram with the caret in it, the diagram is drawn again 500 ms after the last change, and **Close the code** goes back |
+| The code shows by itself | When it does not parse (with a short note, never Mermaid's error picture), while it holds suggestions (the diagram is drawn as they propose; the ✓ / ✕ need the marked words), while **Find** matches words in it, and while the caret is in it (the arrow keys, undo) |
+| Closed code | Stays in the page, shrunk at the top of the block, not `display: none`: Slate maps the selection onto it, and a comment on a line of the code keeps its margin mark, beside the diagram |
+| Backspace / Delete | Beside a diagram the caret moves into its code (which opens it), as with a table: text is never merged into code nobody sees |
+| Look and safety | One configuration for the chat and for files, `shared/lib/mermaid.ts`: a white card in both themes, `securityLevel: "strict"` (HTML in labels escaped, no click handlers, the SVG sanitized by Mermaid; a diagram's own directives cannot lower it). The page's CSP is unchanged |
+| Loading | Mermaid is its own chunk, imported on the first diagram; a document without one never asks for it |
+| Accessible name | "Diagram", or "Diagram: …" with the title the code gives (`accTitle:` / `title:`) |
+| Elsewhere | The file preview panel (chat, Artifacts page) and a skill's rendered Markdown draw them too (`MarkdownRenderer diagrams`). **Compare** shows the code, since it compares the Markdown itself, and a Word / PDF export holds the code |
+
 ---
 
 ## Phase 5 — The agent loop (4.3)
@@ -763,6 +779,7 @@ Logs carry the decision and the outcome only (`canvas_suggestions_reviewed`, `ca
 | `attachments.source_path` | [magenticx/dialogue_bridge/core/database/migrations/versions/0049_attachment_source_path.py](../../magenticx/dialogue_bridge/core/database/migrations/versions/0049_attachment_source_path.py) | the column |
 | Canvas editing (UI) | [magenticx/agentic_ui/src/features/canvas/](../../magenticx/agentic_ui/src/features/canvas/) | `lib/saveController.ts`, `hooks/useCanvasEditing.ts`, `components/DocumentCanvas.tsx`, `canvas_parts/CanvasToolbar.tsx`, `CanvasHistory.tsx`, `CanvasCompareView.tsx`, `CanvasConflictDialog.tsx` |
 | Blocks, tables, touch (UI) | [magenticx/agentic_ui/src/features/canvas/](../../magenticx/agentic_ui/src/features/canvas/) | `lib/blockCommands.ts`, `lib/editorDelete.ts`, `lib/pasteCleanup.ts`, `lib/selectionMemory.ts`, `lib/editorKit.ts` (BlockSelectionPlugin), `hooks/useKeyboardInset.ts`, `canvas_parts/CanvasBlockMenu.tsx`, `CanvasTablePicker.tsx`, `CanvasTableElement.tsx`, `CanvasBlockFrame.tsx` |
+| Diagrams (UI) | [magenticx/agentic_ui/src/shared/lib/mermaid.ts](../../magenticx/agentic_ui/src/shared/lib/mermaid.ts), [shared/ui/mermaid-diagram.tsx](../../magenticx/agentic_ui/src/shared/ui/mermaid-diagram.tsx), [shared/hooks/useMermaidDiagram.ts](../../magenticx/agentic_ui/src/shared/hooks/useMermaidDiagram.ts), [CanvasCodeBlockElement.tsx](../../magenticx/agentic_ui/src/features/canvas/components/canvas_parts/CanvasCodeBlockElement.tsx) | `MERMAID_CONFIG`, `drawDiagram`, `DiagramFigure`, `codeBlockText` (`lib/suggestions.ts`), `isDiagramBlock`; tests: [tests/agentic_ui/canvas-diagrams.test.tsx](../../tests/agentic_ui/canvas-diagrams.test.tsx) |
 | Save client + contract (UI) | [magenticx/agentic_ui/src/shared/lib/api/documents.ts](../../magenticx/agentic_ui/src/shared/lib/api/documents.ts), [schemas.ts](../../magenticx/agentic_ui/src/shared/lib/schemas.ts) | `saveDocumentVersion`, `CanvasDocumentSavedSchema`, `CanvasStaleBaseSchema` |
 | Ask agent (UI) | [magenticx/agentic_ui/src/features/canvas/](../../magenticx/agentic_ui/src/features/canvas/), [features/inference/inference.ts](../../magenticx/agentic_ui/src/features/inference/inference.ts), [message_parts/CanvasEditChip.tsx](../../magenticx/agentic_ui/src/features/chat/components/message_parts/CanvasEditChip.tsx) | `lib/askAgent.ts`, `lib/askHighlight.ts`, `hooks/useSelectedPassage.ts`, `lib/caretOrb.ts`, `hooks/useCaretOrb.ts`, `canvas_parts/CanvasSelectionMenu.tsx`, `CanvasCaretOrb.tsx`, `CanvasFormatControls.tsx`, `CanvasAskPanel.tsx`, the pill's `AskAgentButton`, `DocumentCanvas` (`agentEdit`), `handleSendCanvasEdit`, `toCanvasEdit` |
 | Selection bar + orb tests (UI) | [tests/agentic_ui/canvas-selection-bar.test.tsx](../../tests/agentic_ui/canvas-selection-bar.test.tsx) | on a real Plate editor: the bar's controls, icon-only (no presets, no underline / colour), Bold / text style / list / link on the selection and their active state, Comment, Ask agent's panel with the presets, Comment alone while reading; the pill's layout with a mouse and on touch with a selection, its ⋯ menu, Ask agent on the caret's block; the orb's block, the block passage, the idle wait, hidden on typing and on a selection, its click's request |

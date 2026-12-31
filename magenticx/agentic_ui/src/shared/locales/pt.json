@@ -54,7 +54,11 @@
   },
   "diagram": {
     "download": "Baixar imagem (PNG)",
-    "downloaded": "Imagem baixada"
+    "downloaded": "Imagem baixada",
+    "label": "Diagrama",
+    "named": "Diagrama: {{title}}",
+    "drawing": "Desenhando o diagrama…",
+    "failed": "Não é possível desenhar este diagrama, então você vê o código dele."
   },
   "table": {
     "copy": "Copiar tabela",

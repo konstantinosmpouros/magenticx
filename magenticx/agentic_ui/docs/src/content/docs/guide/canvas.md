@@ -32,6 +32,7 @@ On a computer a document opens for editing, and on a phone for reading. Your cho
 - Select text to make it bold, italic, or a link.
 - The bar at the bottom has titles, lists, tables, quotes and code.
 - Use the handle beside a paragraph to move it, duplicate it, delete it, or turn it into something else.
+- A Mermaid diagram in the document is drawn. The button on it opens its code, and the diagram follows what you change.
 - **Outline** jumps between headings. **Find in document** (Ctrl+F) looks for words.
 
 Nothing is saved until you choose **Save** (Ctrl+S). Each save is a new version. If you close with unsaved changes, you are asked what to do with them.

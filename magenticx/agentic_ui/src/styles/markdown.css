@@ -266,7 +266,11 @@
   outline-offset: 2px;
 }
 
-.chat-markdown [data-streamdown="mermaid-block"] {
+/* A diagram's frame: Streamdown's in an answer, `.diagram-frame` in a Markdown
+   file (`shared/ui/mermaid-diagram.tsx`). A white page in both themes, which is
+   what the diagram's own colours are drawn for (`shared/lib/mermaid.ts`). */
+.chat-markdown [data-streamdown="mermaid-block"],
+.diagram-frame {
   display: block;
   width: 100%;
   max-width: 100%;
@@ -290,7 +294,8 @@
   outline-offset: 2px;
 }
 
-.chat-markdown [aria-label="Mermaid chart"] {
+.chat-markdown [aria-label="Mermaid chart"],
+.diagram-chart {
   display: block;
   width: 100%;
   max-width: 100%;
@@ -301,7 +306,8 @@
   padding: 0.75rem;
 }
 
-.chat-markdown [aria-label="Mermaid chart"] svg {
+.chat-markdown [aria-label="Mermaid chart"] svg,
+.diagram-chart svg {
   display: block;
   max-width: 100%;
   min-width: min(100%, 34rem);
@@ -310,8 +316,18 @@
 }
 
 .chat-markdown [aria-label="Mermaid chart"] svg,
-.chat-markdown [aria-label="Mermaid chart"] svg * {
+.chat-markdown [aria-label="Mermaid chart"] svg *,
+.diagram-chart svg,
+.diagram-chart svg * {
   color: #111827;
+}
+
+/* The labels keep the line breaks they were measured with, not the document's:
+   the canvas sets roomy lines, kept spaces and words broken anywhere. */
+.diagram-chart {
+  white-space: normal;
+  overflow-wrap: normal;
+  line-height: 1.5;
 }
 
 .chat-markdown section[data-footnotes] {

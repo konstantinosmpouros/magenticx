@@ -59,7 +59,6 @@ import {
 
 import {
   BlockquoteElement,
-  CodeBlockElement,
   CodeLineElement,
   HrElement,
   ImageElement,
@@ -75,6 +74,7 @@ import {
 } from "@/shared/ui/plate/table-node";
 
 import { CanvasBlockFrame } from "../components/canvas_parts/CanvasBlockFrame";
+import { CanvasCodeBlockElement } from "../components/canvas_parts/CanvasCodeBlockElement";
 import { CanvasSuggestionLeaf } from "../components/canvas_parts/CanvasSuggestionLeaf";
 import { CanvasTableElement } from "../components/canvas_parts/CanvasTableElement";
 import { canvasViewPlugin } from "./canvasView";
@@ -169,7 +169,7 @@ export const canvasEditorPlugins = [
     shortcuts: { toggle: { keys: "mod+e" } },
   }),
   LinkPlugin.withComponent(LinkElement),
-  CodeBlockPlugin.withComponent(CodeBlockElement),
+  CodeBlockPlugin.withComponent(CanvasCodeBlockElement),
   CodeLinePlugin.withComponent(CodeLineElement),
   ImagePlugin.withComponent(ImageElement),
   IndentPlugin.configure({ inject: { targetPlugins: LIST_TARGETS } }),

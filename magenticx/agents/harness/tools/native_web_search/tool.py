@@ -36,6 +36,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_core.tools import StructuredTool, ToolException
+from langgraph.constants import TAG_NOSTREAM
 from pydantic import BaseModel, Field
 
 from core.logging import get_logger
@@ -177,7 +178,12 @@ def build_native_search_tool(
 
     async def web_search(query: str) -> str:
         model = model_factory().bind_tools([search_tool], **adapter.native_search_bind_kwargs())
-        reply = await model.ainvoke([SystemMessage(_SEARCH_PROMPT), HumanMessage(query)])
+        # Kept off the run's message stream: this call's words are the tool's own
+        # working, and searches run in parallel, so streamed they landed in the
+        # answer, mixed into one another.
+        reply = await model.ainvoke(
+            [SystemMessage(_SEARCH_PROMPT), HumanMessage(query)], config={"tags": [TAG_NOSTREAM]},
+        )
         if not isinstance(reply, AIMessage):
             raise ToolException("The web search returned no answer.")
         pages = cited_pages(reply)

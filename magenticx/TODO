@@ -18,7 +18,6 @@
   - One screen for everything that runs: every conversation, background task, schedule and workflow run of the user, grouped as waiting for you / working / done, with the last line of each. Answer a question or approve from the list, without opening the conversation. (Claude Code: agent view.)
   - `/goal <condition>`: the agent keeps working, turn after turn, until the condition holds. A separate small model checks it after each turn and says why not yet. With a limit on turns and cost, a visible "goal active" mark, and Stop. (`/goal`.)
   - `/loop [interval] <prompt>`: repeat a prompt inside the same conversation ("check every 10 minutes whether the page changed"), at a fixed interval or one the agent picks, and end by itself. Today a repeat is a separate schedule from the Automations page. The agent may also propose a schedule from the chat, created on the user's click. (`/loop`, scheduled tasks.)
-  - Plan first: a mode in the composer where the agent only reads and searches, then shows a plan to accept or correct before it changes anything. Deep research already does this for its own runs; bring it to every agent. (Plan mode.)
   - Events into a conversation: a webhook address per conversation or workflow (an alert, a form, a finished build), so the agent reacts to it there; the workflow builder already shows a "Webhook" start that is switched off. Then the same from chat apps such as Telegram or Slack, both ways. A signed address, a rate limit, and the text of an event is information, never the user's approval. The user sets these up in Plugins, as a kind of their own beside Connectors and Skills, for an agent they made: what starts it, which agent, and the address to give to the other service. (Channels, API triggers.)
   - The user's own rules at fixed moments, set per agent in the agent builder: before a tool call, after an answer, when a run ends; for example "never call this tool with this address" or "send every finished report to this URL". Checked by the platform and not by the model, so they always hold. Added from Plugins too, next to the triggers above. (Hooks.)
   - An agent that uses a web browser: opens pages, clicks, fills forms and takes screenshots in an isolated browser beside the sandbox, with the user watching and approving what sends or buys. The largest and riskiest one: it needs its own plan. (Claude in Chrome.)
@@ -33,7 +32,6 @@
 
 ## Agentic UI
 
-- Composer bar, for later: the model with its effort and the context ring on the right, as most others have them, and the left kept for where the agent works: today the agent, later also the device or folder and remote control, if we build them. Our approval mode needs a place too.
 - Profile panel — implement the "coming soon / not implemented" placeholders left by the ChatGPT-taxonomy refactor:
   - **Stub sections** (full ComingSoon pages): Storage (attachment/artifact quotas + cleanup), Safety (content-safety / moderation preferences).
 
@@ -45,7 +43,6 @@
   - Conversations side by side
   - Messages between conversations
 - New Features, ideas from Claude Code:
-  - Plan first
   - Events into a conversation
   - The user's own rules at fixed moments
   - An agent that uses a web browser

@@ -5,13 +5,16 @@
  * surface in three bands, so a card morphs from one state to the next without
  * anything jumping out of it:
  *
- * - **header**: the command's own (the workflow's mini graph, research's
- *   progress strip) — not part of the shell;
+ * - **header**: the command's own (the workflow's mini graph, a research
+ *   report's first page) — not part of the shell;
  * - **body**: the title (and a corner action: ⋯ or Stop), then a caption with
  *   the status as a small badge on the same line ({@link CommandCardHeading});
  * - **footer**: the actions, primary first, with a muted helper line that
  *   sits at the far end on a wide card and under the buttons on a narrow one
  *   (a container query: the card is as wide as the message, not the screen).
+ *
+ * The parts of a card that shows steps and then its result (icon tile, bar,
+ * step list, chips, preview) are in `CommandCardParts.tsx`.
  *
  * The chrome is the approval card's (radius, border, shadow, footer rule,
  * button sizes), so the chat's cards read as one family. Written here because

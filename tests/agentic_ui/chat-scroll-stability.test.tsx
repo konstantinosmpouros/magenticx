@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 
 import ChatBody from "@/features/chat/components/ChatBody";
 import { keepInView } from "@/features/chat/lib/keepInView";
-import { spotWithContent, streamScrollTarget } from "@/features/chat/lib/streamScroll";
+import { leftHighByMoreRoom, spotWithContent, streamScrollTarget } from "@/features/chat/lib/streamScroll";
 import { createTimeline } from "@/features/inference/timeline";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import type { MessageOut } from "@/shared/lib/types";
@@ -134,6 +134,17 @@ describe("the view when the conversation shrinks", () => {
     expect(target).toBe(948);
     // A conversation shorter than the view starts at its top.
     expect(spotWithContent(400, 300, 500)).toBe(0);
+  });
+});
+
+describe("the view when the questions panel closes", () => {
+  const closed = { viewportHeight: 760, previousHeight: 320, scrollTop: 600, contentBottom: 905 };
+  it("comes back when the newest content was left high over an empty page", () => {
+    expect(leftHighByMoreRoom(closed)).toBe(true);
+  });
+  it("stays when the room grew only a little, or shrank", () => {
+    expect(leftHighByMoreRoom({ ...closed, previousHeight: 610, contentBottom: 1200 })).toBe(false);
+    expect(leftHighByMoreRoom({ ...closed, viewportHeight: 320, previousHeight: 760, contentBottom: 700 })).toBe(false);
   });
 });
 

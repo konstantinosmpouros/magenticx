@@ -189,6 +189,10 @@
     "earlier": "Exporting v{{version}}, an earlier version.",
     "failed": "Couldn't export the document"
   },
+  "diagram": {
+    "editCode": "Edit the diagram's code",
+    "closeCode": "Close the code"
+  },
   "document": {
     "label": "Document: {{title}}",
     "edit": "Edit document"

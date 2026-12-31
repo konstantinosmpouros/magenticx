@@ -196,6 +196,10 @@
     "earlier": "Exportando a v{{version}}, uma versão anterior.",
     "failed": "Não foi possível exportar o documento"
   },
+  "diagram": {
+    "editCode": "Editar o código do diagrama",
+    "closeCode": "Fechar o código"
+  },
   "document": {
     "label": "Documento: {{title}}",
     "edit": "Editar documento"

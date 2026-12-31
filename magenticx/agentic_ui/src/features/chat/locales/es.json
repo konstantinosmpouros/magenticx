@@ -1563,7 +1563,24 @@
       "research": "Informe de investigación",
       "deep": "Informe de investigación a fondo"
     },
-    "open": "Abrir",
+    "openReport": "Abrir informe",
+    "sourcesSoFar_one": "{{count}} fuente hasta ahora",
+    "sourcesSoFar_other": "{{count}} fuentes hasta ahora",
+    "sourcesSoFar_many": "{{count}} fuentes hasta ahora",
+    "questionCount_one": "{{count}} pregunta",
+    "questionCount_other": "{{count}} preguntas",
+    "questionCount_many": "{{count}} preguntas",
+    "stillOpen_one": "{{count}} aún abierta",
+    "stillOpen_other": "{{count}} aún abiertas",
+    "stillOpen_many": "{{count}} aún abiertas",
+    "elapsed": {
+      "s": "{{s}} s",
+      "ms": "{{m}} min {{s}} s"
+    },
+    "page": {
+      "summary": "Resumen",
+      "findings": "Hallazgos"
+    },
     "openReportAria": "Abrir informe: {{title}}",
     "openDraftAria": "Abrir borrador: {{title}}",
     "detailsAria": "Detalles de «{{title}}»",

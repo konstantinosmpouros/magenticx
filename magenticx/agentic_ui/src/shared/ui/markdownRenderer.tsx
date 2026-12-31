@@ -3,9 +3,11 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 import { hideUnclosedCitationMarker } from "@/shared/lib/citations";
+import { isDiagramLanguage } from "@/shared/lib/mermaid";
 import { CITATION_ELEMENT, remarkCitations } from "@/shared/lib/remarkCitations";
 import { CitationElement } from "@/shared/ui/ai-elements/inline-citation";
 import { MarkdownImage } from "@/shared/ui/markdown-image";
+import { MermaidDiagram } from "@/shared/ui/mermaid-diagram";
 
 interface MarkdownRendererProps {
   content: string;
@@ -19,6 +21,11 @@ interface MarkdownRendererProps {
   citations?: boolean;
   /** Still arriving: with `citations`, a marker that has not closed is held back. */
   streaming?: boolean;
+  /**
+   * A whole Markdown file: its ```mermaid blocks are drawn as diagrams. Off by
+   * default: a thought or a tool's result shows them as the code they are.
+   */
+  diagrams?: boolean;
 }
 
 const PLAIN_REMARK_PLUGINS = [remarkGfm];
@@ -26,6 +33,17 @@ const CITATION_REMARK_PLUGINS = [remarkGfm, remarkCitations];
 // `mx-citation` is not an HTML element, so it is not in react-markdown's
 // `Components` keys; the renderer still looks it up by tag name.
 const CITATION_COMPONENTS = { [CITATION_ELEMENT]: CitationElement } as Record<string, unknown>;
+
+// A fence without a language reaches `code` like inline code; the `[&>code]`
+// rules drop the inline chip's background and padding inside a block.
+const CodeBlock: Components["pre"] = ({ children, ...props }) => (
+  <pre
+    className="bg-muted/50 border border-border rounded-lg p-4 overflow-x-auto [&>code]:bg-transparent [&>code]:p-0 [&>code]:rounded-none"
+    {...props}
+  >
+    {children}
+  </pre>
+);
 
 // Built once (plan 45): inline element renderers are new functions on every
 // render, which makes react-markdown remount every element of the text.
@@ -50,16 +68,7 @@ const BASE_COMPONENTS: Components = {
       </code>
     );
   },
-  // A fence without a language reaches `code` like inline code; the `[&>code]`
-  // rules drop the inline chip's background and padding inside a block.
-  pre: ({ children, ...props }) => (
-    <pre
-      className="bg-muted/50 border border-border rounded-lg p-4 overflow-x-auto [&>code]:bg-transparent [&>code]:p-0 [&>code]:rounded-none"
-      {...props}
-    >
-      {children}
-    </pre>
-  ),
+  pre: CodeBlock,
   blockquote: ({ children, ...props }) => (
     <blockquote
       className="border-l-4 border-primary/30 pl-4 italic text-muted-foreground"
@@ -134,6 +143,20 @@ const BASE_COMPONENTS: Components = {
 };
 const CITED_COMPONENTS = { ...CITATION_COMPONENTS, ...BASE_COMPONENTS } as Components;
 
+/** A fenced block of a Markdown file: its diagram when it is a Mermaid one, else the block as it is. */
+const DiagramOrCode: Components["pre"] = (props) => {
+  const block = <CodeBlock {...props} />;
+  const fence = React.Children.toArray(props.children)[0];
+  if (!React.isValidElement<{ className?: string; children?: React.ReactNode }>(fence)) return block;
+  const language = /language-(\S+)/.exec(fence.props.className ?? "")?.[1];
+  if (!isDiagramLanguage(language)) return block;
+  const code = React.Children.toArray(fence.props.children).join("").replace(/\n$/, "");
+  return <MermaidDiagram code={code}>{block}</MermaidDiagram>;
+};
+const DIAGRAM_COMPONENTS: Components = { pre: DiagramOrCode };
+const FILE_COMPONENTS: Components = { ...BASE_COMPONENTS, ...DIAGRAM_COMPONENTS };
+const CITED_FILE_COMPONENTS: Components = { ...CITED_COMPONENTS, ...DIAGRAM_COMPONENTS };
+
 /**
  * Markdown for thoughts, previews and other secondary text. Memoized: its props
  * are plain values, so an unchanged text never re-parses (plan 45).
@@ -143,13 +166,16 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
   className = "",
   citations = false,
   streaming = false,
+  diagrams = false,
 }: MarkdownRendererProps) {
   const markdown = citations && streaming ? hideUnclosedCitationMarker(content) : content;
+  const cited = diagrams ? CITED_FILE_COMPONENTS : CITED_COMPONENTS;
+  const plain = diagrams ? FILE_COMPONENTS : BASE_COMPONENTS;
   return (
     <div className={`prose prose-sm max-w-none dark:prose-invert ${className}`}>
       <ReactMarkdown
         remarkPlugins={citations ? CITATION_REMARK_PLUGINS : PLAIN_REMARK_PLUGINS}
-        components={citations ? CITED_COMPONENTS : BASE_COMPONENTS}
+        components={citations ? cited : plain}
       >
         {markdown}
       </ReactMarkdown>

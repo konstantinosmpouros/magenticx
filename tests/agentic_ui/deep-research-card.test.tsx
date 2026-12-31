@@ -13,11 +13,14 @@ import { describe, expect, it, vi } from "vitest";
  *   BRIDGE_RUN_EXPIRED is a plain line under the answer, not a card;
  * - the card's phase rules: report → tile, failed, stopped (draft kept or
  *   not), answered in chat (quiet);
- * - the card (design A): one compact row — title, the one live step, Details,
- *   a small Stop and the bar while running; no plan, log or meters on it;
- *   stopped (Open draft) and answered as the same row;
- * - the report tile (design 1): title, "Research report · N
- *   sources", "· Partial" naming its budget, Open into the canvas;
+ * - the working card: title, the mode and a time that ticks and never goes
+ *   back, the plan's questions with their state, a bar piece for each, the one
+ *   live step (under the active question, else under the list, alone without a
+ *   plan), the sources so far, Details and a small Stop; no log or meters on it;
+ * - its compact endings: stopped (Open draft), failed, answered, revised below;
+ * - the report tile: its first page in small (hidden from a screen reader),
+ *   the counts, "· Partial" naming its budget, Open into the canvas, and a
+ *   download only where the answer has the file and a handler;
  * - the details sheet: the Overview's gist, counts and open questions,
  *   the sources as the answer's Sources list (cited first with their
  *   number, no tiers), and the Activity log;
@@ -28,7 +31,13 @@ import { describe, expect, it, vi } from "vitest";
  *   presented file that is the report is not drawn twice.
  */
 import { createTimeline, finalizeTimeline, MAX_RESEARCH_LOG, reduceTimelineEvents } from "@/features/inference/timeline";
-import { logLineSite, researchCardPhase, researchMeters, researchSourceRows } from "@/features/chat/lib/researchView";
+import {
+  logLineSite,
+  researchCardPhase,
+  researchMeters,
+  researchSegments,
+  researchSourceRows,
+} from "@/features/chat/lib/researchView";
 import { researchBlockOf } from "@/features/chat/lib/researchRuns";
 import { ResearchCard } from "@/features/chat/components/message_parts/ResearchCard";
 import { TimelineSequence } from "@/features/chat/components/message_parts/TimelineSequence";
@@ -37,7 +46,7 @@ import { CanvasOpenerContext } from "@/features/chat/lib/canvasOpener";
 import { keepInView, readingAnchor } from "@/features/chat/lib/keepInView";
 import { SideDockContext, type SideDock } from "@/shared/lib/sideDock";
 import type { AgentCommandContextValue } from "@/features/chat/hooks/useAgentCommandMode";
-import type { ResearchBlock, RunTimeline } from "@/shared/lib/types";
+import type { AttachmentOut, MessageOut, ResearchBlock, RunTimeline } from "@/shared/lib/types";
 
 // ---------------------------------------------------------------------------
 // Events
@@ -86,6 +95,10 @@ const REPORT = custom("RESEARCH_REPORT", {
   openQuestions: ["Will the delay pass?"],
   status: "done",
 });
+
+/** A progress bar's pieces, by state. */
+const segmentsOf = (bar: HTMLElement) =>
+  [...bar.querySelectorAll<HTMLElement>("[data-segment]")].map((piece) => piece.dataset.segment);
 
 const fold = (events: Record<string, unknown>[]) => reduceTimelineEvents(createTimeline(), events);
 const blockOf = (events: Record<string, unknown>[]) => researchBlockOf(fold(events))!;
@@ -195,17 +208,25 @@ describe("the card's phase", () => {
 // ---------------------------------------------------------------------------
 // The card and the tile
 // ---------------------------------------------------------------------------
+const ANSWER = { id: "a1", attachments: [] } as unknown as MessageOut;
+type CardOptions = {
+  message?: MessageOut;
+  onDownload?: (attachment: AttachmentOut, message: MessageOut) => void;
+  turn?: ReturnType<AgentCommandContextValue["turnOf"]>;
+};
+
 const renderCard = (
   events: Record<string, unknown>[],
   run: "live" | "completed" | "cancelled" | "failed" | undefined,
   opener = vi.fn(),
+  { message = ANSWER, onDownload, turn = null }: CardOptions = {},
 ) => {
   const timeline = fold(events);
-  const runs: AgentCommandContextValue = { userId: "u", turnOf: () => null, onStop: vi.fn() };
+  const runs: AgentCommandContextValue = { userId: "u", turnOf: () => turn, onStop: vi.fn() };
   render(
     <CanvasOpenerContext.Provider value={opener}>
       <ResearchRunsContext.Provider value={runs}>
-        <ResearchCard block={researchBlockOf(timeline)!} run={run} messageId="a1" timeline={timeline} />
+        <ResearchCard block={researchBlockOf(timeline)!} run={run} message={message} onDownload={onDownload} timeline={timeline} />
       </ResearchRunsContext.Provider>
     </CanvasOpenerContext.Provider>,
   );
@@ -213,7 +234,7 @@ const renderCard = (
 };
 
 describe("the research card", () => {
-  it("is one compact row while running: title, the live step, Details, a small Stop and the bar", () => {
+  it("shows the work while running: title, time, the questions, the live step, sources, Details and Stop", () => {
     const { runs } = renderCard(RUNNING, "live");
     const card = screen.getByTestId("research-card");
     expect(card).toHaveAttribute("data-phase", "running");
@@ -221,14 +242,84 @@ describe("the research card", () => {
     expect(within(card).getByTestId("research-title")).toHaveTextContent("EU AI Act for SMEs");
     // The newest log line is the one live step.
     expect(within(card).getByTestId("research-line")).toHaveTextContent("Reading eur-lex.europa.eu…");
-    expect(within(card).getByRole("progressbar", { name: "Research progress" })).toHaveAttribute("aria-valuenow", "45");
-    // The plan, the log, the meters and the sources live in the sheet, not on the card.
-    expect(within(card).queryByText("Which obligations apply to SMEs?")).toBeNull();
+    expect(within(card).getByTestId("research-subline")).toHaveTextContent("Research · 1 min 35 s");
+    expect(within(card).getByTestId("research-sources-so-far")).toHaveTextContent("12 sources so far");
+    // The bar: one piece per question, and its value for a screen reader.
+    const bar = within(card).getByRole("progressbar", { name: "Research progress" });
+    expect(bar).toHaveAttribute("aria-valuenow", "45");
+    expect(bar).toHaveAttribute("aria-valuetext", "1 of 3 done");
+    expect(segmentsOf(bar)).toEqual(["done", "live", "ahead"]);
+    // The questions say their state in words; the active one holds the live step.
+    const items = within(within(card).getByRole("list", { name: "Plan" })).getAllByRole("listitem");
+    expect(items.map((item) => item.dataset.state)).toEqual(["done", "active", "ahead"]);
+    expect(items[0]).toHaveTextContent("What changed in the EU AI Act timeline?Done");
+    expect(items[2]).toHaveTextContent("What do the regulators say?Not started");
+    expect(items[1]).toHaveAttribute("aria-current", "step");
+    expect(items[1]).toContainElement(within(card).getByTestId("research-line"));
+    // The log and the meters live in the details, not on the card.
     expect(within(card).queryByText("Searching the AI Act's dates")).toBeNull();
     expect(within(card).queryByRole("meter")).toBeNull();
     expect(within(card).getByRole("button", { name: "Details" })).toBeInTheDocument();
     fireEvent.click(within(card).getByRole("button", { name: "Stop the research" }));
     expect(runs.onStop).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the live step under the list, and one piece live, while the report is written", () => {
+    renderCard([...RUNNING, progress({ stage: "writing", progress: 0.85 })], "live");
+    const card = screen.getByTestId("research-card");
+    const items = within(card).getAllByRole("listitem");
+    // The question left active is over; one never started stays ahead.
+    expect(items.map((item) => item.dataset.state)).toEqual(["done", "done", "ahead"]);
+    expect(items.some((item) => item.contains(screen.getByTestId("research-line")))).toBe(false);
+    const bar = within(card).getByRole("progressbar");
+    expect(segmentsOf(bar)).toEqual(["done", "done", "live"]);
+    expect(bar).toHaveAttribute("aria-valuenow", "85");
+  });
+
+  it("never fills the bar before the report is in", () => {
+    const question = (status: "done" | "skipped") => ({ id: status, text: status, status });
+    expect(researchSegments([question("skipped"), question("done"), question("done")])).toEqual(["done", "done", "live"]);
+    expect(researchSegments([])).toEqual([]);
+  });
+
+  it("has one continuous bar and the live step alone without a plan (a follow-up)", () => {
+    renderCard([progress({ stage: "writing", title: "EU AI Act", progress: 0.6 })], "live");
+    const card = screen.getByTestId("research-card");
+    expect(within(card).queryByRole("list")).toBeNull();
+    const bar = within(card).getByRole("progressbar");
+    expect(segmentsOf(bar)).toEqual([]);
+    expect(bar).toHaveAttribute("aria-valuenow", "60");
+    expect(bar).not.toHaveAttribute("aria-valuetext");
+    expect(within(card).getByTestId("research-line")).toHaveTextContent(/^Writing the report$/);
+  });
+
+  it("ticks between events and never jumps back", () => {
+    vi.useFakeTimers();
+    try {
+      const card = (elapsedS: number) => (
+        <ResearchCard
+          block={blockOf([progress({ stage: "reading", counters: { ...counters(), elapsedS } })])}
+          run="live"
+          timeline={null}
+        />
+      );
+      const { rerender } = render(card(58));
+      const subline = screen.getByTestId("research-subline");
+      expect(subline).toHaveTextContent("Research · 58 s");
+      act(() => void vi.advanceTimersByTime(5000));
+      expect(subline).toHaveTextContent("Research · 1 min 3 s");
+      // The service counted less (a wait it leaves out): the number holds, then goes on.
+      rerender(card(60));
+      expect(subline).toHaveTextContent("Research · 1 min 3 s");
+      act(() => void vi.advanceTimersByTime(2000));
+      expect(subline).toHaveTextContent("Research · 1 min 3 s");
+      act(() => void vi.advanceTimersByTime(3000));
+      expect(subline).toHaveTextContent("Research · 1 min 5 s");
+      rerender(card(90));
+      expect(subline).toHaveTextContent("Research · 1 min 30 s");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("names its mode: Deep research on the row and the tile", () => {
@@ -239,19 +330,86 @@ describe("the research card", () => {
 
   it("calls a Deep research report so on its tile", () => {
     renderCard([...RUNNING, progress({ stage: "writing", mode: "deep" }), REPORT], "completed");
-    expect(screen.getByTestId("research-subline")).toHaveTextContent(/^Deep research report\s*· 14 sources$/);
+    expect(screen.getByTestId("research-subline")).toHaveTextContent(/^Deep research report$/);
   });
 
-  it("turns into a document tile: title, the mode's report kind, sources, Open into the canvas", () => {
+  it("turns into the finished report: its first page, the mode's report kind, the counts, Open into the canvas", () => {
     const { opener } = renderCard([...RUNNING, REPORT], "completed");
     const tile = screen.getByTestId("research-report-tile");
     expect(within(tile).getByTestId("research-title")).toHaveTextContent("EU AI Act for SMEs");
-    expect(within(tile).getByTestId("research-subline")).toHaveTextContent(/^Research report\s*· 14 sources$/);
+    expect(within(tile).getByTestId("research-subline")).toHaveTextContent(/^Research report$/);
     expect(within(tile).queryByTestId("research-flag")).toBeNull();
-    // The gist and the open questions are the sheet's, not the tile's.
-    expect(within(tile).queryByText("Most SME obligations start in August 2026.")).toBeNull();
+    // The page in small comes from the event itself, and only the eye reads it.
+    const page = within(tile).getByTestId("command-card-preview");
+    expect(page).toHaveAttribute("aria-hidden", "true");
+    expect(page).toHaveTextContent(
+      "EU AI Act for SMEsSummaryMost SME obligations start in August 2026.FindingsWhat changed in the EU AI Act timeline?",
+    );
+    // Sources, the questions looked into (not the one never started), what is still open.
+    expect(within(tile).getByTestId("research-chips")).toHaveTextContent("14 sources2 questions1 still open");
     fireEvent.click(within(tile).getByRole("button", { name: "Open report: EU AI Act for SMEs" }));
     expect(opener).toHaveBeenCalledWith("/conversation/output/eu-ai-act.md", expect.any(HTMLElement));
+  });
+
+  it("leaves out the counts it has none of", () => {
+    const bare = custom("RESEARCH_REPORT", { ...(REPORT.value as object), gist: "", openQuestions: [] });
+    renderCard([bare], "completed");
+    expect(screen.getByTestId("research-chips")).toHaveTextContent(/^14 sources$/);
+    expect(screen.getByTestId("command-card-preview")).not.toHaveTextContent("Findings");
+  });
+
+  it("downloads the report's file where the answer has it and a handler, else shows no button", () => {
+    const file = {
+      id: "f1",
+      name: "eu-ai-act.md",
+      origin: "generated",
+      blobId: "b1",
+      sourcePath: "/conversation/output/eu-ai-act.md",
+    } as unknown as AttachmentOut;
+    const other = { ...file, id: "f2", sourcePath: "/conversation/output/notes/eu-ai-act.md" } as AttachmentOut;
+    const answer = (...attachments: AttachmentOut[]) => ({ ...ANSWER, attachments }) as MessageOut;
+    const name = "Download EU AI Act for SMEs";
+    const onDownload = vi.fn();
+    const message = answer(other, file);
+    const { opener } = renderCard([...RUNNING, REPORT], "completed", vi.fn(), { message, onDownload });
+    fireEvent.click(screen.getByRole("button", { name }));
+    expect(onDownload).toHaveBeenCalledWith(file, message);
+    expect(opener).not.toHaveBeenCalled();
+    // Another file of the same name, a file not stored yet, a share (no handler): no button.
+    for (const options of [
+      { message: answer(other), onDownload },
+      { message: answer({ ...file, blobId: undefined } as unknown as AttachmentOut), onDownload },
+      { message },
+    ]) {
+      cleanup();
+      renderCard([...RUNNING, REPORT], "completed", vi.fn(), options);
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
+  });
+
+  it("shows the finished report without an Open where there is no canvas", () => {
+    const timeline = fold([...RUNNING, REPORT]);
+    render(<ResearchCard block={researchBlockOf(timeline)!} run="completed" timeline={timeline} />);
+    const tile = screen.getByTestId("research-report-tile");
+    expect(within(tile).queryByText("Open report")).toBeNull();
+    expect(within(tile).getAllByRole("button")).toHaveLength(1);
+  });
+
+  it("says a hard limit stopped the report, and that a follow-up is revising it", () => {
+    const stopped = custom("RESEARCH_REPORT", { ...(REPORT.value as object), status: "stopped" });
+    renderCard([...RUNNING, stopped], "completed");
+    expect(screen.getByTestId("research-flag")).toHaveTextContent(/^· Stopped$/);
+    cleanup();
+    const turn = { followUp: false, previousTitle: null, supersededBy: "updating" } as unknown as CardOptions["turn"];
+    renderCard([...RUNNING, stopped], "completed", vi.fn(), { turn });
+    expect(screen.getByTestId("research-subline")).toHaveTextContent("Research report· Updating…");
+  });
+
+  it("is one quiet line once a later answer revised it", () => {
+    const turn = { followUp: false, previousTitle: null, supersededBy: "updated" } as unknown as CardOptions["turn"];
+    renderCard([...RUNNING, REPORT], "completed", vi.fn(), { turn });
+    expect(screen.queryByTestId("research-report-tile")).toBeNull();
+    expect(screen.getByTestId("research-superseded")).toHaveTextContent("An earlier version of “EU AI Act for SMEs”");
   });
 
   it("marks a partial report and names the budget that ended it", () => {
@@ -262,7 +420,7 @@ describe("the research card", () => {
     expect(flag).toHaveAttribute("title", "Source budget reached");
   });
 
-  it("stopped by the user is the same row, with Open draft for the draft it kept", () => {
+  it("stopped by the user is a compact card, with Open draft for the draft it kept", () => {
     const { opener } = renderCard(RUNNING, "cancelled");
     const card = screen.getByTestId("research-card");
     expect(card).toHaveAttribute("data-phase", "stopped");
@@ -281,9 +439,9 @@ describe("the research card", () => {
     // Two tab stops, siblings: never a button inside a button.
     expect(within(tile).getAllByRole("button")).toEqual([open, details]);
     expect(open.contains(details) || details.contains(open)).toBe(false);
-    // Open is only the visual cue now: the tile is the button.
-    expect(within(tile).getByText("Open")).toHaveAttribute("aria-hidden", "true");
-    // The content lets a click on the title, the subline or the thumbnail through to the tile.
+    // Open report is only the visual cue: the tile is the button.
+    expect(within(tile).getByText("Open report")).toHaveAttribute("aria-hidden", "true");
+    // The content lets a click on the title, the subline or the page through to the tile.
     expect(within(tile).getByTestId("research-title").closest(".pointer-events-none")).not.toBeNull();
     // A native button: focusable (one stop), Enter and Space press it.
     open.focus();
@@ -297,7 +455,7 @@ describe("the research card", () => {
     expect(opener).not.toHaveBeenCalled();
   });
 
-  it("opens the kept draft from anywhere on a stopped row", () => {
+  it("opens the kept draft from anywhere on a stopped card", () => {
     const { opener } = renderCard(RUNNING, "cancelled");
     const card = screen.getByTestId("research-card");
     const open = within(card).getByRole("button", { name: "Open draft: EU AI Act for SMEs" });
@@ -312,7 +470,7 @@ describe("the research card", () => {
     expect(opener).toHaveBeenCalledOnce();
   });
 
-  it("answered in chat is a row too, never a failure", () => {
+  it("answered in chat is a compact card too, never a failure", () => {
     renderCard([progress({ stage: "done" })], "completed");
     expect(screen.getByTestId("research-card")).toHaveAttribute("data-phase", "answered");
     expect(screen.getByTestId("research-line")).toHaveTextContent("Answered in chat, no report");
@@ -423,7 +581,7 @@ describe("docked beside the chat, or an overlay", () => {
     const tree = (value: SideDock) => (
       <SideDockContext.Provider value={value}>
         <ResearchRunsContext.Provider value={runs}>
-          <ResearchCard block={researchBlockOf(timeline)!} run="completed" messageId="a1" timeline={timeline} />
+          <ResearchCard block={researchBlockOf(timeline)!} run="completed" message={ANSWER} timeline={timeline} />
         </ResearchRunsContext.Provider>
       </SideDockContext.Provider>
     );

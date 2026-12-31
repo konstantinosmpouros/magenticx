@@ -72,6 +72,21 @@ export function streamScrollTarget(m: {
 }
 
 /**
+ * Whether the view should come back up while a reply streams, now that the room
+ * under the header grew: the questions panel took most of the height and closed,
+ * so what was the bottom of a short view is the top of a tall one, with an empty
+ * page under it. A little more room (an approval card leaving) moves nothing.
+ */
+export function leftHighByMoreRoom(m: {
+  viewportHeight: number;
+  previousHeight: number;
+  scrollTop: number;
+  contentBottom: number;
+}): boolean {
+  return m.viewportHeight > m.previousHeight && m.contentBottom - m.scrollTop < m.viewportHeight / 2;
+}
+
+/**
  * The question the streaming reply answers — the turn the view anchors to. Only a
  * LIVE turn counts: the optimistic echo (the user's own message, which is last
  * the moment they send, before the run exists), or the parent of the reply being

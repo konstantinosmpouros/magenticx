@@ -8,6 +8,7 @@
     --theme-primary: 329 97% 44%; /* the pink swatch, deep enough for white text */
     --theme-primary-fg: 0 0% 100%;
     --theme-glow: var(--sunset-1);
+    --primary-end: var(--sunset-4); /* the pink runs into the purple */
     --theme-gradient: linear-gradient(
       135deg,
       hsl(var(--sunset-1)) 0%,

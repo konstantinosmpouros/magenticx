@@ -6,6 +6,7 @@
     --theme-primary: var(--sage-1); /* the deep teal swatch reads on white as is */
     --theme-primary-fg: 0 0% 100%;
     --theme-glow: var(--sage-3);
+    --primary-end: 157 40% 36%; /* the green swatch, deep enough for a white icon */
     --theme-gradient: linear-gradient(
       135deg,
       hsl(var(--sage-1)) 0%,

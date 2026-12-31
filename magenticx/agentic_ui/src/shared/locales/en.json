@@ -53,7 +53,11 @@
   },
   "diagram": {
     "download": "Download image (PNG)",
-    "downloaded": "Image downloaded"
+    "downloaded": "Image downloaded",
+    "label": "Diagram",
+    "named": "Diagram: {{title}}",
+    "drawing": "Drawing the diagram…",
+    "failed": "This diagram can't be drawn, so its code is shown."
   },
   "table": {
     "copy": "Copy table",

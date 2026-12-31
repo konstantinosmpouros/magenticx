@@ -6,6 +6,7 @@
     --theme-primary: 21 95% 40%; /* the orange swatch, deep enough for white text */
     --theme-primary-fg: 0 0% 100%;
     --theme-glow: var(--citrus-2);
+    --primary-end: 35 95% 40%; /* the amber swatch, deep enough for a white icon */
     --theme-gradient: linear-gradient(
       135deg,
       hsl(var(--citrus-1)) 0%,

@@ -1,147 +1,242 @@
 /**
- * One Deep research run in the chat (plan 06 §5, design A): not a stream of
- * tool steps but ONE compact row on the shared command-card shell — the
- * mode's icon, the title, and under it the single live step with a shimmer
- * ("Reading eur-lex.europa.eu…"), Details on
- * the right (and a small Stop while it runs), a thin progress bar along the
- * bottom edge. The plan, the log, the meters and the sources live in the
- * details sheet (`ResearchDetails`), never on the card. The card exists
- * only from the research's start (the plan started): the conversation
- * before it — questions, a plan proposal — is ordinary chat, so the card
- * comes in at the start.
+ * One research run in the chat (plan 06 §5): not a stream of tool steps but ONE
+ * card. While it works: the mode's icon, the title, "Research · 1 min 4 s" and
+ * Stop; a bar with one piece per question of the plan; the questions with their
+ * state, and under the active one the single live step with a shimmer
+ * ("Reading eur-lex.europa.eu…"); at the foot the sources so far and Details.
+ * With no question active (the report is being written) the live step stands
+ * under the list, and with no plan (a follow-up) alone under one continuous bar.
+ * The log, the meters and the sources live in the details panel
+ * (`ResearchDetails`), never on the card. The card exists only from the
+ * research's start (the plan started): the conversation before it — questions,
+ * a plan proposal — is ordinary chat, so the card comes in at the start.
  *
- * When the report arrives the row morphs (a shared `layoutId`) into the
- * report tile (`ResearchReportTile`). A run that ended without one stays the
- * same row with its own line and action: stopped ("Stopped · draft kept" with
- * Open draft when the file existed), failed, or it answered in chat (never a
- * failure).
+ * When the report arrives the card morphs (a shared `layoutId`) into the
+ * finished one (`ResearchReportTile`). A run that ended without a report keeps
+ * the shell, compact, with its own line and action: stopped ("Stopped · draft
+ * kept" with Open draft when the file existed), failed, or it answered in chat
+ * (never a failure). A report a later answer revised is one quiet line.
  *
  * Its state is the answer's `ResearchBlock` (folded from the card events, so
  * it replays on reload) and the run's status; the conversation around it
  * (`ResearchRunsContext`) gives Stop and the follow-up state. The answer's
  * search and read steps are hidden under it (`TimelineSequence`) and shown by
- * the details sheet. Written from scratch: no ready-made component is a
- * research row; it uses the shared card shell and the sheet.
+ * the details panel. It is built from the shared parts of a command's card
+ * (`command_card/`).
  */
 import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "framer-motion";
-import { AlertTriangle, CircleStop, MessageSquareText, Square, type LucideIcon } from "lucide-react";
+import { AlertTriangle, CircleStop, Globe, MessageSquareText, PenLine, Square, type LucideIcon } from "lucide-react";
 
-import type { ResearchBlock, RunTimeline } from "@/shared/lib/types";
+import type { AttachmentOut, MessageOut, ResearchBlock, RunTimeline } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
 import { EASE_ENTER } from "@/shared/lib/motion/panels";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { useCanvasOpener } from "@/features/chat/lib/canvasOpener";
 import { useSideDock } from "@/shared/lib/sideDock";
+import { useResearchElapsed } from "@/features/chat/hooks/useResearchElapsed";
 import { useResearchRuns } from "@/features/chat/lib/researchContext";
 import {
+  answerSources,
+  planProgressLabel,
+  reportAttachment,
   RESEARCH_CARD_WIDTH,
   RESEARCH_MODE_ICONS,
   researchModeLabel,
   researchCardPhase,
+  researchElapsedLabel,
   researchLiveLine,
   researchProgress,
+  researchQuestions,
+  researchSegments,
+  researchSourceCount,
   researchStatusLabel,
   type ResearchCardPhase,
-  type ResearchCardStatus,
   type ResearchRunStatus,
 } from "@/features/chat/lib/researchView";
-import { CommandCardButton, CommandCardSurface } from "./command_card/CommandCard";
+import { CommandCardButton, CommandCardFooter, CommandCardSurface } from "./command_card/CommandCard";
+import {
+  CommandCardChip,
+  CommandCardHead,
+  CommandCardIconButton,
+  CommandCardProgress,
+  CommandCardSteps,
+  type CommandCardIconTone,
+} from "./command_card/CommandCardParts";
 import { OPEN_SURFACE, OpenCue } from "./command_card/OpenSurface";
 import { ResearchDetails } from "./ResearchDetails";
 import { ResearchReportTile } from "./ResearchReportTile";
 
-const MORPH = { duration: 0.36, ease: EASE_ENTER };
+type EndedPhase = Exclude<ResearchCardPhase, "tile" | "running">;
 
-type RowPhase = Exclude<ResearchCardPhase, "tile">;
-
-/** Each ended row's mark: an icon and its tone, beside words that say the same (never colour alone). */
-const ENDED_MARK: Record<Exclude<RowPhase, "running">, { icon: LucideIcon; tone: string }> = {
-  stopped: { icon: CircleStop, tone: "bg-muted text-muted-foreground" },
-  failed: { icon: AlertTriangle, tone: "bg-destructive/10 text-destructive" },
-  answered: { icon: MessageSquareText, tone: "bg-muted text-muted-foreground" },
+/** Each ending's mark: an icon and its tone, beside words that say the same (never colour alone). */
+const ENDED_MARK: Record<EndedPhase, { icon: LucideIcon; tone: CommandCardIconTone }> = {
+  stopped: { icon: CircleStop, tone: "muted" },
+  failed: { icon: AlertTriangle, tone: "destructive" },
+  answered: { icon: MessageSquareText, tone: "muted" },
 };
 
-const ICON_BUTTON =
-  "touch-hit relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring";
-
-/** The row's one line: cross-fades when it changes; shimmers while the research works. */
-function LiveLine({ text, live }: { text: string; live: boolean }) {
+/** The one live step: one line of a fixed height that cross-fades when it changes and shimmers. */
+function LiveLine({ block }: { block: ResearchBlock }) {
   const reduce = useReducedMotion() ?? false;
+  const text = researchLiveLine(block);
+  const Icon = block.stage === "writing" ? PenLine : Globe;
   return (
-    <span className="relative block h-[18px] overflow-hidden">
-      <AnimatePresence mode="popLayout" initial={false}>
-        <motion.span
-          key={text}
-          initial={reduce ? false : { opacity: 0, y: 4 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={reduce ? undefined : { opacity: 0, y: -4 }}
-          transition={{ duration: 0.22, ease: EASE_ENTER }}
-          className={cn(
-            "block truncate text-[12.5px] leading-[18px] text-muted-foreground",
-            live && "shimmer-text motion-safe:animate-shimmer-text",
-          )}
-          data-testid="research-line"
-        >
-          {text}
-        </motion.span>
-      </AnimatePresence>
+    <span className="flex items-center gap-1.5 text-muted-foreground">
+      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+      <span className="relative block h-[18px] min-w-0 flex-1 overflow-hidden">
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.span
+            key={text}
+            initial={reduce ? false : { opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduce ? undefined : { opacity: 0, y: -4 }}
+            transition={{ duration: 0.22, ease: EASE_ENTER }}
+            className="shimmer-text block truncate text-[12px] leading-[18px] motion-safe:animate-shimmer-text"
+            data-testid="research-line"
+          >
+            {text}
+          </motion.span>
+        </AnimatePresence>
+      </span>
     </span>
   );
 }
 
-/** The compact row: running, and every way a research ends without a report. */
-function ResearchRow({
+/** "Research · 1 min 4 s": a component of its own, so only this line renders again every second. */
+function WorkingSubline({ block }: { block: ResearchBlock }) {
+  const elapsed = researchElapsedLabel(useResearchElapsed(block.counters));
+  return (
+    <p className="truncate tabular-nums" data-testid="research-subline">
+      {researchModeLabel(block.mode)}
+      {elapsed ? ` · ${elapsed}` : null}
+    </p>
+  );
+}
+
+/** The card while the research works. */
+function ResearchWorking({
   block,
-  phase,
   title,
+  sourceCount,
   updating,
   onStop,
-  onOpenDraft,
   onDetails,
 }: {
   block: ResearchBlock;
-  phase: RowPhase;
   title: string;
+  sourceCount: number;
+  /** A follow-up: it revises the report above. */
   updating: boolean;
   onStop: (() => void) | null;
-  onOpenDraft: ((event: MouseEvent<HTMLElement>) => void) | null;
   onDetails: (event: MouseEvent<HTMLElement>) => void;
 }) {
   const { t } = useTranslation("chat");
-  const reduce = useReducedMotion() ?? false;
-  const going = phase === "running";
-  const kept = Boolean(block.documentPath);
-  const openDraft = phase === "stopped" && kept ? onOpenDraft : null;
-  const status: ResearchCardStatus =
-    phase === "running" ? (updating ? "updating" : "running") : phase;
-  const line =
-    phase === "running"
-      ? researchLiveLine(block)
-      : phase === "stopped"
-        ? t(kept ? "research.line.stoppedKept" : "research.line.stoppedNothing")
-        : t(`research.line.${phase}`);
-  const mark = going ? null : ENDED_MARK[phase];
-  const Icon = mark?.icon ?? RESEARCH_MODE_ICONS[block.mode ?? "research"];
+  const questions = researchQuestions(block);
   return (
     <CommandCardSurface
-      // The card appears when the research starts: it comes in then, and so does an ended row.
+      // The card appears when the research starts: it comes in then.
       entrance
       width={RESEARCH_CARD_WIDTH}
       aria-label={t("research.ariaCard", {
         mode: researchModeLabel(block.mode),
         title,
-        status: researchStatusLabel(status),
+        status: researchStatusLabel(updating ? "updating" : "running"),
       })}
-      aria-busy={phase === "running"}
-      className={openDraft ? "relative" : undefined}
+      aria-busy
+      data-testid="research-card"
+      data-phase="running"
+      data-stage={block.stage}
+    >
+      <div className="px-4 pb-3 pt-4">
+        <CommandCardHead
+          icon={RESEARCH_MODE_ICONS[block.mode ?? "research"]}
+          title={title}
+          titleTestId="research-title"
+          subline={<WorkingSubline block={block} />}
+          action={
+            onStop ? (
+              <CommandCardIconButton
+                icon={Square}
+                iconClassName="h-3.5 w-3.5"
+                label={t("research.stopAria")}
+                onClick={onStop}
+              />
+            ) : null
+          }
+        />
+        <div className="mb-2.5 mt-3.5">
+          <CommandCardProgress
+            label={t("research.progress")}
+            value={researchProgress(block)}
+            valueText={planProgressLabel({ plan: { questions, note: null } }) ?? undefined}
+            segments={researchSegments(questions)}
+          />
+        </div>
+        <CommandCardSteps
+          label={t("research.plan")}
+          steps={questions.map((question) => ({
+            id: question.id,
+            text: question.text,
+            state: question.status === "pending" ? "ahead" : question.status,
+            stateLabel: t(`research.planStatus.${question.status}`),
+          }))}
+          live={<LiveLine block={block} />}
+        />
+      </div>
+      <CommandCardFooter testId="research-foot">
+        <CommandCardChip icon={Globe} testId="research-sources-so-far">
+          {t("research.sourcesSoFar", { count: sourceCount })}
+        </CommandCardChip>
+        <CommandCardButton quiet onClick={onDetails} className="ml-auto h-8 px-2.5">
+          {t("research.detailsButton")}
+        </CommandCardButton>
+      </CommandCardFooter>
+    </CommandCardSurface>
+  );
+}
+
+/** The compact card of a research that ended without a report. */
+function ResearchEnded({
+  block,
+  phase,
+  title,
+  sourceCount,
+  onOpenDraft,
+  onDetails,
+}: {
+  block: ResearchBlock;
+  phase: EndedPhase;
+  title: string;
+  sourceCount: number;
+  onOpenDraft: ((event: MouseEvent<HTMLElement>) => void) | null;
+  onDetails: (event: MouseEvent<HTMLElement>) => void;
+}) {
+  const { t } = useTranslation("chat");
+  const kept = phase === "stopped" && Boolean(block.documentPath);
+  const openDraft = kept ? onOpenDraft : null;
+  const line =
+    phase === "stopped"
+      ? t(kept ? "research.line.stoppedKept" : "research.line.stoppedNothing")
+      : t(`research.line.${phase}`);
+  const mark = ENDED_MARK[phase];
+  return (
+    <CommandCardSurface
+      entrance
+      width={RESEARCH_CARD_WIDTH}
+      aria-label={t("research.ariaCard", {
+        mode: researchModeLabel(block.mode),
+        title,
+        status: researchStatusLabel(phase),
+      })}
+      className="relative"
       data-testid="research-card"
       data-phase={phase}
       data-stage={block.stage}
     >
       {openDraft ? (
-        // Stopped with a draft kept: the whole row opens it (Details stays its own button over it).
+        // Stopped with a draft kept: the whole card opens it (Details stays its own button over it).
         <button
           type="button"
           onClick={openDraft}
@@ -150,57 +245,30 @@ function ResearchRow({
           data-testid="research-open-surface"
         />
       ) : null}
-      <div className={cn("relative flex items-center gap-3 py-2.5 pl-3 pr-2", openDraft && "pointer-events-none")}>
-        <span
-          className={cn(
-            "grid h-9 w-9 shrink-0 place-items-center rounded-xl",
-            mark?.tone ?? "bg-primary/10 text-primary",
-          )}
-          aria-hidden
-        >
-          <Icon className="h-[18px] w-[18px]" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[14px] font-medium leading-5 text-foreground" data-testid="research-title">
-            {title}
-          </p>
-          <LiveLine text={line} live={phase === "running"} />
-        </div>
-        {phase === "running" && onStop ? (
-          <button type="button" onClick={onStop} className={ICON_BUTTON} aria-label={t("research.stopAria")}>
-            <Square className="h-3.5 w-3.5" aria-hidden />
-          </button>
-        ) : null}
-        {openDraft ? (
-          <OpenCue quiet className="h-8 px-3">
-            {t("research.openDraft")}
-          </OpenCue>
-        ) : null}
-        <CommandCardButton
-          quiet
-          onClick={onDetails}
-          className="pointer-events-auto h-8 px-3 text-primary hover:text-primary"
-        >
-          {t("research.detailsButton")}
-        </CommandCardButton>
-      </div>
-      {going ? (
-        <div
-          className="h-0.5 overflow-hidden bg-border/40"
-          role="progressbar"
-          aria-label={t("research.progress")}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(researchProgress(block) * 100)}
-        >
-          <motion.div
-            className="h-full w-full origin-left bg-primary"
-            initial={false}
-            animate={{ scaleX: researchProgress(block) }}
-            transition={{ duration: reduce ? 0 : 0.4, ease: EASE_ENTER }}
+      <div className={cn("relative", openDraft && "pointer-events-none")}>
+        <div className="px-4 py-3">
+          <CommandCardHead
+            icon={mark.icon}
+            tone={mark.tone}
+            title={title}
+            titleTestId="research-title"
+            subline={<p data-testid="research-line">{line}</p>}
           />
         </div>
-      ) : null}
+        <CommandCardFooter testId="research-foot">
+          {openDraft ? <OpenCue secondary>{t("research.openDraft")}</OpenCue> : null}
+          {!openDraft && sourceCount ? (
+            <CommandCardChip icon={Globe}>{t("research.sourceCount", { count: sourceCount })}</CommandCardChip>
+          ) : null}
+          <CommandCardButton
+            quiet
+            onClick={onDetails}
+            className={cn("pointer-events-auto h-8 px-2.5", !openDraft && "ml-auto")}
+          >
+            {t("research.detailsButton")}
+          </CommandCardButton>
+        </CommandCardFooter>
+      </div>
     </CommandCardSurface>
   );
 }
@@ -208,18 +276,23 @@ function ResearchRow({
 export function ResearchCard({
   block,
   run,
-  messageId,
+  message,
+  onDownload,
   timeline,
 }: {
   block: ResearchBlock;
   run: ResearchRunStatus;
-  /** The answer this research is in (its turn in the conversation). */
-  messageId?: string;
+  /** The answer this research is in: its turn in the conversation, and the report's stored file. */
+  message?: MessageOut;
+  /** The answer's file download; absent in a read-only render (a share). */
+  onDownload?: (attachment: AttachmentOut, message: MessageOut) => void;
   /** The whole answer: its sources and its search / read steps. */
   timeline: RunTimeline | null;
 }) {
   const { t } = useTranslation("chat");
   const compact = useIsMobile();
+  const reduce = useReducedMotion() ?? false;
+  const messageId = message?.id;
   const runs = useResearchRuns();
   const openCanvas = useCanvasOpener();
   const turn = messageId && runs ? runs.turnOf(messageId) : null;
@@ -233,6 +306,10 @@ export function ResearchCard({
       path && openCanvas ? (event: MouseEvent<HTMLElement>) => openCanvas(path, event.currentTarget) : null,
     [openCanvas, path],
   );
+  const file = reportAttachment(message, path);
+  const downloadReport = file && message && onDownload ? () => onDownload(file, message) : null;
+  const sourceCount = researchSourceCount(block, answerSources(timeline).length);
+  const morph = { layout: { duration: reduce ? 0 : 0.36, ease: EASE_ENTER } };
   const layoutId = `research-${messageId ?? "answer"}-${block.id}`;
   // The details: docked beside the chat when the chat's side slot has room (it
   // holds them by this id), else the overlay sheet (local state).
@@ -273,39 +350,50 @@ export function ResearchCard({
   if (phase === "tile" && turn?.supersededBy === "updated") {
     // A follow-up below revised this report: its tile there is the current one.
     body = (
-      <motion.p
-        key="superseded"
-        className="flex items-center gap-2 text-[13px] text-muted-foreground"
-        data-testid="research-superseded"
-      >
-        <ModeIcon className="h-3.5 w-3.5" aria-hidden />
-        {t("research.earlierVersion", { title })}
-      </motion.p>
+      <motion.div key="superseded">
+        <CommandCardSurface width={RESEARCH_CARD_WIDTH} data-testid="research-superseded">
+          <p className="flex items-start gap-2.5 px-4 py-3 text-[13px] leading-5 text-muted-foreground">
+            <ModeIcon className="mt-[3px] h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span className="min-w-0 [overflow-wrap:anywhere]">{t("research.earlierVersion", { title })}</span>
+          </p>
+        </CommandCardSurface>
+      </motion.div>
     );
   } else if (phase === "tile") {
     body = (
-      <motion.div key="tile" layoutId={layoutId} transition={{ layout: MORPH }}>
+      <motion.div key="tile" layoutId={layoutId} transition={morph}>
         <ResearchReportTile
           report={block.report!}
-          mode={block.mode}
+          block={block}
           updating={turn?.supersededBy === "updating"}
           onOpenReport={openReport}
+          onDownload={downloadReport}
           onDetails={openDetails}
         />
       </motion.div>
     );
   } else {
     body = (
-      <motion.div key="row" layoutId={layoutId} transition={{ layout: MORPH }}>
-        <ResearchRow
-          block={block}
-          phase={phase}
-          title={title}
-          updating={Boolean(turn?.followUp)}
-          onStop={runs?.onStop ?? null}
-          onOpenDraft={openReport}
-          onDetails={openDetails}
-        />
+      <motion.div key="card" layoutId={layoutId} transition={morph}>
+        {phase === "running" ? (
+          <ResearchWorking
+            block={block}
+            title={title}
+            sourceCount={sourceCount}
+            updating={Boolean(turn?.followUp)}
+            onStop={runs?.onStop ?? null}
+            onDetails={openDetails}
+          />
+        ) : (
+          <ResearchEnded
+            block={block}
+            phase={phase}
+            title={title}
+            sourceCount={sourceCount}
+            onOpenDraft={openReport}
+            onDetails={openDetails}
+          />
+        )}
       </motion.div>
     );
   }

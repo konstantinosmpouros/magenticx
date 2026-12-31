@@ -14,6 +14,7 @@
  * | at the start of a block after a rule / image (end of a block before one) | removes the rule / image | removes the rule / image |
  * | at the start of a block after a table | an empty block goes, the caret moves into the last cell; text is never merged into a cell | — |
  * | at the end of a block before a table | — | an empty block goes; else the caret moves into the first cell |
+ * | beside a Mermaid block, whose code may be closed | as after a table: the caret moves into its code, no text is merged into it | the same, before one |
  * | in an empty code block | turns it into a paragraph | turns it into a paragraph |
  *
  * And the document never ends up with no block at all (select all, Delete).
@@ -23,6 +24,8 @@
  */
 import { KEYS, NodeApi, type SlateEditor, type TElement } from "platejs";
 import { createPlatePlugin } from "platejs/react";
+
+import { isDiagramBlock } from "./diagramBlock";
 
 const VOID_TYPES: string[] = [KEYS.hr, KEYS.img];
 const TEXT_TYPES: string[] = [KEYS.p, KEYS.h1, KEYS.h2, KEYS.h3, KEYS.h4];
@@ -35,6 +38,9 @@ function caretBlock(editor: SlateEditor): { node: TElement; index: number } | nu
   const node = editor.children[index] as TElement | undefined;
   return node ? { node, index } : null;
 }
+
+/** Blocks that keep their text to themselves: the caret goes in, a neighbour's text does not. */
+const isClosedBlock = (node: TElement) => node.type === KEYS.table || isDiagramBlock(node);
 
 /** A plain text block (not a list item, which the list plugin owns). */
 const isPlainText = (node: TElement) => TEXT_TYPES.includes(node.type) && !node[KEYS.listType];
@@ -90,7 +96,7 @@ function handle(editor: SlateEditor, reverse: boolean): boolean {
       editor.tf.select(editor.api.start([index - 1])!);
       return true;
     }
-    if (previous.type === KEYS.table) {
+    if (isClosedBlock(previous)) {
       if (isEmpty(node)) removeAt(editor, index, "end-of-previous");
       else editor.tf.select(editor.api.end([index - 1])!);
       return true;
@@ -104,7 +110,7 @@ function handle(editor: SlateEditor, reverse: boolean): boolean {
     editor.tf.removeNodes({ at: [index + 1] });
     return true;
   }
-  if (next.type === KEYS.table) {
+  if (isClosedBlock(next)) {
     if (isEmpty(node)) removeAt(editor, index, "start");
     else editor.tf.select(editor.api.start([index + 1])!);
     return true;

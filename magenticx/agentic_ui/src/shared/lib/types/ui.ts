@@ -118,3 +118,10 @@ export type PickerSurface = {
  * `issue` puts a red dot on the step in the stepper.
  */
 export type WizardStep = { id: string; label: string; content: ReactNode; issue?: boolean };
+
+/**
+ * Where a diagram's drawing stands: being drawn for the first time, drawn (as
+ * sanitized SVG markup), not drawable, or without any code to draw.
+ */
+export type DiagramDrawing =
+  { status: "drawing" } | { status: "drawn"; svg: string } | { status: "failed" } | { status: "empty" };

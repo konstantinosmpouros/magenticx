@@ -9,6 +9,7 @@ import { useCodeFenceThrottle } from "@/shared/hooks/useCodeFenceThrottle";
 import { useLazyRehypePlugins } from "@/shared/hooks/useLazyRehypePlugins";
 import { requestOpenSettings } from "@/shared/lib/consts";
 import { guarded } from "@/shared/lib/leaveGuard";
+import { MERMAID_CONFIG } from "@/shared/lib/mermaid";
 import { cn } from "@/shared/lib/utils";
 import { type ComponentProps, memo, type MouseEvent, type ReactNode, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -42,33 +43,6 @@ function prepareMarkdown(markdown: string, streaming: boolean, citations: boolea
   const prepared = prepareStreamingMarkdown(markdown, streaming);
   return citations && streaming ? hideUnclosedCitationMarker(prepared) : prepared;
 }
-
-const defaultMermaidConfig: MermaidConfig = {
-  theme: "base",
-  themeVariables: {
-    background: "#ffffff",
-    mainBkg: "#ffffff",
-    primaryColor: "#eef2ff",
-    primaryBorderColor: "#6d5dfc",
-    primaryTextColor: "#111827",
-    secondaryColor: "#f8fafc",
-    secondaryBorderColor: "#94a3b8",
-    secondaryTextColor: "#111827",
-    tertiaryColor: "#fef3c7",
-    tertiaryBorderColor: "#f59e0b",
-    tertiaryTextColor: "#111827",
-    lineColor: "#475569",
-    textColor: "#111827",
-    actorBkg: "#eef2ff",
-    actorBorder: "#6d5dfc",
-    actorTextColor: "#111827",
-    signalColor: "#475569",
-    signalTextColor: "#111827",
-    noteBkgColor: "#fef3c7",
-    noteTextColor: "#111827",
-    noteBorderColor: "#f59e0b",
-  },
-};
 
 /**
  * A link to one of the app's own pages: it opens here, with the unsaved-changes
@@ -148,14 +122,14 @@ const CITED_COMPONENTS = { ...BASE_COMPONENTS, ...CITATION_COMPONENTS };
 const mergeMermaidConfig = (overrides: MermaidConfig | undefined): MermaidConfig =>
   overrides
     ? {
-        ...defaultMermaidConfig,
+        ...MERMAID_CONFIG,
         ...overrides,
         themeVariables: {
-          ...defaultMermaidConfig.themeVariables,
+          ...MERMAID_CONFIG.themeVariables,
           ...overrides.themeVariables,
         },
       }
-    : defaultMermaidConfig;
+    : MERMAID_CONFIG;
 
 /**
  * An answer rendered as Markdown. Mermaid diagrams get a "Download image (PNG)"

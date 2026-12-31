@@ -106,7 +106,7 @@ export function SkillFileContent({
       <div className="scrollbar-muted min-h-0 flex-1 overflow-auto">
         {view.kind === "markdown" && mode === "rendered" ? (
           <article className="px-5 py-4 text-[14px] leading-relaxed text-foreground">
-            <MarkdownRenderer content={skillBody(file.content)} />
+            <MarkdownRenderer content={skillBody(file.content)} diagrams />
           </article>
         ) : view.kind === "markdown" ? (
           <CodeTextPreview content={file.content} language="markdown" lineNumbers />

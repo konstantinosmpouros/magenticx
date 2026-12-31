@@ -2,10 +2,11 @@
  * What the chat's Deep research card shows (plan 06 §5) — pure, so every
  * state is unit-tested without rendering.
  *
- * One research is one card: while the run goes it is a compact **row** (its
- * title and one live line; everything else lives in the details sheet); once
- * `RESEARCH_REPORT` arrives it is the **report tile**, a document tile like a
- * presented file's. A run that ended without a report is the same row with
+ * One research is one card: while the run goes it is the **working card** (the
+ * plan's questions with their state, a bar with one piece for each, one live
+ * line; the log and the meters live in the details panel); once
+ * `RESEARCH_REPORT` arrives it is the **report tile**, the report's first page
+ * in small. A run that ended without a report is the same card, compact, with
  * its own line: **answered** (stage `done`, no report: the agent replied in
  * chat — never a failure), **stopped** (the
  * user's Stop: no report event, the run's own status says it; the draft is
@@ -14,12 +15,15 @@
  */
 import { Search, Telescope, type LucideIcon } from "lucide-react";
 
+import { canvasDocumentPath } from "@/shared/lib/canvasDocuments";
 import { citationHostname } from "@/shared/lib/citations";
 import { i18n } from "@/shared/lib/i18n";
 import { formatNumber } from "@/shared/lib/i18n/format";
 import { isHttpUrl } from "@/shared/lib/schemas";
 import type {
+  AttachmentOut,
   CitationSource,
+  MessageOut,
   ResearchBlock,
   ResearchExhaustedBy,
   ResearchMode,
@@ -30,9 +34,10 @@ import type {
   TimelineTerminalStatus,
   TimelineToolExecution,
 } from "@/shared/lib/types";
+import type { CommandCardSegment } from "@/features/chat/components/message_parts/command_card/CommandCardParts";
 
-/** The research row's and report tile's width on a wide screen (px); a phone gets the message's width. */
-export const RESEARCH_CARD_WIDTH = 480;
+/** The card's width on a wide screen (px), in every state; a phone gets the message's width. */
+export const RESEARCH_CARD_WIDTH = 440;
 
 /** The run the card belongs to: still going, or how it ended (unknown on an old answer). */
 export type ResearchRunStatus = "live" | TimelineTerminalStatus | undefined;
@@ -126,7 +131,7 @@ export const researchModeLabel = (mode: ResearchMode | null | undefined): string
   i18n.t(mode === "deep" ? "chat:research.mode.deep" : "chat:research.mode.research");
 
 /**
- * The card's one live line (the running row, plan 06 A): its newest log line
+ * The working card's one live line: its newest log line
  * ("Reading eur-lex.europa.eu…"), else the stage's own words.
  */
 export function researchLiveLine(block: Pick<ResearchBlock, "stage" | "exhaustedBy" | "log">): string {
@@ -141,7 +146,66 @@ export function researchSourceCount(block: Pick<ResearchBlock, "report" | "count
   return block.report?.sourceCount ?? Math.max(block.counters?.sources ?? 0, answerCount);
 }
 
-/** "2 of 5 done" for the plan's trigger line. */
+type ResearchQuestion = NonNullable<ResearchBlock["plan"]>["questions"][number];
+
+/**
+ * The plan's questions as the working card shows them. While the report is
+ * being written no question is looked into any more, so the one the agent left
+ * active reads done, as the service itself closes it at the end.
+ */
+export function researchQuestions(block: Pick<ResearchBlock, "plan" | "stage">): ResearchQuestion[] {
+  const questions = block.plan?.questions ?? [];
+  if (block.stage !== "writing") return questions;
+  return questions.map((question) => (question.status === "active" ? { ...question, status: "done" } : question));
+}
+
+/**
+ * The working card's bar, a piece per question (none without a plan). One piece
+ * is always live, because a full bar would say the research is over: the active
+ * question's, else the first one ahead, else the last (the report is being written).
+ */
+export function researchSegments(questions: readonly ResearchQuestion[]): CommandCardSegment[] {
+  const active = questions.findIndex((question) => question.status === "active");
+  const ahead = questions.findIndex((question) => question.status === "pending");
+  const live = active >= 0 ? active : ahead >= 0 ? ahead : questions.length - 1;
+  return questions.map((question, index) =>
+    index === live ? "live" : question.status === "pending" ? "ahead" : "done",
+  );
+}
+
+/** How many of the plan's questions were looked into: a skipped or never started one is not counted. */
+export function researchedQuestionCount(block: Pick<ResearchBlock, "plan">): number {
+  return (block.plan?.questions ?? []).filter(({ status }) => status === "done" || status === "active").length;
+}
+
+/** "42 s", "1 min 4 s"; null under a second, where a number says nothing. */
+export function researchElapsedLabel(seconds: number | null): string | null {
+  if (seconds === null || seconds < 1) return null;
+  const minutes = Math.floor(seconds / 60);
+  return minutes
+    ? i18n.t("chat:research.elapsed.ms", { m: minutes, s: seconds % 60 })
+    : i18n.t("chat:research.elapsed.s", { s: seconds });
+}
+
+/**
+ * The report's stored file on its answer, or null: the generated attachment at
+ * the report's path (by its name in the output folder when it has no path).
+ * There is none while the run goes, or in a render without the answer's files.
+ */
+export function reportAttachment(message: MessageOut | undefined, path: string | null): AttachmentOut | null {
+  if (!path) return null;
+  const files = (message?.attachments ?? []) as AttachmentOut[];
+  return (
+    files.find(
+      (file) =>
+        file.origin === "generated" &&
+        Boolean(file.blobId) &&
+        canvasDocumentPath({ fileName: file.name, sourcePath: file.sourcePath }) === path,
+    ) ?? null
+  );
+}
+
+/** "2 of 5 done": the plan's trigger line, and the working card's bar in words. */
 export function planProgressLabel(block: Pick<ResearchBlock, "plan">): string | null {
   const questions = block.plan?.questions ?? [];
   if (!questions.length) return null;

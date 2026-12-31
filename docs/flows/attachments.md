@@ -249,7 +249,7 @@ The frontend classifies each attachment by MIME type and file extension, then ro
 | Word | `.docx` | `docx` | 25 MB | `…/preview.pdf` → the pdf.js viewer; on any failure `/preview-token` → Microsoft Office Online Viewer `<iframe>` |
 | Excel | `.xlsx`, `.xlsm` | `xlsx` | 25 MB | the original bytes parsed in the browser (ExcelJS in a worker) → a spreadsheet grid; on any failure `…/preview.pdf` → the pdf.js viewer, then `/preview-token` → Microsoft Office Online Viewer `<iframe>` |
 | PowerPoint | `.ppt`, `.pptx` | `pptx` | 25 MB | `…/preview.pdf` → the pdf.js viewer; on any failure `/preview-token` → Microsoft Office Online Viewer `<iframe>` |
-| Markdown | `.md`, `.mdx` | `markdown` | 5 MB | React Markdown renderer |
+| Markdown | `.md`, `.mdx` | `markdown` | 5 MB | React Markdown renderer; ` ```mermaid ` blocks drawn as diagrams ([canvas § Diagrams](canvas.md#diagrams)) |
 | JSON | `.json` | `json` | 5 MB | Code block with syntax highlight |
 | CSV | `.csv` | `csv` | 5 MB | Table renderer (PapaParse) |
 | Code | `.py`, `.ts`, `.js`, `.java`, … | `code` | 5 MB | shiki (grammar loaded on demand; plain text above 200 K chars) |

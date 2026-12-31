@@ -6,6 +6,7 @@
     --theme-primary: var(--aurora-3); /* the violet swatch reads on white as is */
     --theme-primary-fg: 0 0% 100%;
     --theme-glow: var(--aurora-1);
+    --primary-end: var(--aurora-4); /* the violet runs into the magenta */
     --theme-gradient: linear-gradient(
       135deg,
       hsl(var(--aurora-1)) 0%,

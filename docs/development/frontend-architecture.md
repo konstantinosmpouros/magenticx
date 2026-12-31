@@ -445,7 +445,12 @@ src/
   only the chat uses it. Deep Research's card (plan 06 P2) is
   `message_parts/ResearchCard.tsx` with `ResearchReportTile`, `ResearchDetails` and
   `ResearchParts` on that shell; its view rules are `features/chat/lib/researchView.ts`,
-  and the conversation reaches it through `ResearchRunsContext`
+  its ticking time `features/chat/hooks/useResearchElapsed.ts`. What a card that shows
+  steps and then a result is made of is in `command_card/CommandCardParts.tsx`
+  (`CommandCardPreview`, `CommandCardHead`, `CommandCardIcon`, `CommandCardProgress`,
+  `CommandCardSteps`, `CommandCardChip`, `CommandCardIconButton`), with `OpenSurface.tsx`
+  for a card clicked whole; the Workflow card does not use them. The research card reads
+  its place in the conversation through `ResearchRunsContext`
   (`features/chat/lib/researchContext.ts`, provided by `useChatWorkspace` like
   `WorkflowBuildsContext`). Its plan rows use AI Elements `Task`, adapted in
   `shared/ui/ai-elements/task.tsx`.

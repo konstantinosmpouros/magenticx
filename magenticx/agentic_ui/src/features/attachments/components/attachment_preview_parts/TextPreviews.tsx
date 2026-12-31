@@ -143,7 +143,7 @@ export function MarkdownPreview({ content }: { content: string }) {
   return (
     <div className="h-full overflow-auto">
       <article className="mx-auto max-w-[46rem] px-6 py-8 text-[15.5px] leading-relaxed text-foreground sm:px-10 sm:py-10">
-        <MarkdownRenderer content={content} />
+        <MarkdownRenderer content={content} diagrams />
       </article>
     </div>
   );

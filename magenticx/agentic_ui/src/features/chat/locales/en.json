@@ -1511,7 +1511,21 @@
       "research": "Research report",
       "deep": "Deep research report"
     },
-    "open": "Open",
+    "openReport": "Open report",
+    "sourcesSoFar_one": "{{count}} source so far",
+    "sourcesSoFar_other": "{{count}} sources so far",
+    "questionCount_one": "{{count}} question",
+    "questionCount_other": "{{count}} questions",
+    "stillOpen_one": "{{count}} still open",
+    "stillOpen_other": "{{count}} still open",
+    "elapsed": {
+      "s": "{{s}} s",
+      "ms": "{{m}} min {{s}} s"
+    },
+    "page": {
+      "summary": "Summary",
+      "findings": "Findings"
+    },
     "openReportAria": "Open report: {{title}}",
     "openDraftAria": "Open draft: {{title}}",
     "detailsAria": "Details of “{{title}}”",

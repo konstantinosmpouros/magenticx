@@ -27,6 +27,8 @@
     --primary: 262 94% 70%;
     --primary-foreground: var(--obsidian-1);
     --primary-glow: var(--obsidian-4);
+    /* The end of a primary gradient (light.css): from the violet to the pink. */
+    --primary-end: var(--obsidian-4);
 
     --secondary: 0 0% 12%;
     --secondary-foreground: 0 0% 98%;

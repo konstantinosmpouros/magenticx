@@ -21,7 +21,7 @@ import { ConversationRail } from "./message_parts/ConversationRail";
 import { LivePlan } from "./plan/LivePlan";
 import { TaskNoticeRow } from "./message_parts/TaskNoticeRow";
 
-import { HEADER_UNDERLAP, findStreamAnchor, spotWithContent, streamScrollTarget } from "@/features/chat/lib/streamScroll";
+import { HEADER_UNDERLAP, findStreamAnchor, leftHighByMoreRoom, spotWithContent, streamScrollTarget } from "@/features/chat/lib/streamScroll";
 import { isMessageNotice } from "@/features/chat/lib/agentTalk";
 import { groupAnswers } from "@/features/chat/lib/answerGroups";
 import { workingPlan } from "@/features/chat/lib/conversationPlans";
@@ -794,7 +794,10 @@ export default function ChatBody({
     // them all at once, and the view moves with them.
     let lastWidth = column.clientWidth;
     let lastSpots = measure();
+    let lastHeight = viewport.clientHeight;
     const observer = new ResizeObserver(() => {
+      const previousHeight = lastHeight;
+      lastHeight = viewport.clientHeight;
       if (streamingRef.current) {
         const m = measure();
         const spacerEl = bottomSpacerRef.current;
@@ -825,7 +828,14 @@ export default function ChatBody({
           if (needed > (parseFloat(spacerEl.style.height) || 0)) setSpacerHeight(needed);
           if (viewport.scrollTop < keep - 1) writeScrollTop(keep);
         }
-        if (pinnedRef.current) scheduleFollow("follow");
+        if (pinnedRef.current) {
+          // The questions panel closed and left the newest content high over an
+          // empty page: a deliberate move brings it back into view.
+          const high =
+            m !== null &&
+            leftHighByMoreRoom({ viewportHeight: m.H, previousHeight, scrollTop: m.scrollTop, contentBottom: m.contentBottom });
+          scheduleFollow(high ? "glide" : "follow");
+        }
         return;
       }
       lastWidth = column.clientWidth;

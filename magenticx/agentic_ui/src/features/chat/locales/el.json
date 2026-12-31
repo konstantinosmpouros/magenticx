@@ -1511,7 +1511,21 @@
       "research": "Αναφορά έρευνας",
       "deep": "Αναφορά βαθιάς έρευνας"
     },
-    "open": "Άνοιγμα",
+    "openReport": "Άνοιγμα αναφοράς",
+    "sourcesSoFar_one": "{{count}} πηγή ως τώρα",
+    "sourcesSoFar_other": "{{count}} πηγές ως τώρα",
+    "questionCount_one": "{{count}} ερώτηση",
+    "questionCount_other": "{{count}} ερωτήσεις",
+    "stillOpen_one": "{{count}} ακόμα ανοιχτή",
+    "stillOpen_other": "{{count}} ακόμα ανοιχτές",
+    "elapsed": {
+      "s": "{{s}} δ.",
+      "ms": "{{m}} λ. {{s}} δ."
+    },
+    "page": {
+      "summary": "Σύνοψη",
+      "findings": "Ευρήματα"
+    },
     "openReportAria": "Άνοιγμα αναφοράς: {{title}}",
     "openDraftAria": "Άνοιγμα προσχεδίου: {{title}}",
     "detailsAria": "Λεπτομέρειες για «{{title}}»",

@@ -35,6 +35,7 @@ from langchain_core.language_models.fake_chat_models import FakeMessagesListChat
 from langchain_core.messages import AIMessage
 from langchain_core.tools import StructuredTool
 from langgraph.checkpoint.memory import MemorySaver
+from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.types import Command
 from pydantic import SecretStr
 
@@ -299,6 +300,25 @@ def test_the_run_time_command_check_counts_a_native_provider(m):
 class _Scripted(FakeMessagesListChatModel):
     def bind_tools(self, tools, **kwargs):
         return self
+
+
+async def test_the_searchs_own_words_never_reach_the_answers_stream(m):
+    """The search is a model call inside a tool: streamed, its text became the answer's."""
+    said = AIMessage(content=[{"type": "text", "text": "I ran one search.", "annotations": [
+        {"type": "url_citation", "url": "https://a.example/x", "title": "X", "start_index": 0, "end_index": 17},
+    ]}])
+    adapter = SimpleNamespace(
+        id="openai", native_web_search_tool=lambda: {"type": "web_search"}, native_search_bind_kwargs=dict,
+    )
+    tool = m.native.build_native_search_tool(adapter, lambda: _Scripted(responses=[said]))
+
+    async def search(state):
+        assert "https://a.example/x" in await tool.ainvoke({"query": "q"})
+        return {}
+
+    graph = StateGraph(MessagesState).add_node("tools", search).add_edge(START, "tools").add_edge("tools", END)
+    streamed = [chunk async for chunk in graph.compile().astream({"messages": []}, stream_mode="messages")]
+    assert streamed == []
 
 
 def _call(name, **args):

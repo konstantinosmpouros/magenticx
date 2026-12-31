@@ -1511,7 +1511,21 @@
       "research": "Recherchebericht",
       "deep": "Tiefenrecherche-Bericht"
     },
-    "open": "Öffnen",
+    "openReport": "Bericht öffnen",
+    "sourcesSoFar_one": "Bisher {{count}} Quelle",
+    "sourcesSoFar_other": "Bisher {{count}} Quellen",
+    "questionCount_one": "{{count}} Frage",
+    "questionCount_other": "{{count}} Fragen",
+    "stillOpen_one": "{{count}} noch offen",
+    "stillOpen_other": "{{count}} noch offen",
+    "elapsed": {
+      "s": "{{s}} s",
+      "ms": "{{m}} min {{s}} s"
+    },
+    "page": {
+      "summary": "Zusammenfassung",
+      "findings": "Ergebnisse"
+    },
     "openReportAria": "Bericht öffnen: {{title}}",
     "openDraftAria": "Entwurf öffnen: {{title}}",
     "detailsAria": "Details zu „{{title}}“",

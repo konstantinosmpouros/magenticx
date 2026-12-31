@@ -219,6 +219,17 @@ export function editorTexts(value: Value): CanvasEditorTexts {
   return { text, proposed: proposed === text ? null : proposed };
 }
 
+/**
+ * A code block's text with its suggestions accepted, which is what its diagram
+ * is drawn from (inserted and removed words together are not a diagram), and
+ * whether it holds any.
+ */
+export function codeBlockText(block: TElement): { code: string; suggested: boolean } {
+  const suggested = hasSuggestions(block.children as Value);
+  const lines = suggested ? resolveChildren(block.children, "accept") : block.children;
+  return { code: lines.map((line) => NodeApi.string(line)).join("\n"), suggested };
+}
+
 // -- The list the bar and the controls show --------------------------------------
 
 /** Every suggestion in the value, in document order. */

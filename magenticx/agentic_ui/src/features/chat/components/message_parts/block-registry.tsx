@@ -106,7 +106,8 @@ export const BLOCK_REGISTRY: Record<
     <ResearchCard
       block={block as ResearchBlock}
       run={ctx.runStatus}
-      messageId={ctx.message?.id}
+      message={ctx.message}
+      onDownload={ctx.onDownloadAttachment}
       timeline={ctx.timeline ?? null}
     />
   ),

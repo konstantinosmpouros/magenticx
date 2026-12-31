@@ -5,6 +5,7 @@
      --theme-primary-fg   text on the primary color
      --theme-glow         a lighter swatch for glows and highlights
      --theme-gradient     the theme's sweep, from its swatches
+     --primary-end        optional: where a primary gradient ends (see below)
      --tint               "H S%" of the surfaces (muted panels, the app frame)
      --tint-line          "H S%" of borders and hover surfaces
      --orb-glow-1..3      the orb's halo (styles/orb.css), matched to its artwork
@@ -32,6 +33,10 @@
     --primary: var(--theme-primary);
     --primary-foreground: var(--theme-primary-fg);
     --primary-glow: var(--theme-glow);
+    /* Where a gradient that starts at the primary ends (a command card's icon
+       tile, bar and wash): a violet; a theme it would clash with sets its own.
+       White reads on it at 3:1 or more, for the icon on the tile. */
+    --primary-end: 247 100% 71%;
 
     --secondary: var(--tint) 96%;
     --secondary-foreground: var(--brand-ink);
