@@ -175,6 +175,7 @@ def test_the_main_agent_and_every_task_node_get_the_effort(monkeypatch, path):
     agent = _agent({"effort": "high"})
     monkeypatch.setattr(agent, "_build_composite_backend", lambda: None)
     monkeypatch.setattr(agent, "_builtin_tools", lambda: [])  # they need the databases
+    monkeypatch.setattr(agent, "look_back_tools", lambda: [])
     if path:
         # A task node gets the run's effort from its launcher's context
         # (test_a_background_task_inherits_the_effort); its stack applies it.
