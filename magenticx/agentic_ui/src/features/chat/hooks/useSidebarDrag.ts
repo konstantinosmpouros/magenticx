@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 
 /**
  * Dragging in the sidebar: a chat or a workflow onto a section, a group's
- * heading to another place among the groups.
+ * heading to another place among the groups, which make room for it as it goes.
  *
  * Pointer events rather than the browser's own drag and drop: the rows are
  * buttons, which not every browser lets be dragged. A mouse only — a finger
@@ -10,17 +10,14 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
  * a few pixels, so a click stays a click; Escape gives up.
  */
 export type SidebarDragItem = { kind: "conversation" | "workflow" | "group"; id: string; label: string };
-/** The section under the pointer (its `data-drop-section`), and which half of it. */
-export type SidebarDragOver = { section: string; half: "upper" | "lower" };
+/** Where it would go: the section under the pointer (its `data-drop-section`); for a group, its place among the groups. */
+export type SidebarDragOver = string | number;
 
 /** How far the pointer moves before a press is a drag. */
 const DRAG_AFTER_PX = 6;
 /** Near the list's upper or lower edge a drag scrolls it: from how near, and how fast at the very edge. */
 const EDGE_PX = 40;
 const EDGE_SCROLL_PX = 12;
-
-const isSame = (a: SidebarDragOver | null, b: SidebarDragOver | null) =>
-  a?.section === b?.section && a?.half === b?.half;
 
 /** The click that follows a drag must not open the row it ended on. */
 const swallowNextClick = () => {
@@ -35,19 +32,22 @@ const swallowNextClick = () => {
 export function useSidebarDrag({
   scrollBoxRef,
   itemAt,
+  placeAt,
   onDrop,
 }: {
   scrollBoxRef: React.RefObject<HTMLElement | null>;
   /** What a press on this element drags; null when nothing. */
   itemAt: (element: Element) => SidebarDragItem | null;
+  /** The place a group takes with the pointer at this height of the window. */
+  placeAt: (groupId: string, y: number) => number;
   onDrop: (item: SidebarDragItem, over: SidebarDragOver) => void;
 }) {
   const [drag, setDrag] = useState<{ item: SidebarDragItem; over: SidebarDragOver | null } | null>(null);
   const ghostRef = useRef<HTMLDivElement | null>(null);
   const pointRef = useRef({ x: 0, y: 0 });
   const stopRef = useRef<(() => void) | null>(null);
-  const latest = useRef({ itemAt, onDrop });
-  latest.current = { itemAt, onDrop };
+  const latest = useRef({ itemAt, placeAt, onDrop });
+  latest.current = { itemAt, placeAt, onDrop };
 
   const placeGhost = () => {
     const { x, y } = pointRef.current;
@@ -69,12 +69,19 @@ export function useSidebarDrag({
       let started = false;
       let over: SidebarDragOver | null = null;
       let frame = 0;
+      const moveOver = (now: SidebarDragOver | null) => {
+        over = now;
+        setDrag((held) => (held && held.over === now ? held : { item, over: now }));
+      };
       const scrollAtEdge = () => {
         const box = scrollBoxRef.current;
         const { top, bottom } = box?.getBoundingClientRect() ?? { top: 0, bottom: 0 };
         const { y } = pointRef.current;
         const near = y < top + EDGE_PX ? y - (top + EDGE_PX) : y > bottom - EDGE_PX ? y - (bottom - EDGE_PX) : 0;
-        if (box && near) box.scrollTop += Math.max(-1, Math.min(1, near / EDGE_PX)) * EDGE_SCROLL_PX;
+        if (box && near) {
+          box.scrollTop += Math.max(-1, Math.min(1, near / EDGE_PX)) * EDGE_SCROLL_PX;
+          if (item.kind === "group") moveOver(latest.current.placeAt(item.id, y));
+        }
         frame = requestAnimationFrame(scrollAtEdge);
       };
       const onMove = (event: PointerEvent) => {
@@ -84,15 +91,13 @@ export function useSidebarDrag({
           started = true;
           frame = requestAnimationFrame(scrollAtEdge);
         }
-        const section = event.target instanceof Element ? event.target.closest("[data-drop-section]") : null;
-        const box = section?.getBoundingClientRect();
-        over = section && {
-          section: section.getAttribute("data-drop-section")!,
-          half: event.clientY < box!.top + box!.height / 2 ? "upper" : "lower",
-        };
         placeGhost();
-        const now = over;
-        setDrag((held) => (held && isSame(held.over, now) ? held : { item, over: now }));
+        if (item.kind === "group") {
+          moveOver(latest.current.placeAt(item.id, event.clientY));
+          return;
+        }
+        const section = event.target instanceof Element ? event.target.closest("[data-drop-section]") : null;
+        moveOver(section?.getAttribute("data-drop-section") ?? null);
       };
       const stop = () => {
         window.removeEventListener("pointermove", onMove);
@@ -108,7 +113,7 @@ export function useSidebarDrag({
         stop();
         if (!started) return;
         swallowNextClick();
-        if (over) latest.current.onDrop(item, over);
+        if (over !== null) latest.current.onDrop(item, over);
       };
       const onKeyDown = (event: KeyboardEvent) => {
         if (event.key !== "Escape" || !started) return;

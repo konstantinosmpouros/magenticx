@@ -18,7 +18,7 @@ import {
   saveFoldedGroups,
   saveSidebarSectionOpen,
 } from "@/shared/lib/sidebarStorage";
-import { sectionListMotion } from "@/features/chat/lib/sidebarMotion";
+import { groupMotion, sectionListMotion } from "@/features/chat/lib/sidebarMotion";
 import { sidebarSections } from "@/features/chat/lib/sidebarSections";
 import {
   useSidebarDrag,
@@ -33,7 +33,6 @@ import {
   SectionAction,
   SectionBox,
   SidebarSection,
-  type SectionDropMark,
 } from "@/features/chat/components/SidebarSection";
 import { SidebarWorkflowRow } from "@/features/chat/components/SidebarWorkflowRow";
 
@@ -79,6 +78,8 @@ export type SidebarHistoryData = {
 /** Recent, as a place to drop something; a group's is its id. */
 const RECENT = "recent";
 const NO_GROUPS: ConversationGroup[] = [];
+/** From a group's top to the middle of its heading: the box's padding and half the heading. */
+const GROUP_HEADING_MIDDLE_PX = 24;
 const NO_WORKFLOWS: Workflow[] = [];
 
 const ConversationLoadingSkeleton = ({ count = 3 }: { count?: number }) => (
@@ -151,6 +152,9 @@ export function SidebarHistory({
   const { isMobile, setOpenMobile } = useSidebar();
   const reduceMotion = useReducedMotion();
   const scrollBoxRef = React.useRef<HTMLDivElement | null>(null);
+  const groupListRef = React.useRef<HTMLDivElement | null>(null);
+  // Counts the groups' slides that ended: a long list in one measures where it starts again (`offsetKey`).
+  const [groupsSettled, noteGroupsSettled] = React.useReducer((count: number) => count + 1, 0);
   const newGroupButtonRef = React.useRef<HTMLButtonElement | null>(null);
 
   // Folding, remembered per browser.
@@ -387,15 +391,19 @@ export function SidebarHistory({
 
   // --- Groups ---------------------------------------------------------------
   const groupIds = (groups ?? NO_GROUPS).map((group) => group.id);
+  /** The groups' order with this one at another place. */
+  const withGroupAt = (groupId: string, place: number) => {
+    const ids = groupIds.filter((id) => id !== groupId);
+    ids.splice(place, 0, groupId);
+    return ids;
+  };
   const orderGroups = (ids: string[]) => {
     if (ids.join() !== groupIds.join()) onOrderGroups?.(ids);
   };
   const stepGroup = (groupId: string, by: -1 | 1) => {
     const to = groupIds.indexOf(groupId) + by;
     if (to < 0 || to >= groupIds.length) return;
-    const ids = groupIds.filter((id) => id !== groupId);
-    ids.splice(to, 0, groupId);
-    orderGroups(ids);
+    orderGroups(withGroupAt(groupId, to));
   };
 
   // --- Dragging -------------------------------------------------------------
@@ -423,16 +431,29 @@ export function SidebarHistory({
     return { kind: "conversation", id: row.id, label };
   };
 
+  // The place where the group's heading would be nearest to the pointer. From the
+  // boxes' heights, not from where they are on screen: they may still be sliding.
+  const placeAt = (groupId: string, y: number) => {
+    const list = groupListRef.current;
+    if (!list) return groupIds.indexOf(groupId);
+    let headingY = list.getBoundingClientRect().top + GROUP_HEADING_MIDDLE_PX;
+    let nearest = { place: 0, distance: Math.abs(y - headingY) };
+    ([...list.children] as HTMLElement[])
+      .filter((box) => box.dataset.groupBox !== groupId)
+      .forEach((box, index) => {
+        headingY += box.offsetHeight;
+        const distance = Math.abs(y - headingY);
+        if (distance < nearest.distance) nearest = { place: index + 1, distance };
+      });
+    return nearest.place;
+  };
+
   const handleDrop = (item: SidebarDragItem, over: SidebarDragOver) => {
-    const target = over.section === RECENT ? null : over.section;
-    if (item.kind === "group") {
-      if (target === item.id) return;
-      const ids = groupIds.filter((id) => id !== item.id);
-      const at = target ? ids.indexOf(target) + (over.half === "lower" ? 1 : 0) : ids.length;
-      ids.splice(at, 0, item.id);
-      orderGroups(ids);
+    if (typeof over === "number") {
+      orderGroups(withGroupAt(item.id, over));
       return;
     }
+    const target = over === RECENT ? null : over;
     if (item.kind === "workflow") {
       onMoveWorkflowToGroup?.(item.id, target);
       return;
@@ -441,13 +462,17 @@ export function SidebarHistory({
     if (conversation) onMoveConversationToGroup?.(conversation, target);
   };
 
-  const { drag, ghostRef, onPointerDown } = useSidebarDrag({ scrollBoxRef, itemAt, onDrop: handleDrop });
-  const dropMark = (section: string): SectionDropMark => {
-    if (!drag?.over || drag.over.section !== section) return null;
-    if (drag.item.kind !== "group") return (groupIdOf(drag.item) ?? RECENT) === section ? null : "into";
-    if (drag.item.id === section) return null;
-    return section === RECENT || drag.over.half === "upper" ? "above" : "below";
-  };
+  const { drag, ghostRef, onPointerDown } = useSidebarDrag({ scrollBoxRef, itemAt, placeAt, onDrop: handleDrop });
+  const isDropTarget = (section: string) =>
+    drag?.over === section && (groupIdOf(drag.item) ?? RECENT) !== section;
+  // While a group is dragged the others make room for it: the order a drop would give.
+  const liftedGroupId = drag?.item.kind === "group" ? drag.item.id : null;
+  const shownGroupIds =
+    liftedGroupId && typeof drag?.over === "number" ? withGroupAt(liftedGroupId, drag.over) : groupIds;
+  const groupOrder = shownGroupIds.join();
+  const shownGroups = [...sections.groups].sort(
+    (a, b) => shownGroupIds.indexOf(a.group.id) - shownGroupIds.indexOf(b.group.id),
+  );
 
   // One row renderer for every section: they are views over the same lists, so
   // rename, delete and the streaming spinner behave identically.
@@ -512,7 +537,7 @@ export function SidebarHistory({
       />
     );
   };
-  const rows = { renderRow, keepMountedId: renamingConversationId, offsetKey: groupIds.join() };
+  const rows = { renderRow, keepMountedId: renamingConversationId, offsetKey: `${groupOrder}:${groupsSettled}` };
 
   return (
     // `layoutScroll`: the rows' layout animations account for the scroll.
@@ -523,12 +548,22 @@ export function SidebarHistory({
       data-sidebar="chats-list"
       layoutScroll
       onScroll={handleScroll}
-      className={cn("min-h-0 flex-1 overflow-y-auto overflow-x-hidden", className)}
+      className={cn(
+        "min-h-0 flex-1 overflow-y-auto overflow-x-hidden",
+        // Groups changing places must not make the browser move the scroll.
+        liftedGroupId && "[overflow-anchor:none]",
+        className,
+      )}
     >
       <div
         data-dragging={drag?.item.kind}
         onPointerDown={onPointerDown}
-        className={cn("flex min-h-full flex-col pb-4 pr-2", drag && "cursor-grabbing select-none [&_*]:!cursor-grabbing")}
+        className={cn(
+          "flex min-h-full flex-col pb-4 pr-2",
+          drag && "cursor-grabbing select-none [&_*]:!cursor-grabbing",
+          // The rows a group passes over must not light up under the pointer.
+          liftedGroupId && "[&_*]:pointer-events-none",
+        )}
       >
         {/* No pins, no section: it appears with the first pin and leaves with the last. */}
         <AnimatePresence initial={false}>
@@ -556,32 +591,42 @@ export function SidebarHistory({
           </SectionBox>
         )}
 
-        {sections.groups.map(({ group, items }) => (
-          <SidebarGroupSection
-            key={group.id}
-            group={group}
-            open={!foldedGroups.includes(group.id)}
-            isMenuOpen={openGroupMenuId === group.id}
-            isRenaming={renamingGroupId === group.id}
-            dropMark={dropMark(group.id)}
-            onToggle={() => setFoldedGroups((folded) => toggled(folded, group.id))}
-            onMenuOpenChange={(open) => setOpenGroupMenuId(open ? group.id : null)}
-            onStartRename={() => setRenamingGroupId(group.id)}
-            onRename={(name) => onRenameGroup?.(group, name)}
-            onEndRename={() => setRenamingGroupId(null)}
-            onDelete={() => setGroupToDelete(group)}
-            onStep={(by) => stepGroup(group.id, by)}
-          >
-            {items.length > 0 && <SidebarRows items={items} {...rows} />}
-          </SidebarGroupSection>
-        ))}
+        <div ref={groupListRef}>
+          {shownGroups.map(({ group, items }) => (
+            <motion.div
+              key={group.id}
+              data-group-box={group.id}
+              {...groupMotion(reduceMotion, groupOrder)}
+              onLayoutAnimationComplete={noteGroupsSettled}
+              className={cn("relative", group.id === liftedGroupId && "z-10")}
+            >
+              <SidebarGroupSection
+                group={group}
+                open={!foldedGroups.includes(group.id)}
+                isMenuOpen={openGroupMenuId === group.id}
+                isRenaming={renamingGroupId === group.id}
+                isDropTarget={isDropTarget(group.id)}
+                isLifted={group.id === liftedGroupId}
+                onToggle={() => setFoldedGroups((folded) => toggled(folded, group.id))}
+                onMenuOpenChange={(open) => setOpenGroupMenuId(open ? group.id : null)}
+                onStartRename={() => setRenamingGroupId(group.id)}
+                onRename={(name) => onRenameGroup?.(group, name)}
+                onEndRename={() => setRenamingGroupId(null)}
+                onDelete={() => setGroupToDelete(group)}
+                onStep={(by) => stepGroup(group.id, by)}
+              >
+                {items.length > 0 && <SidebarRows items={items} {...rows} />}
+              </SidebarGroupSection>
+            </motion.div>
+          ))}
+        </div>
 
         <SidebarSection
           label={t("sidebar.sections.recent")}
           open={recentOpen}
           onToggle={toggleRecent}
           sectionId={RECENT}
-          dropMark={dropMark(RECENT)}
+          isDropTarget={isDropTarget(RECENT)}
           action={
             <SectionAction
               ref={newGroupButtonRef}
@@ -612,7 +657,9 @@ export function SidebarHistory({
         </SidebarSection>
       </div>
 
+      {/* A chat or a workflow stays where it is and its name follows the pointer; a group moves itself. */}
       {drag &&
+        !liftedGroupId &&
         createPortal(
           <div
             ref={ghostRef}

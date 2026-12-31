@@ -457,7 +457,7 @@ The bridge serves disjoint lists — `/v1/conversations/{user_id}/pinned`, `/v1/
 
 - The plus at the right of Recent's heading, or **New group…** in a chat's menu, opens a field for the name in place (`GroupNameField`): Enter saves; Escape, an empty name or a press elsewhere gives up.
 - **Move to group** in a chat's menu lists the groups with its own one marked, the way out, and New group…. On a phone the choices open inside the menu, where a submenu has no room.
-- With a mouse, chats and workflows are dragged onto a group or Recent, and a group's heading to another place (`useSidebarDrag`: pointer events, since not every browser drags a button). From the keyboard, Alt+↑ / Alt+↓ on a heading move the group. A finger only scrolls. A workflow moves by dragging alone.
+- With a mouse, chats and workflows are dragged onto a group or Recent, and a group's heading to another place (`useSidebarDrag`: pointer events, since not every browser drags a button). A dragged group swaps places with the one it reaches as it goes, sliding (`groupMotion`); letting go keeps the order that shows, Escape puts it back. From the keyboard, Alt+↑ / Alt+↓ on a heading move the group. A finger only scrolls. A workflow moves by dragging alone.
 - A heading's `⋯` renames the group in place or deletes it, after a question.
 - Changes show at once and are put back when the bridge refuses them (`handlers/groups.ts`); only making and deleting a group wait for the answer.
 

@@ -13,7 +13,7 @@ import {
 } from "@/shared/ui/dropdown-menu";
 import { useTouchMenuTrigger } from "@/shared/hooks/useTouchMenuTrigger";
 import { GroupNameField } from "@/features/chat/components/GroupNameField";
-import { SectionAction, SidebarSection, type SectionDropMark } from "@/features/chat/components/SidebarSection";
+import { SectionAction, SidebarSection } from "@/features/chat/components/SidebarSection";
 import { ROW_MENU_CONTENT, ROW_MENU_ICON, ROW_MENU_ITEM, ROW_MENU_ITEM_DESTRUCTIVE } from "@/features/chat/lib/rowMenu";
 
 /** What an empty group shows in place of rows. */
@@ -36,7 +36,8 @@ export function SidebarGroupSection({
   open,
   isMenuOpen,
   isRenaming,
-  dropMark,
+  isDropTarget,
+  isLifted,
   onToggle,
   onMenuOpenChange,
   onStartRename,
@@ -50,7 +51,9 @@ export function SidebarGroupSection({
   open: boolean;
   isMenuOpen: boolean;
   isRenaming: boolean;
-  dropMark: SectionDropMark;
+  isDropTarget: boolean;
+  /** It is being dragged to another place. */
+  isLifted: boolean;
   onToggle: () => void;
   onMenuOpenChange: (open: boolean) => void;
   onStartRename: () => void;
@@ -74,7 +77,8 @@ export function SidebarGroupSection({
       open={open}
       onToggle={onToggle}
       sectionId={group.id}
-      dropMark={dropMark}
+      isDropTarget={isDropTarget}
+      className={cn(isLifted && "bg-popover shadow-lg ring-1 ring-border")}
       toggleProps={{
         ref: headingRef,
         "data-group-heading": group.id,

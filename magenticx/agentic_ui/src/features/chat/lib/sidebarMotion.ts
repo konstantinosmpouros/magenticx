@@ -5,6 +5,13 @@
 /** A gentle spring for list rows sliding to a new place (a pin, a new chat on top). */
 const ROW_SPRING = { type: "spring", stiffness: 520, damping: 42, mass: 0.8 } as const;
 
+/** A group sliding to its new place among the groups, only when their order changes. */
+export const groupMotion = (reduceMotion: boolean | null, order: string) => ({
+  layout: "position" as const,
+  layoutDependency: order,
+  transition: { layout: reduceMotion ? { duration: 0 } : ROW_SPRING },
+});
+
 /** Fade-and-drop for a section's list (Pinned, a group, Recent). */
 export const sectionListMotion = (reduceMotion: boolean | null) => ({
   initial: reduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 },

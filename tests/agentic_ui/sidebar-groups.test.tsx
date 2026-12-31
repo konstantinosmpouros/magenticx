@@ -297,9 +297,9 @@ describe("dragging", () => {
     render(sidebar({ conversations: chats, groups: [work, trips], onMoveConversationToGroup: onMove }));
     fireEvent.pointerDown(rowButton("Free"), { pointerType: "mouse", button: 0, clientX: 0, clientY: 0 });
     fireEvent.pointerMove(section("g2"), { pointerType: "mouse", clientX: 10, clientY: 60 });
-    expect(section("g2")).toHaveAttribute("data-drop-mark", "into");
+    expect(section("g2")).toHaveAttribute("data-drop-target");
     fireEvent.keyDown(document.body, { key: "Escape" });
-    expect(section("g2")).not.toHaveAttribute("data-drop-mark");
+    expect(section("g2")).not.toHaveAttribute("data-drop-target");
     fireEvent.pointerUp(section("g2"), { pointerType: "mouse" });
     expect(onMove).not.toHaveBeenCalled();
   });
@@ -316,20 +316,47 @@ describe("dragging", () => {
     expect(onMove).not.toHaveBeenCalled();
   });
 
-  it("puts the groups in another order, also with Alt and the arrows", () => {
+  it("swaps a dragged group with the one it reaches, before it is let go", () => {
+    // happy-dom lays nothing out: every group is 100px high, the first at the window's top.
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(100);
+    const onOrder = vi.fn();
+    render(sidebar({ groups: [work, trips], onOrderGroups: onOrder }));
+    const mouse = { pointerType: "mouse", button: 0, clientX: 0 };
+    const press = () =>
+      fireEvent.pointerDown(screen.getByRole("button", { name: "Work" }), { ...mouse, clientY: 24 });
+    press();
+    // Nearer to its own place than to the next one: nothing moves.
+    fireEvent.pointerMove(document.body, { ...mouse, clientY: 70 });
+    expect(headings()).toEqual(["Work", "Trips", "Recent"]);
+    fireEvent.pointerMove(document.body, { ...mouse, clientY: 80 });
+    expect(headings()).toEqual(["Trips", "Work", "Recent"]);
+    fireEvent.pointerMove(document.body, { ...mouse, clientY: 30 });
+    expect(headings()).toEqual(["Work", "Trips", "Recent"]);
+    fireEvent.pointerUp(document.body, mouse);
+    expect(onOrder).not.toHaveBeenCalled();
+
+    press();
+    fireEvent.pointerMove(document.body, { ...mouse, clientY: 90 });
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(headings()).toEqual(["Work", "Trips", "Recent"]);
+    fireEvent.pointerUp(document.body, mouse);
+    expect(onOrder).not.toHaveBeenCalled();
+
+    press();
+    fireEvent.pointerMove(document.body, { ...mouse, clientY: 90 });
+    fireEvent.pointerUp(document.body, mouse);
+    expect(onOrder).toHaveBeenLastCalledWith(["g2", "g1"]);
+    vi.restoreAllMocks();
+  });
+
+  it("puts the groups in another order with Alt and the arrows", () => {
     const onOrder = vi.fn();
     render(sidebar({ groups: [work, trips], onOrderGroups: onOrder }));
     const heading = (name: string) => screen.getByRole("button", { name });
-    // happy-dom gives every box a height of 0: anywhere below 0 is the lower half.
-    dragOnto(heading("Work"), heading("Trips"), { y: 20 });
-    expect(onOrder).toHaveBeenLastCalledWith(["g2", "g1"]);
-    onOrder.mockClear();
-
     fireEvent.keyDown(heading("Trips"), { key: "ArrowUp", altKey: true });
     expect(onOrder).toHaveBeenLastCalledWith(["g2", "g1"]);
     onOrder.mockClear();
     fireEvent.keyDown(heading("Trips"), { key: "ArrowDown", altKey: true });
-    dragOnto(heading("Work"), heading("Work"), { y: 20 });
     expect(onOrder).not.toHaveBeenCalled();
   });
 });

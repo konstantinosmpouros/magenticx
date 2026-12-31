@@ -50,41 +50,30 @@ function SectionToggle({
   );
 }
 
-/** Where something dragged would go: into the section, or (a group) above or below it. */
-export type SectionDropMark = "into" | "above" | "below" | null;
-
-/** A section's box: its place in the drag, and the mark of a drop. */
+/** A section's box: where something dragged can be dropped, and the mark of it. */
 export function SectionBox({
   sectionId,
-  dropMark = null,
+  isDropTarget = false,
   className,
   children,
 }: {
   /** What a drop on it means (`useSidebarDrag`); absent where nothing can be dropped. */
   sectionId?: string;
-  dropMark?: SectionDropMark;
+  /** What is dragged would go in it. */
+  isDropTarget?: boolean;
   className?: string;
   children: React.ReactNode;
 }) {
   return (
     <SidebarGroup
       data-drop-section={sectionId}
-      data-drop-mark={dropMark ?? undefined}
+      data-drop-target={isDropTarget || undefined}
       className={cn(
-        "gap-2 rounded-xl pb-0 pl-0 pr-0 transition-colors duration-150",
-        dropMark === "into" && "bg-primary/5 ring-1 ring-inset ring-primary/40",
+        "gap-2 rounded-xl pb-0 pl-0 pr-0 transition-[background-color,box-shadow] duration-150",
+        isDropTarget && "bg-primary/5 ring-1 ring-inset ring-primary/40",
         className,
       )}
     >
-      {(dropMark === "above" || dropMark === "below") && (
-        <span
-          aria-hidden
-          className={cn(
-            "pointer-events-none absolute inset-x-1 h-0.5 rounded-full bg-primary",
-            dropMark === "above" ? "top-0.5" : "-bottom-1",
-          )}
-        />
-      )}
       {children}
     </SidebarGroup>
   );
@@ -119,7 +108,7 @@ export function SidebarSection({
   /** At the heading's right end. */
   action?: React.ReactNode;
   contentClassName?: string;
-} & Pick<React.ComponentProps<typeof SectionBox>, "sectionId" | "dropMark" | "className" | "children">) {
+} & Pick<React.ComponentProps<typeof SectionBox>, "sectionId" | "isDropTarget" | "className" | "children">) {
   const reduceMotion = useReducedMotion();
   const listId = React.useId();
   return (
