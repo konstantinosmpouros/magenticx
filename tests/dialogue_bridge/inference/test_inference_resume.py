@@ -232,6 +232,14 @@ async def streaming_message(session_factory, seeded_user, seeded_agent):
         }
 
 
+async def test_the_list_of_runs_says_which_one_waits(client, seeded_user, streaming_message, monkeypatch):
+    # A screen listens to its open conversation's run only: the others' marks come from here.
+    path = f"/v1/inference/runs/{seeded_user.id}?status=active"
+    assert [run["pendingInterrupts"] for run in (await client.get(path)).json()] == [0]
+    monkeypatch.setattr(inference_router.inference_run_manager, "pending_interrupts", lambda run_id: 1)
+    assert [run["pendingInterrupts"] for run in (await client.get(path)).json()] == [1]
+
+
 async def test_resume_route_returns_404_for_unknown_run(client, seeded_user):
     response = await client.post(
         f"/v1/inference/runs/{seeded_user.id}/nonexistent-message-id/resume",

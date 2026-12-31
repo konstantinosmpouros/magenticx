@@ -404,15 +404,55 @@ export function useInferenceRuns({
     [observeRunId],
   );
 
-  /** Follow a run the agent started in another conversation, as one of the user's own. */
+  /**
+   * Take in a run the agent started in another conversation, as one of the
+   * user's own. It is listened to once its conversation is opened.
+   */
   const followRun = useCallback(
     (run: InferenceRun) => {
       if (!isActiveRun(run)) return;
       applyRunEvent({ type: "snapshot", run });
-      observeRunId(run.id);
+      if (run.conversationId === currentConversationIdRef.current) observeRunId(run.id);
     },
     [applyRunEvent, observeRunId],
   );
+
+  /**
+   * Listen to the open conversation's run only. Each stream is a connection
+   * held open, and over HTTP/1.1 a browser allows six per site for all its
+   * tabs: with one per running conversation, a few windows used them up and the
+   * conversation just opened stayed empty, its approval card too, until another
+   * run ended. The other rows follow from the person's stream (`useLiveSidebar`).
+   *
+   * What was folded stays, so coming back shows it at once; the new stream then
+   * starts with a whole snapshot. Before the effect below, which starts it.
+   */
+  useEffect(() => {
+    const openRunId = currentConversationId ? runsRef.current[currentConversationId]?.id : undefined;
+    for (const [runId, controller] of Object.entries(controllersRef.current)) {
+      if (runId === openRunId) continue;
+      controller.abort();
+      delete controllersRef.current[runId];
+    }
+    for (const [runId, timer] of Object.entries(reobserveTimersRef.current)) {
+      if (runId === openRunId) continue;
+      window.clearTimeout(timer);
+      delete reobserveTimersRef.current[runId];
+      delete reobserveAttemptsRef.current[runId];
+    }
+  }, [currentConversationId]);
+
+  // A run that ended while its conversation was closed: this screen did not hear
+  // it, and the conversation, read again on opening, no longer names it.
+  useEffect(() => {
+    if (!currentConversationId) return;
+    const held = runsRef.current[currentConversationId];
+    if (!held || held.id === currentActiveRunId || controllersRef.current[held.id]) return;
+    const next = { ...runsRef.current };
+    delete next[currentConversationId];
+    runsRef.current = next;
+    setRunsByConversation(next);
+  }, [currentActiveRunId, currentConversationId]);
 
   useEffect(() => {
     if (currentActiveRunId) {
@@ -457,7 +497,12 @@ export function useInferenceRuns({
           prev.map((conversation) => {
             const run = activeRunsByConversation.get(conversation.id);
             return run
-              ? { ...conversation, activeRunId: run.id, isStreaming: true }
+              ? {
+                  ...conversation,
+                  activeRunId: run.id,
+                  isStreaming: true,
+                  isWaiting: (run.pendingInterrupts ?? 0) > 0,
+                }
               : { ...conversation, activeRunId: null, isStreaming: false };
           }),
         );
@@ -472,10 +517,10 @@ export function useInferenceRuns({
           const next: Record<string, InferenceRun> = {};
           for (const run of runs) {
             if (isActiveRun(run)) {
-              // REST placeholders carry no event log mid-run; the WS snapshot
-              // frame that follows the subscribe re-folds the full timeline.
-              next[run.conversationId] = foldRunSnapshot(run);
-              observeRun(run);
+              // These carry no event log mid-run. The open conversation's
+              // stream may have brought it already, so what it folded stays.
+              const held = runsRef.current[run.conversationId];
+              next[run.conversationId] = held?.id === run.id ? held : foldRunSnapshot(run);
             }
           }
           runsRef.current = next;
@@ -495,7 +540,7 @@ export function useInferenceRuns({
       reobserveTimersRef.current = {};
       reobserveAttemptsRef.current = {};
     };
-  }, [observeRun, setConversations, setCurrentConversation, userId]);
+  }, [setConversations, setCurrentConversation, userId]);
 
   /**
    * Reattach the moment the browser can talk again.
@@ -572,7 +617,9 @@ export function useInferenceRuns({
         message: response.message,
         summary: response.summary,
       });
-      observeRun(response.run);
+      // Not when the user has opened another conversation meanwhile.
+      const openId = currentConversationIdRef.current;
+      if (!openId || openId === response.run.conversationId) observeRun(response.run);
     },
     [applyRunEvent, observeRun, setConversations, setCurrentConversation],
   );

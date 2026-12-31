@@ -96,6 +96,8 @@ class InferenceRunOut(BaseModel):
     content: Optional[str] = None
     thinking: Optional[list[str]] = None
     rawEvents: list[dict] = Field(default_factory=list)
+    # Approvals and questions it waits for; only the list of runs says it.
+    pendingInterrupts: int | None = None
     inputTokens: Optional[int] = None
     outputTokens: Optional[int] = None
     cachedInputTokens: Optional[int] = None

@@ -38,7 +38,8 @@ const INFERENCE_RECONNECT_BACKOFF_MS = [250, 500, 1000, 2000, 5000, 10_000, 15_0
 
 // Tracks the last delivered Redis-stream entry ID per active run so reconnects
 // can resume with ``since=lastSeenSeq``. Cleared when the terminal frame is
-// received (or when an explicit abort completes the run).
+// received, and when the caller stops listening: whoever listens to the run
+// again gets a whole snapshot, however long ago that was.
 const lastSeenInferenceSeq = new Map<string, string>();
 
 /** The stream cannot succeed by retrying (forbidden, not found, a bad cursor, the session is over). */
@@ -201,6 +202,7 @@ export async function connectInferenceStream(
     } catch (caught: unknown) {
       const err = caught as { name?: string; permanent?: boolean };
       if (signal?.aborted || err?.name === "AbortError") {
+        lastSeenInferenceSeq.delete(runId);
         throw new DOMException("Aborted", "AbortError");
       }
       if (err?.permanent) {

@@ -120,9 +120,17 @@ async def listInferenceRuns(
     assistant message with a non-null ``streaming_status`` column. We filter
     by streaming_status and join through ``conversations`` to scope to the
     requesting user.
+
+    Each says how many approvals it waits for: a screen listens only to the
+    run of its open conversation, so this is how it knows the others wait.
     """
-    runs = await list_runs_for_user(db, user_id, status_filter)
-    return [build_run_out_from_message(message, user_id=user_id) for message in runs]
+    runs = [
+        build_run_out_from_message(message, user_id=user_id)
+        for message in await list_runs_for_user(db, user_id, status_filter)
+    ]
+    for run in runs:
+        run.pendingInterrupts = inference_run_manager.pending_interrupts(run.id)
+    return runs
 
 
 @router.get("/runs/{user_id}/{run_id}/events")

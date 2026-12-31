@@ -697,7 +697,7 @@ The frames arrive as `event: snapshot` / `event: event` (with `id: <seq>`) / `ev
 
 `beginRun()` calls `startInference()`, applies the returned conversation detail/summary plus the run placeholder state, and immediately begins observing via `observeRun()` → `connectInferenceStream()`. The start endpoint is backend-owned: normal send, edit, retry, new conversation, and shared conversation continuation all persist their user-side action, create the AI placeholder, and return hydrated state from one request. The abort controller stored in `controllersRef` is used both to close the stream on unmount and to signal that a run has ended (triggered by `applyRunEvent` when the terminal event arrives).
 
-**Page load hydration** — on mount, `useEffect` calls `getActiveInferenceRuns(userId)`. For each active run returned, `observeRunId()` is called so the UI reconnects to any stream that was already running before the page loaded.
+**Page load hydration** — on mount, `useEffect` calls `getActiveInferenceRuns(userId)`. They mark the running and waiting rows. Only the open conversation's run is observed (`observeRunId()`), from the `activeRunId` its detail names: see `docs/flows/inference-streaming.md` § Phase 7.
 
 **Sidebar streaming state** — terminal run status is authoritative. When a terminal event arrives, the UI clears `runsByConversation`, `activeRunId`, and `isStreaming` for that conversation. IndexedDB snapshots also strip those transient flags, so a refresh cannot resurrect a stale spinner without a matching active run from the backend.
 

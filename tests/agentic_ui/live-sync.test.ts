@@ -140,6 +140,86 @@ describe("useInferenceRuns", () => {
   });
 });
 
+/**
+ * A stream is a connection held open, and a browser allows six per site for all
+ * its tabs: one per running conversation left the chat just opened empty, its
+ * approval card too, until another run ended.
+ */
+describe("useInferenceRuns listens to the open conversation's run only", () => {
+  type Props = { currentConversationId: string | null; currentActiveRunId: string | null };
+  const setConversations = vi.fn();
+  const inConversation = (id: string, conversationId: string, over = {}) =>
+    ({ ...run(id), conversationId, ...over }) as InferenceRun;
+  const open = (initialProps: Props) => {
+    const listening = new Map<string, AbortSignal>();
+    const push: Record<string, (frame: unknown) => void> = {};
+    api.connectInferenceStream.mockImplementation(((
+      _u: string,
+      id: string,
+      onEvent: (f: unknown) => void,
+      signal: AbortSignal,
+    ) => {
+      listening.set(id, signal);
+      push[id] = onEvent;
+      return new Promise(() => {});
+    }) as never);
+    const hook = renderHook(
+      (props: Props) =>
+        useInferenceRuns({
+          userId: "user-1",
+          ...props,
+          setConversations,
+          setCurrentConversation: vi.fn(),
+          setThinkingState: vi.fn(),
+          toast: vi.fn(),
+        }),
+      { initialProps },
+    );
+    const live = () => [...listening].filter(([, signal]) => !signal.aborted).map(([id]) => id);
+    return { ...hook, push, live };
+  };
+  const text = { type: "TEXT_MESSAGE_CHUNK", delta: "Hello", seq: 1 };
+
+  it("opens no stream for the others, and says which of them wait", async () => {
+    api.getActiveInferenceRuns.mockResolvedValueOnce([
+      inConversation("a1", "conv-1"),
+      inConversation("b1", "conv-2", { pendingInterrupts: 1 }),
+    ] as never);
+    const { live } = open({ currentConversationId: "conv-1", currentActiveRunId: "a1" });
+    await act(async () => {});
+    expect(live()).toEqual(["a1"]);
+    const rows = setConversations.mock.calls[0][0]([{ id: "conv-1" }, { id: "conv-2" }]);
+    expect(rows.map((r: ConversationSummary) => r.isWaiting)).toEqual([false, true]);
+  });
+
+  it("moves the stream with the open conversation and keeps what it had", () => {
+    const { result, rerender, push, live } = open({ currentConversationId: "conv-1", currentActiveRunId: "a1" });
+    act(() => push.a1({ type: "snapshot", run: inConversation("a1", "conv-1", { rawEvents: [text] }) }));
+    rerender({ currentConversationId: "conv-2", currentActiveRunId: "b1" });
+    expect(live()).toEqual(["b1"]);
+    rerender({ currentConversationId: "conv-1", currentActiveRunId: "a1" });
+    expect(live()).toEqual(["a1"]);
+    expect(result.current.getRunForConversation("conv-1")?.timeline?.blocks).toHaveLength(1);
+  });
+
+  it("forgets a run that ended while its conversation was closed", () => {
+    const { result, rerender, push } = open({ currentConversationId: "conv-1", currentActiveRunId: "a1" });
+    act(() => push.a1({ type: "snapshot", run: inConversation("a1", "conv-1", { rawEvents: [text] }) }));
+    rerender({ currentConversationId: "conv-2", currentActiveRunId: null });
+    rerender({ currentConversationId: "conv-1", currentActiveRunId: null });
+    expect(result.current.isConversationStreaming("conv-1")).toBe(false);
+  });
+
+  it("keeps the open run's events when the list of runs, which has none, comes after them", async () => {
+    let list: (runs: unknown) => void = () => {};
+    api.getActiveInferenceRuns.mockReturnValueOnce(new Promise((resolve) => (list = resolve)) as never);
+    const { result, push } = open({ currentConversationId: "conv-1", currentActiveRunId: "a1" });
+    act(() => push.a1({ type: "snapshot", run: inConversation("a1", "conv-1", { rawEvents: [text] }) }));
+    await act(async () => list([inConversation("a1", "conv-1")]));
+    expect(result.current.getRunForConversation("conv-1")?.timeline?.blocks).toHaveLength(1);
+  });
+});
+
 describe("mergeStoredConversation", () => {
   const open = conv([row("u1", null), row("a1", "u1")]);
 
