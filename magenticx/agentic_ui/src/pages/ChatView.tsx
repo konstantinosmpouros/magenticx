@@ -18,6 +18,7 @@ import { useRecap } from "@/features/chat/hooks/useRecap";
 import { AskUserTakeover } from "@/features/chat/components/AskUserTakeover";
 import { isAskUserInterrupt, useBackgroundTasksContext, waitingTasks } from "@/features/inference";
 import { ConversationPanel, type AgentReview } from "@/features/chat/components/conversation_panel/ConversationPanel";
+import { SchedulePanelEntry } from "@/features/chat/components/conversation_panel/SchedulePanelEntry";
 import { RunSettingsPicker } from "@/features/chat/components/RunSettingsPicker";
 import { createCommandActions } from "@/features/chat/handlers/commandActions";
 import { Loader } from "@/shared/ui/shadcn-io/loader";
@@ -36,7 +37,8 @@ import { researchBlockOf } from "@/features/chat/lib/researchRuns";
 import { useCanvasRunSync } from "@/features/canvas/hooks/useCanvasRunSync";
 import { researchModeLabel } from "@/features/chat/lib/researchView";
 import { useChatSideDock } from "@/features/chat/hooks/useChatSideDock";
-import { useSeenOnScreen } from "@/features/chat/hooks/useSeenOnScreen";
+import { useOpenSchedule } from "@/features/chat/hooks/useOpenSchedule";
+import { scheduleNews, useSeenOnScreen } from "@/features/chat/hooks/useSeenOnScreen";
 import { useMcpToolOrigins } from "@/features/chat/hooks/useMcpToolOrigins";
 import { McpToolOriginContext } from "@/features/chat/lib/mcpToolOriginContext";
 import { RemoteImageSaverContext } from "@/features/chat/lib/remoteImageSaver";
@@ -159,6 +161,7 @@ export default function ChatView() {
     runBlockedReason,
     speechOffReason,
     commandModes,
+    scheduleActions,
   } = useChatWorkspaceContext();
 
   // Read straight from the store rather than through the workspace bundle.
@@ -171,9 +174,12 @@ export default function ChatView() {
   // Deep research needs a web search connector: its "+" row leads to Plugins (plan 06).
   const openPlugins = useCallback(() => navigate(PLUGINS_PATH), [navigate]);
   const currentConversation = useWorkspaceStore((s) => s.currentConversation);
+  const { conversationId: routeConversationId } = useParams();
+  // The schedule whose run made this chat: the side panel is that schedule's too.
+  const { schedule, openRun } = useOpenSchedule(routeConversationId ?? null);
   // While the person reads this chat, their phone stays quiet about it: said again
-  // when an answer ends, when a question or an approval appears, and when its agent
-  // notifies them.
+  // when an answer ends, when a question or an approval appears, when its agent
+  // notifies them, and when another run of its schedule begins, waits or ends.
   const lastEnded = useMemo(
     () =>
       currentConversation?.messages?.reduce<MessageOut | null>(
@@ -193,7 +199,7 @@ export default function ChatView() {
   useSeenOnScreen(
     userId,
     currentConversation?.id,
-    [lastEnded, ...waiting, ...notified].join("|"),
+    [lastEnded, ...waiting, ...notified, ...scheduleNews(schedule, currentConversation?.id)].join("|"),
     voiceSession.isActive,
   );
   const inactiveAgentFallback = useWorkspaceStore((s) => s.inactiveAgentFallback);
@@ -281,12 +287,17 @@ export default function ChatView() {
   // The document canvas (plan 44, Phase 4.1): open when the URL names a
   // document of the conversation in the route. The route's id, not the loaded
   // conversation's: a reload opens the document while the chat still loads.
-  const { conversationId: routeConversationId } = useParams();
+
   const canvas = useCanvasRoute();
   // Opening the canvas narrows the chat: keep what the user clicked in place.
   const { open: openCanvasPath } = canvas;
   // The slot beside the chat: the canvas or one of the chat's side panels.
-  const sideDock = useChatSideDock({ conversationKey: routeConversationId ?? null, closeCanvas: canvas.close });
+  const sideDock = useChatSideDock({
+    conversationId: routeConversationId ?? null,
+    scheduleId: schedule?.id ?? null,
+    canvasOpen: Boolean(canvas.path),
+    closeCanvas: canvas.close,
+  });
   const { yieldToCanvas } = sideDock;
   const openCanvas = useCallback<CanvasOpener>(
     (path, anchor, options) => {
@@ -330,9 +341,11 @@ export default function ChatView() {
     documentPaths: presentedPaths,
   });
   const { openFilePreview } = attachmentPreview;
-  // The conversation's side panel, for a conversation that is stored and loaded.
+  // The conversation's side panel, for a conversation that is stored and loaded. In a
+  // schedule's chat it stays while the next run's one loads.
   const panelReady = Boolean(canvasConversationId) && currentConversation?.id === canvasConversationId;
-  const panelOpen = panelReady && sideDock.panelOpen;
+  const hasPanel = panelReady || Boolean(canvasConversationId && schedule);
+  const panelOpen = hasPanel && sideDock.panelOpen;
   // The composer's line about waiting approvals opens the panel's Agents tab: on
   // the list, or on the one agent when it is the only one, or on another branch.
   const [agentReview, setAgentReview] = useState<AgentReview | null>(null);
@@ -473,13 +486,25 @@ export default function ChatView() {
           onNewChat={handleNewChat}
           isStreaming={isCurrentConversationBusy}
           panelOpen={panelOpen}
-          onTogglePanel={panelReady ? sideDock.togglePanel : undefined}
+          onTogglePanel={hasPanel ? sideDock.togglePanel : undefined}
         />
-        {panelReady ? (
+        {schedule ? (
+          <SchedulePanelEntry key={schedule.id} onEnter={sideDock.enterSchedule} onNarrow={sideDock.leaveNarrow} />
+        ) : null}
+        {hasPanel ? (
           <ConversationPanel
-            key={canvasConversationId}
+            key={schedule?.id ?? canvasConversationId}
             open={panelOpen}
             onClose={sideDock.togglePanel}
+            takesFocus={!sideDock.openedItself}
+            schedule={
+              schedule && {
+                task: schedule,
+                actions: scheduleActions.actions,
+                conversationId: routeConversationId ?? null,
+                onOpenRun: openRun,
+              }
+            }
             review={agentReview}
             onReviewShown={clearAgentReview}
             agentMap={agentMap}

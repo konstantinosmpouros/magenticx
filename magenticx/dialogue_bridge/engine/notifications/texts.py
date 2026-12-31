@@ -1,4 +1,4 @@
-"""What a notification says: the title of the chat, or the workflow's name, and one fixed sentence.
+"""What a notification says: the title of the chat, or the workflow's or schedule's name, and one fixed sentence.
 
 Never what is said in the chat, nor a file name: a lock screen is public, and
 both lines pass through Google. The title is there by the owner's choice; a
@@ -82,6 +82,22 @@ WORKFLOW_TEXTS: dict[tuple[str, bool], dict[str, str]] = {
     },
 }
 
+#: The same for a schedule itself, when no run of it could begin.
+SCHEDULE_TEXTS: dict[tuple[str, bool], dict[str, str]] = {
+    ("answer", True): {
+        "en": "The schedule could not start",
+        "el": "Το πρόγραμμα δεν ξεκίνησε",
+        "de": "Der Zeitplan konnte nicht gestartet werden",
+        "es": "No se pudo iniciar la programación",
+        "fr": "Le planning n'a pas pu démarrer",
+        "it": "Non è stato possibile avviare la pianificazione",
+        "pt": "Não foi possível iniciar o agendamento",
+    },
+}
+
+#: Whose sentences are its own; anything else is said as of a chat.
+_TEXTS_OF = {"workflow": WORKFLOW_TEXTS, "schedule": SCHEDULE_TEXTS}
+
 
 def _one_line(text: str, length: int) -> str:
     """``text`` on one line, cut to ``length``."""
@@ -110,7 +126,7 @@ def agent_text(text: str) -> str:
     return line if line.strip(_JOINERS) else ""
 
 
-def text_of(kind: str, failed: bool, language: str | None, *, workflow: bool = False) -> str:
+def text_of(kind: str, failed: bool, language: str | None, *, target_kind: str = "run") -> str:
     """The sentence in ``language``, or in English when it is none of ours."""
-    sentences = (WORKFLOW_TEXTS if workflow else TEXTS)[(kind, failed)]
+    sentences = _TEXTS_OF.get(target_kind, TEXTS)[(kind, failed)]
     return sentences.get(language or _FALLBACK, sentences[_FALLBACK])

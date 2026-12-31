@@ -19,6 +19,8 @@ export type ConversationSummary = {
   forkedMessageId?: string | null;
   /** The conversation this one is nested under (`/btw`); null for one of its own. */
   nestedParentId?: string | null;
+  /** The schedule that made it: it is under that schedule's row, not in Recent. */
+  scheduledTaskId?: string | null;
   title?: string;
   isPrivate: boolean;
   isArchived?: boolean;
@@ -53,6 +55,8 @@ export type ConversationDetail = {
   forkedMessageId?: string | null;
   /** The conversation this one is nested under (`/btw`); null for one of its own. */
   nestedParentId?: string | null;
+  /** The schedule that made it. */
+  scheduledTaskId?: string | null;
   title?: string;
   isPrivate: boolean;
   isArchived?: boolean;

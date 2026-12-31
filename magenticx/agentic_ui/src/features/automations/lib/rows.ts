@@ -15,7 +15,8 @@ import type {
   Workflow,
 } from "@/shared/lib/types";
 import { i18n } from "@/shared/lib/i18n";
-import { describeSchedule, formatRelative, parseMaybeUtc } from "@/shared/lib/schedule";
+import { formatDate } from "@/shared/lib/i18n/format";
+import { clock, describeSchedule, formatRelative, parseMaybeUtc } from "@/shared/lib/schedule";
 import { describeWorkflowSchedule } from "@/shared/lib/workflowSchedule";
 import { foreignTimezone, taskStatusKind } from "@/features/automations/lib/schedule";
 
@@ -39,6 +40,53 @@ export function scheduleRowStatus(task: Pick<ScheduledTask, "liveStatus" | "stat
 export const scheduleName = (task: Pick<ScheduledTask, "title" | "prompt">): string =>
   task.title?.trim() || task.prompt || i18n.t("automations:row.untitled");
 
+/** Its cadence in words, with its timezone when that is not the reader's. */
+export function scheduleCadence(task: ScheduledTask): string {
+  const timezone = foreignTimezone(task);
+  const schedule = describeSchedule(task);
+  return timezone ? i18n.t("automations:row.withTimezone", { schedule, timezone }) : schedule;
+}
+
+/** Whole days from today to a moment: 0 today, 1 tomorrow, -1 yesterday. */
+const daysFrom = (now: Date, date: Date): number =>
+  Math.round(
+    (new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime() -
+      new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) /
+      86_400_000,
+  );
+
+const timeOf = (date: Date): string => clock(date.getHours(), date.getMinutes());
+
+const dayOf = (date: Date, now: Date): string =>
+  formatDate(date, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
+  });
+
+/** When it runs next ("Next run tomorrow at 08:00"), or why it does not. */
+export function scheduleNextLine(task: Pick<ScheduledTask, "status" | "nextRunAt">, now: Date): string {
+  if (task.status === "paused") return i18n.t("automations:status.paused");
+  if (task.status === "completed") return i18n.t("automations:status.finished");
+  if (task.status === "failed") return i18n.t("automations:status.failed");
+  if (!task.nextRunAt) return i18n.t("automations:row.noUpcoming");
+  const time = timeOf(task.nextRunAt);
+  const days = daysFrom(now, task.nextRunAt);
+  if (days === 0) return i18n.t("automations:schedule.nextToday", { time });
+  if (days === 1) return i18n.t("automations:schedule.nextTomorrow", { time });
+  return i18n.t("automations:schedule.nextOn", { day: dayOf(task.nextRunAt, now), time });
+}
+
+/** When a run started: "Today, 08:00", "Yesterday, 16:42", "Tue 29 Dec, 08:00". */
+export function scheduleRunWhen(startedAt: Date, now: Date): string {
+  const time = timeOf(startedAt);
+  const days = daysFrom(now, startedAt);
+  if (days === 0) return i18n.t("automations:schedule.today", { time });
+  if (days === -1) return i18n.t("automations:schedule.yesterday", { time });
+  return i18n.t("automations:schedule.onDay", { day: dayOf(startedAt, now), time });
+}
+
 /**
  * A schedule's meta line: its agent, its cadence, then what happens next —
  * the next run while active, else the last run (a paused schedule's state is
@@ -47,14 +95,9 @@ export const scheduleName = (task: Pick<ScheduledTask, "title" | "prompt">): str
  */
 export function scheduleRowMeta(task: ScheduledTask, now: Date): AutomationMetaPart[] {
   const kind = taskStatusKind(task);
-  const tz = foreignTimezone(task);
   const parts: AutomationMetaPart[] = [
     { text: task.agentName || i18n.t("automations:row.agentFallback") },
-    {
-      text: tz
-        ? i18n.t("automations:row.withTimezone", { schedule: describeSchedule(task), timezone: tz })
-        : describeSchedule(task),
-    },
+    { text: scheduleCadence(task) },
   ];
   const failed =
     kind === "lastFailed" || String(task.lastRunStatus ?? task.liveStatus ?? "") === "failed";

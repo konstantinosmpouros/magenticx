@@ -23,6 +23,7 @@ from core.database import (
     MessageTable,
     NotificationTable,
     PushDeviceTable,
+    ScheduledTaskRunTable,
     ScheduledTaskTable,
     UserPreferencesTable,
     UserTable,
@@ -36,14 +37,15 @@ from engine.account.status import open_deletion_exists_for
 logger = get_logger(__name__)
 
 Kind = Literal["needs_you", "answer", "automation", "from_agent"]
-TargetKind = Literal["run", "task", "workflow"]
+TargetKind = Literal["run", "task", "workflow", "schedule"]
 #: Why nothing was queued: no phone to tell, a switch of theirs is off, a chat or an
 #: account that is never told of, or the database failed.
 NotTold = Literal["no_phone", "off", "never", "failed"]
 
 #: How long a chat's notification waits first: answered or seen meanwhile, it is not sent.
-#: A schedule's or a workflow's goes at once: nobody sits in front of those.
 DELAY = timedelta(seconds=10)
+#: What goes at once: it has no chat that its person could have in front.
+_AT_ONCE: tuple[TargetKind, ...] = ("workflow", "schedule")
 
 
 def _now() -> datetime:
@@ -118,14 +120,13 @@ async def notify(
             if refused:
                 return refused
             now = _now()
-            at_once = schedule_id is not None or target_kind == "workflow"
             await db.execute(
                 insert(NotificationTable)
                 .values(
                     id=gen_uuid(), user_id=user_id, kind=kind, failed=failed, target_kind=target_kind,
                     target_id=target_id, conversation_id=conversation_id, dedup_key=dedup_key,
-                    status="pending", attempts=0, send_after=now if at_once else now + DELAY, created_at=now,
-                    message=message,
+                    status="pending", attempts=0, send_after=now if target_kind in _AT_ONCE else now + DELAY,
+                    created_at=now, message=message,
                 )
                 .on_conflict_do_nothing(index_elements=["dedup_key"])
             )
@@ -139,23 +140,27 @@ async def notify(
 
 async def seen(db: AsyncSession, user_id: str, conversation_id: str) -> None:
     """Take back what was not sent yet of a chat its person is reading: an answer, a question, an
-    approval, a word from its agent.
+    approval, a word from its agent. With a chat a schedule made, of every chat of that schedule:
+    its person is told when they are in none of them.
 
     The screen says so itself, web or app. An open live stream proves nothing:
     the web follows every answer of the account, also in chats nobody has in
-    front. A schedule's chat is not quieted: it is told in any case.
-    The caller commits.
+    front. The caller commits.
     """
-    scheduled = exists().where(
-        MessageTable.id == NotificationTable.target_id, MessageTable.scheduled_task_id.is_not(None)
+    # NULL for a chat no schedule made, which equals none.
+    schedule = select(ConversationTable.scheduled_task_id).where(ConversationTable.id == conversation_id)
+    of_its_schedule = select(ConversationTable.id).where(
+        ConversationTable.user_id == user_id, ConversationTable.scheduled_task_id == schedule.scalar_subquery()
     )
     await db.execute(
         update(NotificationTable)
         .where(
             NotificationTable.user_id == user_id,
-            NotificationTable.conversation_id == conversation_id,
+            or_(
+                NotificationTable.conversation_id == conversation_id,
+                NotificationTable.conversation_id.in_(of_its_schedule),
+            ),
             NotificationTable.status == "pending",
-            ~scheduled,
         )
         .values(status="dropped", error_code="SEEN", message=None)
         .execution_options(synchronize_session=False)
@@ -215,6 +220,20 @@ async def notify_run_given_up(db: AsyncSession, task: ScheduledTaskTable) -> Non
     if conversation_id is not None:
         await _notify_answer(db, run_id, user_id=task.user_id, conversation_id=conversation_id,
                              schedule_id=task.id, failed=True)
+
+
+async def notify_schedule_not_started(db: AsyncSession, run: ScheduledTaskRunTable) -> None:
+    """A schedule's time came and no answer could begin: there is no chat that would say so."""
+    await notify(
+        db,
+        user_id=run.user_id,
+        kind="answer",
+        target_kind="schedule",
+        target_id=run.task_id,
+        schedule_id=run.task_id,
+        dedup_key=f"schedule:{run.id}:not_started",
+        failed=True,
+    )
 
 
 async def notify_workflow_run(db: AsyncSession, run: WorkflowRunTable) -> None:

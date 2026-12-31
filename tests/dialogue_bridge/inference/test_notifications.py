@@ -43,7 +43,15 @@ from engine.inference.tasks.tasks import apply_status_entry
 from engine.notifications.produce import DELAY, _now, no_longer_waiting, notify_run_waiting, seen
 from engine.notifications.sender import prune, send_due
 from engine.notifications.from_agent import MAX_PER_ANSWER
-from engine.notifications.texts import AGENT_TEXT_LENGTH, TEXTS, WORKFLOW_TEXTS, agent_text, text_of, title_of
+from engine.notifications.texts import (
+    AGENT_TEXT_LENGTH,
+    SCHEDULE_TEXTS,
+    TEXTS,
+    WORKFLOW_TEXTS,
+    agent_text,
+    text_of,
+    title_of,
+)
 from schema import TaskOut, TaskStatusEntry
 from schema.account.preferences import UI_LANGUAGES
 
@@ -219,7 +227,10 @@ async def scheduled(session_factory, seeded_user, run):
                                   last_run_message_id=run, last_run_at=_now() - timedelta(hours=1))
         db.add(task)
         await db.flush()
-        await db.execute(update(MessageTable).where(MessageTable.id == run).values(scheduled_task_id=task.id))
+        await db.execute(update(MessageTable).where(MessageTable.id == run).values(
+            scheduled_task_id=task.id, streaming_started_at=_now() - timedelta(hours=1)))
+        chat = (await db.get(MessageTable, run)).conversation_id
+        await db.execute(update(ConversationTable).where(ConversationTable.id == chat).values(scheduled_task_id=task.id))
         await db.commit()
     return run
 
@@ -330,20 +341,118 @@ async def test_a_test_run_is_not_told(add_phone, workflow_run, rows):
     assert await rows() == []
 
 
-async def test_a_schedule_and_a_workflow_are_told_at_once(
-    client, seeded_user, session_factory, add_phone, scheduled, workflow_run, rows, phones
+async def test_a_workflow_is_told_at_once_and_a_schedules_chat_after_a_moment(
+    session_factory, add_phone, scheduled, workflow_run, due, phones
 ):
-    """Nobody sits in front of those: no waiting, and an open chat does not quiet them."""
     await add_phone()
     await finish._mark_run_completed(scheduled, InferenceRunRuntime())
-    async with session_factory() as db:
-        chat = (await db.get(MessageTable, scheduled)).conversation_id
-    await _seen(client, seeded_user, chat)
     await _move(await workflow_run(), "waiting")
     await send_due(phones)
-    assert len(phones.got) == 2 and {row.status for row in await rows()} == {"sent"}
-    schedule = phones.got[0][1].data
-    assert schedule["conversationId"] == chat and schedule["scheduleId"], "the app shows it with that chat in front too"
+    assert [message.data["targetKind"] for _token, message in phones.got] == ["workflow"]
+    await due()
+    await send_due(phones)
+    data = phones.got[1][1].data
+    assert data["conversationId"] == await _chat_of(session_factory, scheduled) and data["scheduleId"]
+
+
+async def test_in_any_chat_of_a_schedule_none_of_them_is_told(
+    client, seeded_user, session_factory, conversation_factory, add_phone, scheduled, run, rows
+):
+    """Told when its person is in none of them; the marks of the chats they are not in stay."""
+    await add_phone()
+    chat = await _chat_of(session_factory, scheduled)
+    async with session_factory() as db:
+        schedule_id = (await db.get(ConversationTable, chat)).scheduled_task_id
+        other = ScheduledTaskTable(user_id=seeded_user.id, prompt="p", schedule_kind="interval", schedule_spec={})
+        db.add(other)
+        await db.commit()
+    earlier, elsewhere, plain = [
+        (await conversation_factory(title=title, messages=[{"content": "hi"}]))["conversation_id"]
+        for title in ("Earlier", "Elsewhere", "Plain")
+    ]
+    async with session_factory() as db:
+        for one, made_by in ((earlier, schedule_id), (elsewhere, other.id)):
+            await db.execute(update(ConversationTable).where(ConversationTable.id == one).values(
+                scheduled_task_id=made_by))
+        await db.commit()
+
+    await _waits(session_factory, scheduled)
+    for not_its_own in (elsewhere, plain):
+        await _seen(client, seeded_user, not_its_own)
+    assert [row.status for row in await rows()] == ["pending"]
+    await _seen(client, seeded_user, earlier)
+    assert [row.error_code for row in await rows()] == ["SEEN"]
+
+    await finish._mark_run_completed(scheduled, InferenceRunRuntime())
+    await _seen(client, seeded_user, earlier)
+    assert [row.error_code for row in await rows()] == ["SEEN", "SEEN"]
+    assert await _unread(session_factory, scheduled) is True
+
+
+async def test_an_ordinary_chat_quiets_no_other(
+    client, seeded_user, session_factory, conversation_factory, add_phone, run, rows
+):
+    """Neither has a schedule, which is no schedule in common."""
+    await add_phone()
+    other = (await conversation_factory(title="Other", messages=[{"content": "hi"}]))["conversation_id"]
+    await _waits(session_factory, run)
+    await _seen(client, seeded_user, other)
+    assert [row.status for row in await rows()] == ["pending"]
+
+
+@pytest.fixture
+def not_started(session_factory, seeded_user):
+    """A schedule with no agent any more, whose time comes: its id."""
+    async def fire(**values) -> str:
+        async with session_factory() as db:
+            task = ScheduledTaskTable(**{"user_id": seeded_user.id, "title": "Morning news", "prompt": "my own words",
+                                         "schedule_kind": "interval", "schedule_spec": {}, **values})
+            db.add(task)
+            await db.commit()
+        assert (await scheduled_tasks.fire_scheduled_task(task.id)).status == "failed"
+        return task.id
+
+    return fire
+
+
+async def test_a_schedule_that_could_not_start_is_told_at_once(add_phone, not_started, rows, phones):
+    await add_phone(language="el")
+    task_id = await not_started()
+    await send_due(phones)
+    message = phones.got[0][1]
+    assert (message.title, message.text, message.tag) == ("Morning news", "Το πρόγραμμα δεν ξεκίνησε", task_id)
+    assert message.data == {"kind": "answer", "targetKind": "schedule", "targetId": task_id, "scheduleId": task_id}
+    await not_started(title=None)
+    await send_due(phones)
+    assert phones.got[1][1].title == "magenticX", "never the instructions"
+
+
+async def test_a_schedule_that_could_not_start_minds_the_switches(
+    session_factory, seeded_user, add_phone, not_started, rows
+):
+    await not_started()
+    await add_phone()
+    await not_started(notify=False)
+    async with session_factory() as db:
+        db.add(UserPreferencesTable(user_id=seeded_user.id, notify_schedules=False))
+        await db.commit()
+    await not_started()
+    assert await rows() == [], "no phone, its own switch, the switch of all"
+    async with session_factory() as db:
+        await db.execute(update(UserPreferencesTable).values(notify_schedules=True, notify_answers=False))
+        await db.commit()
+    await not_started()
+    assert len(await rows()) == 1
+
+
+async def test_a_deleted_schedule_is_not_told(session_factory, add_phone, not_started, rows, phones):
+    await add_phone()
+    await not_started()
+    async with session_factory() as db:
+        await db.execute(delete(ScheduledTaskTable))
+        await db.commit()
+    await send_due(phones)
+    assert not phones.got and (await rows())[0].error_code == "DELETED"
 
 
 async def test_a_workflow_a_restart_cut_is_told(session_factory, add_phone, workflow_run, rows):
@@ -523,15 +632,18 @@ async def test_the_end_of_the_answer_does_not_take_its_place_on_the_phone(add_ph
     assert list(tags.values()) == [chat]
 
 
-async def test_a_schedules_agent_is_told_at_once_and_an_open_chat_does_not_quiet_it(
-    client, seeded_user, session_factory, add_phone, scheduled, say, phones
+async def test_a_schedules_agent_is_quiet_too_while_its_chat_is_read(
+    client, seeded_user, session_factory, add_phone, scheduled, say, rows, due, phones
 ):
     await add_phone()
     assert await say(scheduled) == "queued"
     await _seen(client, seeded_user, await _chat_of(session_factory, scheduled))
+    assert await say(scheduled, call="call-2") == "queued"
+    await due()
     await send_due(phones)
     [(_token, message)] = phones.got
     assert message.text == PRICE and message.data["scheduleId"]
+    assert sorted(row.status for row in await rows()) == ["dropped", "sent"]
 
 
 async def test_a_reader_is_not_told_and_the_words_go(client, seeded_user, session_factory, add_phone, run, say, rows, due, phones):
@@ -760,7 +872,7 @@ async def test_a_deleted_chat_is_not_told(session_factory, add_phone, run, rows,
 
 # --- the texts ----------------------------------------------------------------
 def test_every_sentence_is_in_every_language_of_the_interface():
-    for sentences in (*TEXTS.values(), *WORKFLOW_TEXTS.values()):
+    for sentences in (*TEXTS.values(), *WORKFLOW_TEXTS.values(), *SCHEDULE_TEXTS.values()):
         assert set(sentences) == set(UI_LANGUAGES) and all(sentences.values())
     assert text_of("answer", False, None) == text_of("answer", False, "xx") == "Your answer is ready"
 

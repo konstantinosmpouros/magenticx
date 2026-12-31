@@ -45,9 +45,9 @@ Do not do this with an agent that can send, delete or pay. Give the schedule an 
 
 ## 4. The next morning
 
-Open **Automations**. The schedule shows its last run. **Open latest result** takes you to the brief.
+Choose the schedule in the sidebar: it opens the latest brief, and the **Schedule** tab beside it lists every run. To see one without waiting for the morning, choose **Run now** there.
 
-If it failed, open it to see why. [Problems and answers](/docs/guide/problems#my-schedule-did-not-run) has the usual reasons.
+If a run failed, point at it in the list to see why. [Problems and answers](/docs/guide/problems#my-schedule-did-not-run) has the usual reasons.
 
 ## Make it better
 

@@ -214,7 +214,10 @@ from schema.account.preferences import (
 from schema.automation.scheduled_tasks import (
     ScheduleKind,
     ScheduledTaskCreate,
+    ScheduledTaskFrame,
     ScheduledTaskOut,
+    ScheduledTaskRemovedFrame,
+    ScheduledTaskRunOut,
     ScheduledTaskUpdate,
     TaskTargetMode,
 )
@@ -601,7 +604,10 @@ __all__ = [
     "ResumeActionDecisionIn",
     "ScheduleKind",
     "ScheduledTaskCreate",
+    "ScheduledTaskFrame",
     "ScheduledTaskOut",
+    "ScheduledTaskRemovedFrame",
+    "ScheduledTaskRunOut",
     "ScheduledTaskUpdate",
     "Senders",
     "ContextPart",

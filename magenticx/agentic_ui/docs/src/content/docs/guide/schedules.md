@@ -7,7 +7,7 @@ order: 1
 icon: calendar-clock
 ---
 
-A schedule sends an instruction to an agent at a time you choose: every morning, every Monday, or once. You find the answer among your conversations.
+A schedule sends an instruction to an agent at a time you choose: every morning, every Monday, or once. In the sidebar it is one row, with a small clock at the right, and it opens the latest answer.
 
 ## Make one
 
@@ -64,21 +64,36 @@ A schedule has its own [approval mode](/docs/guide/approvals#the-four-modes). It
 A run is stopped after 10 minutes, also when it waits for your approval. If a schedule must finish alone, give it an agent whose tools only do what you are happy to leave alone, and choose **Ask for selected tools**.
 :::
 
+## See the runs
+
+Choose the schedule in the sidebar. You are in the conversation of its latest run, and you can go on talking there. Before the first run you see the schedule's own page, with its details.
+
+Beside the conversation the side panel opens on the **Schedule** tab, if the window is wide enough. If not, open the panel with the button at the top right. The tab has:
+
+- when it runs, when it runs next, and a switch that pauses it
+- **Run now** and **Edit**
+- **Runs**, the newest first. Choose one to open its conversation. A run that you started yourself says **By hand**. One that failed or was skipped says so, and shows why when you point at it.
+
+If you close the panel, it stays closed for this schedule until you open it again or close the browser tab.
+
+The conversations of a schedule are not in **Recent** one by one: they are all under its row. If you pin one or move it to a group, it shows there too.
+
 ## Look after your schedules
 
-The list shows when each one runs next and how the last run went. You can filter it by status, and sort it by next run, newest or name. The menu of a schedule has:
+The menu (**⋯**) of its row in the sidebar has what you need every day. **Automations**, then **Schedules**, lists all of them, with when each one runs next and how the last run went. You can filter that list by status, and sort it by next run, newest or name.
 
 | Action | What it does |
 | --- | --- |
-| **Open latest result** | Opens the conversation of the last run |
+| **Open latest result** | Opens the conversation of the last run. Only in Automations. |
+| **Run now** | Runs it at once. Its normal times do not change. |
 | **Pause**, **Resume** | Stops it, and starts it again |
 | **Edit** | Changes anything in it |
-| **Delete** | Removes the schedule. The conversations stay. |
+| **Delete** | Removes the schedule. Its conversations stay in your list, unless you choose **Delete with chats**: then they are deleted too, for good. |
 
 ## Good to know
 
 - You can have up to 50 schedules, active and paused together.
-- If a run is still going when the next one is due, the next one is skipped.
+- If a run is still going when the next one is due, the next one is skipped. **Run now** waits for it to end too.
 - If runs were missed, for example during maintenance, one runs to catch up, and then the normal times go on.
 - If the agent's provider is turned off, the run fails, and the list says so.
 - If you delete the conversation of a schedule with **One ongoing chat**, the schedule pauses.

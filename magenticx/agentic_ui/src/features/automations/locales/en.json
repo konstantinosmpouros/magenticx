@@ -38,14 +38,18 @@
     "deleteScheduleFailed": "Could not delete the schedule",
     "startWorkflowFailed": "Could not start the workflow",
     "deleteWorkflowFailed": "Could not delete the workflow",
-    "deleteDraftFailed": "Could not delete the draft"
+    "deleteDraftFailed": "Could not delete the draft",
+    "runFailed": "Could not start the run",
+    "runBusy": "Its last run is still going, or its chat is busy."
   },
   "confirm": {
     "deleteSchedule": {
       "title": "Delete this schedule?",
       "body": "<name>{{name}}</name> stops running. Conversations from earlier runs stay in your chats.",
       "fallbackName": "This schedule",
-      "confirm": "Delete schedule"
+      "confirm": "Delete schedule",
+      "bodyWithChats": "<name>{{name}}</name> stops running. Delete only the schedule, and its chats stay with your other chats. Delete it with its chats, and they are deleted for good.",
+      "withChats": "Delete with chats"
     },
     "deleteWorkflow": {
       "title": "Delete this workflow?",
@@ -132,7 +136,8 @@
     "cancelled": "Cancelled",
     "notRun": "Not run",
     "notLive": "Not live yet",
-    "draft": "Draft · not live"
+    "draft": "Draft · not live",
+    "skipped": "Skipped"
   },
   "runStrip": {
     "label": "Last runs: {{runs}}",
@@ -304,6 +309,34 @@
       "minutes": "Minutes",
       "hours": "Hours",
       "days": "Days"
+    }
+  },
+  "schedule": {
+    "tab": "Schedule",
+    "runs": "Runs",
+    "history": "History",
+    "details": "Details",
+    "instructions": "Instructions",
+    "approvalMode": "{{mode}}: {{hint}}",
+    "on": "On",
+    "off": "Off",
+    "switch": "{{name}} runs on its schedule",
+    "nextToday": "Next run today at {{time}}",
+    "nextTomorrow": "Next run tomorrow at {{time}}",
+    "nextOn": "Next run {{day}} at {{time}}",
+    "today": "Today, {{time}}",
+    "yesterday": "Yesterday, {{time}}",
+    "onDay": "{{day}}, {{time}}",
+    "byHand": "By hand",
+    "showMore": "Show more",
+    "runsFailed": "Could not load the runs",
+    "noRuns": "No runs yet",
+    "noRunsText": "After the first one, this opens as a normal chat.",
+    "noRunsHere": "They show here once it has run.",
+    "notFound": {
+      "title": "Schedule not found",
+      "body": "It may have been deleted, or the link is wrong.",
+      "back": "Back to Automations"
     }
   }
 }

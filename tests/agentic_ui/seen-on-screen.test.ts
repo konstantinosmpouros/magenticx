@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const { markConversationSeen } = vi.hoisted(() => ({ markConversationSeen: vi.fn() }));
 vi.mock("@/shared/lib/api", () => ({ markConversationSeen }));
 
-import { useSeenOnScreen } from "@/features/chat/hooks/useSeenOnScreen";
+import { scheduleNews, useSeenOnScreen } from "@/features/chat/hooks/useSeenOnScreen";
 import type { ConversationSummary } from "@/shared/lib/types";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 
@@ -71,6 +71,23 @@ it("counts a voice conversation as read: the person hears the answer", () => {
   tab("hidden");
   renderHook(() => useSeenOnScreen("u", "c1", "a1", true));
   expect(markConversationSeen).toHaveBeenCalledTimes(1);
+});
+
+it("says it again when another run of the open chat's schedule waits or ends, not for the chat's own", () => {
+  const run = { lastRunConversationId: "c2", lastRunMessageId: "m2", liveStatus: "running", isWaiting: false };
+  const steps = [run, { ...run, isWaiting: true }, { ...run, liveStatus: "completed" }, { ...run, lastRunMessageId: "m3" }];
+  const news = steps.map((step) => scheduleNews(step, "c1").join("|"));
+  expect(new Set(news).size).toBe(steps.length);
+  expect(scheduleNews(run, "c2")).toEqual([]);
+  expect(scheduleNews({ ...run, lastRunMessageId: null }, "c1")).toEqual([]);
+  expect(scheduleNews(null, "c1")).toEqual([]);
+
+  const row = (id: string) => ({ id, isUnread: true }) as ConversationSummary;
+  useWorkspaceStore.getState().setConversations([row("c1"), row("c2")]);
+  const { rerender } = renderHook(({ news }) => useSeenOnScreen("u", "c1", news), { initialProps: { news: news[0] } });
+  rerender({ news: news[1] });
+  expect(markConversationSeen.mock.calls).toEqual([["u", "c1"], ["u", "c1"]]);
+  expect(useWorkspaceStore.getState().conversations.map((one) => one.isUnread)).toEqual([false, true]);
 });
 
 it("takes the unread mark off the row of the chat that is read, and no other", () => {

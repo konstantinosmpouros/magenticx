@@ -67,7 +67,7 @@ const PAGE_FADE: Variants = {
  */
 export default function AutomationsView() {
   const { t } = useTranslation("app");
-  const { reduceMotion, navigate, automations, workflows } = useChatWorkspaceContext();
+  const { reduceMotion, navigate, automations, scheduleActions, workflows } = useChatWorkspaceContext();
   const { remove: removeWorkflow, discard: discardWorkflowDraft } = useWorkflowMutations();
   const quickRun = useWorkflowQuickRun();
   const setSchedulePaused = useWorkflowSchedulePause();
@@ -186,8 +186,7 @@ export default function AutomationsView() {
         error={automations.error}
         agents={agents}
         onCreate={automations.create}
-        onUpdate={automations.update}
-        onDelete={automations.remove}
+        actions={scheduleActions.actions}
         onOpenResult={(conversationId) => navigate("/c/" + conversationId)}
         onRetry={() => void automations.refresh()}
         createForAgentId={createForAgentId}

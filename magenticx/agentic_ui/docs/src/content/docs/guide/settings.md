@@ -66,10 +66,10 @@ What your phone tells you, with a switch for each kind:
 
 - **Finished answers**
 - **Questions and approvals**: whatever waits for you
-- **Schedules** and **Workflows**: when a run ends
+- **Schedules** and **Workflows**: when a run ends. You are also told when a schedule could not start.
 - **Messages from your agents**: an agent tells you something while it works, in its own words, such as "The price dropped to €320"
 
-A phone is on the list when you sign in to the [mobile app](/docs/mobile) on it and allow notifications. While you read a chat, it does not notify you.
+A phone is on the list when you sign in to the [mobile app](/docs/mobile) on it and allow notifications. While you read a chat, it does not notify you. In a chat of a schedule, that goes for all the runs of that schedule.
 
 A notification shows the title of the chat or the name of the workflow. Only a message from an agent also shows what it says, on the locked screen too.
 

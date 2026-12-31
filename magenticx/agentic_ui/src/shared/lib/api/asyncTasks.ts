@@ -19,7 +19,7 @@ import {
   toConversationChannelFrame,
   toTaskSocketFrame,
 } from "../schemas";
-import { transformConversationSummary, transformInferenceRun } from "../consts";
+import { transformConversationSummary, transformInferenceRun, transformScheduledTask } from "../consts";
 import { toResumeWireBody, type ResumeInferenceRunBody } from "./inference";
 import { CONVERSATIONS_BASE_PATH, TASKS_BASE_PATH } from "./paths";
 import { runReconnectingStream } from "./reconnecting-stream";
@@ -132,17 +132,40 @@ export function connectConversationChannel(
           });
           return;
         }
-        onFrame(frame.type === "conversation" ? toSidebarRow(frame) : frame);
+        if (frame.type === "task" || frame.type === "task_activity" || frame.type === "queue") {
+          onFrame(frame);
+          return;
+        }
+        onFrame(toSidebarFrame(frame));
       },
     },
     options.signal,
   );
 }
 
-const toSidebarRow = (frame: { conversation: Record<string, unknown>; waiting: boolean | null }): SidebarFrame => ({
-  type: "conversation",
-  conversation: { ...transformConversationSummary(frame.conversation), isWaiting: frame.waiting ?? undefined },
-});
+type WireSidebarFrame = Extract<
+  NonNullable<ReturnType<typeof toConversationChannelFrame>>,
+  { type: SidebarFrame["type"] }
+>;
+
+/** A change of the person's list, its row or schedule mapped to the app's shape. */
+const toSidebarFrame = (frame: WireSidebarFrame): SidebarFrame => {
+  if (frame.type === "conversation")
+    return {
+      type: "conversation",
+      conversation: { ...transformConversationSummary(frame.conversation), isWaiting: frame.waiting ?? undefined },
+    };
+  if (frame.type === "scheduled_task") return { type: "scheduled_task", task: transformScheduledTask(frame.task) };
+  return frame;
+};
+
+const SIDEBAR_FRAMES: readonly string[] = [
+  "conversation",
+  "conversation_removed",
+  "conversation_groups",
+  "scheduled_task",
+  "scheduled_task_removed",
+] satisfies SidebarFrame["type"][];
 
 /**
  * Follow the person's conversation list until `signal` aborts, for a screen
@@ -159,8 +182,7 @@ export function connectSidebarChannel(
       onOpen: options.onOpen,
       onFrame: (raw) => {
         const frame = toConversationChannelFrame(raw);
-        if (frame?.type === "conversation") onFrame(toSidebarRow(frame));
-        else if (frame?.type === "conversation_removed" || frame?.type === "conversation_groups") onFrame(frame);
+        if (frame && SIDEBAR_FRAMES.includes(frame.type)) onFrame(toSidebarFrame(frame as WireSidebarFrame));
       },
     },
     options.signal,

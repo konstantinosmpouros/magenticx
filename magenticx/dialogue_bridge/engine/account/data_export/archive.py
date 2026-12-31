@@ -58,6 +58,7 @@ moment it was created. All times are UTC.
 | `conversations/reports.ndjson` | Conversations you reported |
 | `conversations/shares.ndjson` | Conversations you shared (the links themselves are not included) |
 | `scheduled_tasks.ndjson` | Your scheduled tasks |
+| `scheduled_task_runs.ndjson` | Every run of your scheduled tasks, by the clock or by hand: the answer it made (`message_id`), or why it could not start |
 | `schedule_fires.ndjson` | When each of your schedules (tasks and workflows) fired and how each fire went |
 | `workflows/schedules.ndjson` | Your workflows' schedules, one per scheduled workflow |
 | `workflows/groups.ndjson` | The group each of your workflows is in, where it is in one |

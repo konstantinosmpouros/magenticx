@@ -48,6 +48,7 @@ src/
   pages/                     # one file per route — composes a feature, wires routing
     ChatView.tsx             #   "/" and "/c/:id"
     AutomationsView.tsx      #   "/automations" (?agent= / ?template= open the New schedule panel)
+    ScheduleView.tsx         #   "/schedules/:id": a schedule until a run has a chat, then that chat
     LegacyTasksRedirect.tsx  #   "/tasks" → "/automations", query kept (one release)
     AgentsView.tsx           #   "/agents…" — layout over the chat; the agents pages render in its outlet
     WorkflowBuilderView.tsx  #   "/workflows/new", "/workflows/:workflowId/edit"
@@ -73,7 +74,10 @@ src/
                    #   private_pet_parts/*: a private chat's persona disguises, § The private personas), ChatHeader, ChatSidebar
                    #   (the rail; its lists are SidebarHistory: SidebarSection and SidebarGroupSection (the user's
                    #   groups), SidebarRows (virtualized when long), ConversationRow, SidebarWorkflowRow,
+                   #   SidebarScheduleRow, SidebarRowParts (what a chat's and a schedule's row share),
                    #   MoveToGroupMenu, GroupNameField),
+                   #   conversation_panel/* (the side panel's tabs; ScheduleTab and SchedulePanelEntry, which
+                   #   opens the panel by itself, only in a schedule's chats),
                    #   AgentRunTimeline, ApprovalCard, HitlInputTakeover, ComposerTaskNotices,
                    #   ComposerFooter (the row under the composer: ComposerAgent at the left; RunSettingsPicker and
                    #   ContextMeter's ring at the right; words give way to icons by the chat's own width, a container
@@ -117,6 +121,7 @@ src/
       hooks/       #   useChatEffects, useActiveRunBranchSnap, useConversationRail,
                    #   useScreenSync (level with the user's other screens; useLiveSidebar: the list, live),
                    #   useSidebarDrag (chats, workflows and groups dragged with the mouse),
+                   #   useChatSideDock (who holds the slot beside the chat), useOpenSchedule (whose run made it),
                    #   useKeyboardShortcuts, useTaskClock, useWorkingAnswer, useConversationSources,
                    #   useAnswerSources
       handlers/    #   conversations, groups, messages, shortcuts, ui
@@ -127,7 +132,11 @@ src/
                    #   async sub-agent tasks (plan 41): taskTree (the conversation-level
                    #   tree fold), useBackgroundTasks (tree + conversation channel + task
                    #   streams + composer queue), backgroundTasks-context
-    automations/   # the Automations page (plan 38): AutomationsPage, automations_parts/*
+    automations/   # the Automations page (plan 38) and a schedule wherever it shows: SchedulePage,
+                   #   ScheduleRuns + ScheduleControls (its page and the side panel's tab),
+                   #   ScheduleDialogs (edit, delete: mounted once by the shell), hooks/useScheduleActions,
+                   #   hooks/useScheduleRuns, lib/scheduleList (the one list, in the store, kept by
+                   #   the live frames), lib/scheduleMenu; AutomationsPage, automations_parts/*
                    #   (AutomationRow — the list + row anatomy both tabs share; ScheduleRow,
                    #   WorkflowRow, WorkflowDraftRow, WorkflowsArea; RowStatusChip, RunStrip,
                    #   RowActionSheet; ScheduleDialog — the New / Edit schedule panel,
@@ -517,7 +526,7 @@ the chat:
 
 `App.tsx` mounts
 `app/WorkspaceShell` as a layout route around `/`, `/c/:id`, `/automations`,
-`/agents…`, `/workflows/…`, `/artifacts` and `/plugins`, so the shell never unmounts while the URL picks the view in its
+`/schedules/:id`, `/agents…`, `/workflows/…`, `/artifacts` and `/plugins`, so the shell never unmounts while the URL picks the view in its
 `<Outlet/>`. The workspace bundle reaches the views through a React context
 (`app/workspaceContext.ts`), not a store slice — the file's header explains why.
 
@@ -670,8 +679,7 @@ the server sent — a conversation changed on screen is dropped when you leave
 it. The sidebar prefetches on hover/focus with 150 ms intent
 (`usePrefetchConversation`). The query cache is cleared on logout, account
 switch and any change of the signed-in user. Search aborts the previous request;
-automations skip polls in a hidden tab and keep the same array when nothing
-changed; workflows reload on tab return at most every 30 s.
+schedules are read once and kept by the live frames, never polled; workflows reload on tab return at most every 30 s.
 
 **Bundle and paint (Phase 6).** One syntax highlighter: shiki, through the
 shared `shared/lib/highlighter.ts` (grammars on demand, 200-entry LRU); thoughts

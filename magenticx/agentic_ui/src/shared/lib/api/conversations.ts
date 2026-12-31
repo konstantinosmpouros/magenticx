@@ -38,10 +38,14 @@ export async function getConversations(
   page: number = 1,
   size: number = 10,
 ): Promise<ConversationSummary[]> {
-  const data = await requestJson(`${CONVERSATIONS_BASE_PATH}/${userId}?ungrouped=true&page=${page}&size=${size}`, {
-    schema: WirePageItemsSchema,
-    fallbackMessage: i18n.t("common:errors.api.failedFetchConversations"),
-  });
+  // The chats a schedule made are under its own row.
+  const data = await requestJson(
+    `${CONVERSATIONS_BASE_PATH}/${userId}?ungrouped=true&unscheduled=true&page=${page}&size=${size}`,
+    {
+      schema: WirePageItemsSchema,
+      fallbackMessage: i18n.t("common:errors.api.failedFetchConversations"),
+    },
+  );
   return transformSidebarRows(data);
 }
 

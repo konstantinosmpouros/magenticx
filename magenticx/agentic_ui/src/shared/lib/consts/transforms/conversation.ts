@@ -29,6 +29,7 @@ export const transformConversationSummary = (summary: Record<string, any>): Conv
     forkedParentId: summary.forkedParentId ?? summary.forked_parent_id ?? null,
     forkedMessageId: summary.forkedMessageId ?? summary.forked_message_id ?? null,
     nestedParentId: summary.nestedParentId ?? null,
+    scheduledTaskId: summary.scheduledTaskId ?? null,
     title: summary.title ?? undefined,
     // Accept both casings like every neighbouring field. The bridge serializes
     // this as camelCase today, but privacy is the one flag where a casing
@@ -80,6 +81,7 @@ export const transformConversationDetail = (detail: Record<string, any>): Conver
     forkedParentId: detail.forkedParentId ?? detail.forked_parent_id ?? null,
     forkedMessageId: detail.forkedMessageId ?? detail.forked_message_id ?? null,
     nestedParentId: detail.nestedParentId ?? null,
+    scheduledTaskId: detail.scheduledTaskId ?? null,
     title: detail.title ?? "",
     // See transformConversationSummary — privacy must not hinge on key casing.
     isPrivate: Boolean(detail.isPrivate ?? detail.is_private),

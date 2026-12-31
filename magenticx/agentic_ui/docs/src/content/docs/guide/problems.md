@@ -103,6 +103,7 @@ It needs web search. Add a web search connector, or use an agent with a model fr
 - Is it paused? A schedule with **One ongoing chat** pauses when that chat is deleted.
 - Is the agent's provider on?
 - Look at the time zone, and at **Next** in the list.
+- Choose **Run now** in its menu to try it at once. A run that fails says why under **Runs**, in the [**Schedule** tab](/docs/guide/schedules#see-the-runs).
 
 ### My scheduled run stopped
 

@@ -1,7 +1,8 @@
-import { startTransition, useCallback, useEffect, useMemo, useState } from "react";
+import { startTransition, useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { CanvasDockAside } from "@/features/canvas/components/CanvasDock";
+import { isSchedulePanelClosed, setSchedulePanelClosed } from "@/features/chat/lib/closedSchedulePanels";
 import { keepInView, readingAnchor } from "@/features/chat/lib/keepInView";
 
 /** The conversation's own panel (`ConversationPanel`) among the panels the slot can hold. */
@@ -20,8 +21,13 @@ function chatColumn(): HTMLElement | null {
  * and re-wraps, and without this the chat lands somewhere else. A
  * chat pinned to a live run stays pinned: `keepInView` stands down for it.
  *
- * `conversationKey` closes the panel when the conversation changes: its
- * content belongs to a message of the one that was open.
+ * The panel closes when the conversation changes: its content belongs to a
+ * message of the one that was open. The chats of one schedule count as one
+ * conversation here, so it stays while the user goes from run to run.
+ *
+ * In a schedule's chat the panel opens by itself (`enterSchedule`, called by
+ * `SchedulePanelEntry` where it fits) unless the user closed it in that
+ * schedule's chats before.
  *
  * A handover (canvas → panel, panel → canvas) must land in one commit, or the
  * slot empties for a frame between the two and the chat widens and narrows
@@ -30,30 +36,56 @@ function chatColumn(): HTMLElement | null {
  * React commits the two together.
  */
 export function useChatSideDock({
-  conversationKey,
+  conversationId,
+  scheduleId,
+  canvasOpen,
   closeCanvas,
 }: {
-  conversationKey: string | null;
+  conversationId: string | null;
+  /** The schedule whose run made the conversation. */
+  scheduleId: string | null;
+  canvasOpen: boolean;
   closeCanvas: () => void;
 }) {
   const { t } = useTranslation("chat");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [openedItself, setOpenedItself] = useState(false);
 
-  useEffect(() => setOpenId(null), [conversationKey]);
+  // During render, not in an effect: the new chat never shows the other's panel.
+  const chatKey = scheduleId ? `schedule:${scheduleId}` : conversationId;
+  const [lastChatKey, setLastChatKey] = useState(chatKey);
+  if (chatKey !== lastChatKey) {
+    setLastChatKey(chatKey);
+    setOpenId(null);
+  }
 
   const onOpen = useCallback(
-    (id: string, anchor?: HTMLElement | null) =>
+    (id: string, anchor?: HTMLElement | null) => {
+      if (scheduleId && id === CONVERSATION_PANEL_ID) setSchedulePanelClosed(scheduleId, false);
+      setOpenedItself(false);
       keepInView(anchor, () => {
         closeCanvas();
         startTransition(() => setOpenId(id));
-      }),
-    [closeCanvas],
+      });
+    },
+    [closeCanvas, scheduleId],
   );
   const onClose = useCallback(
-    (id: string) =>
-      keepInView(readingAnchor(chatColumn()), () => setOpenId((current) => (current === id ? null : current))),
-    [],
+    (id: string) => {
+      if (scheduleId && id === CONVERSATION_PANEL_ID) setSchedulePanelClosed(scheduleId, true);
+      keepInView(readingAnchor(chatColumn()), () => setOpenId((current) => (current === id ? null : current)));
+    },
+    [scheduleId],
   );
+  const enterSchedule = () => {
+    if (!scheduleId || canvasOpen || openId || isSchedulePanelClosed(scheduleId)) return;
+    setOpenedItself(true);
+    keepInView(readingAnchor(chatColumn()), () => setOpenId(CONVERSATION_PANEL_ID));
+  };
+  /** The window became too narrow for a panel nobody asked for. */
+  const leaveNarrow = () => {
+    if (openedItself) setOpenId((current) => (current === CONVERSATION_PANEL_ID ? null : current));
+  };
   const panelOpen = openId === CONVERSATION_PANEL_ID;
   const openPanel = useCallback(() => onOpen(CONVERSATION_PANEL_ID, readingAnchor(chatColumn())), [onOpen]);
   /** The header's button: opens the conversation's panel, or closes it. */
@@ -71,5 +103,15 @@ export function useChatSideDock({
   /** Closes the canvas, keeping the line being read in place as the chat widens. */
   const closeCanvasInPlace = useCallback(() => keepInView(readingAnchor(chatColumn()), closeCanvas), [closeCanvas]);
 
-  return { aside, panelOpen, openPanel, togglePanel, yieldToCanvas, closeCanvasInPlace };
+  return {
+    aside,
+    panelOpen,
+    openedItself,
+    openPanel,
+    togglePanel,
+    enterSchedule,
+    leaveNarrow,
+    yieldToCanvas,
+    closeCanvasInPlace,
+  };
 }

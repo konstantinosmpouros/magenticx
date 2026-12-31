@@ -18,6 +18,8 @@
     "empty": "Nenhuma conversa ainda",
     "recentEmpty": "Suas outras conversas aparecem aqui.",
     "workflow": "Fluxo de trabalho",
+    "schedule": "Agendamento",
+    "schedulePaused": "Agendamento, pausado",
     "automationsRunning": "{{count}} em execução"
   },
   "accountMenu": {
@@ -1734,6 +1736,7 @@
     "openTab": "Abrir outra aba",
     "closeTab": "Fechar {{name}}",
     "tab": {
+      "schedule": "Agendamento",
       "agents": "Agentes",
       "tasks": "Tarefas em segundo plano",
       "browser": "Navegador",

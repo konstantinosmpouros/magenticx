@@ -27,6 +27,7 @@ export function foreignTimezone(
 type TaskStatusKind =
   "running" | "scheduled" | "paused" | "failed" | "lastFailed" | "completed";
 
+/** A run of it goes, or waits for an approval. */
 export const isRunningTask = (task: Pick<ScheduledTask, "liveStatus">): boolean =>
   RUNNING_STATUSES.has(String(task.liveStatus ?? ""));
 

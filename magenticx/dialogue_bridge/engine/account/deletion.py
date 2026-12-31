@@ -54,6 +54,7 @@ from core.database import (
     MessageTable,
     MessageUsageTable,
     ScheduleFireTable,
+    ScheduledTaskRunTable,
     ScheduledTaskTable,
     SessionLocal,
     ToolUsageDailyTable,
@@ -679,6 +680,7 @@ async def _step_user(user_id: str, deletion_id: str, counts: dict[str, Any]) -> 
             # The scheduler's firing ledger cascades with the user too; it goes
             # first, with the schedules it records.
             (ScheduleFireTable, ScheduleFireTable.user_id),
+            (ScheduledTaskRunTable, ScheduledTaskRunTable.user_id),
             (ScheduledTaskTable, ScheduledTaskTable.user_id),
             # Mirrored background tasks (plan 41) go with their conversations;
             # this catches any written after that step ran.

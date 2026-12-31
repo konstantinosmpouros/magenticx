@@ -227,6 +227,8 @@ export {
   createScheduledTask,
   updateScheduledTask,
   deleteScheduledTask,
+  runScheduledTask,
+  listScheduledTaskRuns,
 } from "./tasks";
 
 export { getExportStatus, requestExportToken, exportDownloadUrl } from "./export";

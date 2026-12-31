@@ -296,7 +296,7 @@ class NotificationTable(Base):
     kind = Column(String(16), nullable=False)
     failed = Column(Boolean, nullable=False, server_default="false")  # it ended badly: other words
     # What it is about, for the tap. No foreign keys: the target may be gone by then.
-    target_kind = Column(String(16), nullable=False)  # run | task | workflow
+    target_kind = Column(String(16), nullable=False)  # run | task | workflow | schedule
     target_id = Column(String(64), nullable=False)
     conversation_id = Column(String(64), nullable=True)
     dedup_key = Column(String(200), nullable=False)
@@ -469,6 +469,10 @@ class ConversationTable(Base):
     # (engine/inference/started_conversations.py). NULL for every other one.
     started_by_message_id = Column(String, ForeignKey("messages.id", ondelete="SET NULL"), nullable=True, index=True)
     start_result_at = Column(DateTime, nullable=True)
+    # The schedule whose run made this conversation (migration 0108): the sidebar
+    # shows it under that schedule's row. NULL for every other one, a fork and a
+    # nested conversation included; deleting the schedule makes it an ordinary one.
+    scheduled_task_id = Column(String, ForeignKey("scheduled_tasks.id", ondelete="SET NULL"), nullable=True, index=True)
 
     agent_name = Column(String, nullable=True)
     title = Column(String, nullable=True)
@@ -1171,6 +1175,36 @@ class ScheduledTaskTable(Base):
 
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class ScheduledTaskRunTable(Base):
+    """One run of a schedule: a fire, or its user's "Run now" (migration 0108).
+
+    The history the UI shows. The firing ledger (``schedule_fires``) cannot be it:
+    it knows only fires and is pruned. A run that made an answer says how it went
+    through that answer (``messages.streaming_status``) and goes with it when its
+    conversation is deleted; one that could not start has no message and says why
+    in ``error``.
+    """
+    __tablename__ = "scheduled_task_runs"
+    __table_args__ = (
+        UniqueConstraint("message_id", name="uq_scheduled_task_runs_message"),
+        CheckConstraint("outcome IN ('started', 'failed', 'skipped')", name="ck_scheduled_task_runs_outcome"),
+        # A schedule's history, newest first, and its newest run that has a conversation.
+        Index("ix_scheduled_task_runs_task_created", "task_id", "created_at"),
+    )
+
+    id = Column(String, primary_key=True, default=gen_uuid)
+    task_id = Column(String, ForeignKey("scheduled_tasks.id", ondelete="CASCADE"), nullable=False)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    # The answer the run made; NULL when none could start.
+    message_id = Column(String, ForeignKey("messages.id", ondelete="CASCADE"), nullable=True)
+    by_hand = Column(Boolean, nullable=False, default=False, server_default="false")
+    # 'started' | 'skipped' (the slot came while it could not run) | 'failed' (it
+    # could not start, or the watchdog stopped it).
+    outcome = Column(String, nullable=False)
+    error = Column(Text, nullable=True)
+    created_at = Column(DateTime, server_default=func.now(), nullable=False)
 
 
 #: The task statuses after which a task's subtree is done (plan 41 §14.1).

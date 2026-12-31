@@ -6,6 +6,7 @@ import { exportMyAgent, getAgents, getMyAgents } from "@/shared/lib/api";
 import AutomationsPage from "@/features/automations/components/AutomationsPage";
 import { SidebarProvider } from "@/shared/ui/sidebar";
 import type { Agent } from "@/shared/lib/types";
+import { mockScheduleActions } from "./scheduleFixture";
 
 /**
  * The Agents section's bridge calls (plan 37, P2).
@@ -157,8 +158,7 @@ describe("schedule it", () => {
           error={null}
           agents={agents}
           onCreate={vi.fn()}
-          onUpdate={vi.fn()}
-          onDelete={vi.fn()}
+          actions={mockScheduleActions()}
           onOpenResult={vi.fn()}
           createForAgentId="a2"
           onCreateForAgentHandled={handled}

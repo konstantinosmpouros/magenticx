@@ -2,13 +2,12 @@
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const api = vi.hoisted(() => ({ listWorkflowRuns: vi.fn() }));
+const api = vi.hoisted(() => ({ listWorkflowRuns: vi.fn(), updateScheduledTask: vi.fn() }));
 vi.mock("@/shared/lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/lib/api")>()),
   ...api,
 }));
 
-import AutomationsPage from "@/features/automations/components/AutomationsPage";
 import { RunStrip } from "@/features/automations/components/automations_parts/RunStrip";
 import {
   RUN_STRIP_FETCH_CAP,
@@ -31,6 +30,7 @@ import type {
 } from "@/shared/lib/types";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 import { SidebarProvider } from "@/shared/ui/sidebar";
+import { AutomationsPageInShell } from "./scheduleFixture";
 import { r5Fields } from "./workflowFixture";
 
 /**
@@ -67,6 +67,10 @@ const task = (over: Partial<ScheduledTask> = {}): ScheduledTask => ({
   runCount: 0,
   createdAt: new Date(),
   updatedAt: new Date(),
+  isUnread: false,
+  isWaiting: false,
+  usedAt: new Date(),
+  nested: [],
   ...over,
 });
 const item = (over: Partial<ScheduledTask> = {}): ScheduleAutomationItem => ({ kind: "schedule", task: task(over) });
@@ -95,16 +99,15 @@ const workflow = (over: Partial<Workflow> = {}): Workflow => ({
 const ticks = (...statuses: WorkflowRunTick["status"][]): WorkflowRunTick[] =>
   statuses.map((status, i) => ({ id: `r${i}`, status }));
 
-function renderPage(props: Partial<React.ComponentProps<typeof AutomationsPage>> = {}) {
+function renderPage(props: Partial<React.ComponentProps<typeof AutomationsPageInShell>> = {}) {
   const handlers = {
     onCreate: vi.fn(async () => task({ id: "new" })),
-    onUpdate: vi.fn(async () => task()),
     onDelete: vi.fn(async () => {}),
     onOpenResult: vi.fn(),
   };
   render(
     <SidebarProvider>
-      <AutomationsPage items={[]} loading={false} error={null} agents={agents} {...handlers} {...props} />
+      <AutomationsPageInShell items={[]} loading={false} error={null} agents={agents} {...handlers} {...props} />
     </SidebarProvider>,
   );
   return handlers;
@@ -289,14 +292,15 @@ describe("the two areas", () => {
 describe("on a phone", () => {
   it("opens a row's actions as a bottom sheet with a drag handle, and runs the one picked", async () => {
     asPhone();
-    const h = renderPage({ items: [item()] });
+    api.updateScheduledTask.mockResolvedValue(task());
+    renderPage({ items: [item()] });
     fireEvent.click(screen.getByRole("button", { name: "More for Morning briefing" }));
     const sheet = await screen.findByRole("dialog");
     expect(sheet.querySelector("[data-sheet-handle]")).not.toBeNull();
     expect(within(sheet).getByText("Morning briefing")).toBeInTheDocument();
     expect(screen.queryByRole("menu")).toBeNull();
     fireEvent.click(within(sheet).getByRole("button", { name: "Pause" }));
-    await waitFor(() => expect(h.onUpdate).toHaveBeenCalledWith("t1", { status: "paused" }));
+    await waitFor(() => expect(api.updateScheduledTask).toHaveBeenCalledWith("u1", "t1", { status: "paused" }));
   });
 
   it("asks before a delete picked in the sheet", async () => {

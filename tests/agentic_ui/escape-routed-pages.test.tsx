@@ -8,6 +8,7 @@ import { runActiveUiDismissal, type DismissActiveUiCtx } from "@/features/chat/h
 import { dismissTopModalShell, pushModalShell } from "@/shared/lib/modalStack";
 import type { Agent } from "@/shared/lib/types";
 import { SidebarProvider } from "@/shared/ui/sidebar";
+import { mockScheduleActions } from "./scheduleFixture";
 
 /**
  * The one Esc rule (plan 50, fix 8; `shared/lib/shortcuts.ts` "ui.escape").
@@ -30,8 +31,7 @@ const press = () => {
 function renderAutomations() {
   const handlers = {
     onCreate: vi.fn(),
-    onUpdate: vi.fn(),
-    onDelete: vi.fn(),
+    actions: mockScheduleActions(),
     onOpenResult: vi.fn(),
     onAreaChange: vi.fn(),
     onNewWorkflow: vi.fn(),
@@ -88,7 +88,8 @@ describe("Esc on the Automations page", () => {
     const event = press();
     expect(event.defaultPrevented).toBe(false);
     expect(screen.getByRole("heading", { name: "Automations" })).toBeInTheDocument();
-    for (const handler of Object.values(handlers)) expect(handler).not.toHaveBeenCalled();
+    const { actions, ...others } = handlers;
+    for (const handler of Object.values({ ...others, ...actions })) expect(handler).not.toHaveBeenCalled();
   });
 
   it("closes the schedule panel on top, and only it", async () => {

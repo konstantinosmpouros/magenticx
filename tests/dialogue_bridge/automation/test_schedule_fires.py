@@ -281,7 +281,7 @@ async def test_the_watchdog_turns_a_timed_out_runs_fire_failed(session_factory, 
         db.add(task)
         await db.flush()
         message = MessageTable(conversation_id=conv.id, sender="ai", content="", streaming_status="running",
-                               scheduled_task_id=task.id)
+                               streaming_started_at=_now() - timedelta(hours=1), scheduled_task_id=task.id)
         db.add(message)
         await db.flush()
         task.last_run_message_id = message.id

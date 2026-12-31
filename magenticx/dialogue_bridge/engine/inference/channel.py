@@ -11,7 +11,8 @@ stream (``router/inference/tasks.py``) tails it.
 **The person's stream** beside it (``user:{id}:rows``) carries what their
 conversation list must show whichever conversation is open: a row as it now is
 (``conversation``: an answer began, waits or ended, a rename, a pin, …) or gone
-(``conversation_removed``), and their own groups (``conversation_groups``). A conversation's SSE stream carries these too, so a
+(``conversation_removed``), their own groups (``conversation_groups``) and their
+schedules (``scheduled_task``, ``scheduled_task_removed``). A conversation's SSE stream carries these too, so a
 screen needs one connection, not two (a browser allows six to one host over
 HTTP/1.1); a screen with no conversation open listens to the list alone.
 
@@ -50,6 +51,9 @@ from schema import (
     QueuedMessageOut,
     QueueFrame,
     RunStartedFrame,
+    ScheduledTaskFrame,
+    ScheduledTaskOut,
+    ScheduledTaskRemovedFrame,
     TaskActivityEntry,
     TaskActivityFrame,
     TaskFrame,
@@ -204,6 +208,19 @@ async def publish_groups(user_id: str, groups: list[ConversationGroupOut]) -> No
     """The person's own groups as they now are: one was made, renamed, moved or deleted, or a
     workflow went into or out of one. An app that does not know the frame ignores it."""
     frame = ConversationGroupsFrame(groups=groups).model_dump(mode="json")
+    await conversation_channel.append(rows_key(user_id), frame)
+
+
+async def publish_scheduled_task(user_id: str, task: ScheduledTaskOut) -> None:
+    """A schedule as its row should now show it: made, changed, a run of it began, waits or
+    ended, or its chat was read."""
+    frame = ScheduledTaskFrame(task=task).model_dump(mode="json")
+    await conversation_channel.append(rows_key(user_id), frame)
+
+
+async def publish_scheduled_task_removed(user_id: str, task_id: str) -> None:
+    """A schedule was deleted: a screen reads its list again, as its chats may be ordinary ones now."""
+    frame = ScheduledTaskRemovedFrame(task_id=task_id).model_dump(mode="json")
     await conversation_channel.append(rows_key(user_id), frame)
 
 

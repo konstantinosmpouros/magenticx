@@ -4,7 +4,7 @@ import { MessageSquare, Plus } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useTranslation } from "react-i18next";
 
-import type { ConversationGroup, ConversationSummary, Workflow } from "@/shared/lib/types";
+import type { ConversationGroup, ConversationSummary, ScheduledTask, Workflow } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { useSidebar } from "@/shared/ui/sidebar";
@@ -19,7 +19,7 @@ import {
   saveSidebarSectionOpen,
 } from "@/shared/lib/sidebarStorage";
 import { groupMotion, sectionListMotion } from "@/features/chat/lib/sidebarMotion";
-import { sidebarSections } from "@/features/chat/lib/sidebarSections";
+import { scheduleRowId, sidebarSections } from "@/features/chat/lib/sidebarSections";
 import {
   useSidebarDrag,
   type SidebarDragItem,
@@ -34,6 +34,7 @@ import {
   SectionBox,
   SidebarSection,
 } from "@/features/chat/components/SidebarSection";
+import { SidebarScheduleRow, type SidebarScheduleActions } from "@/features/chat/components/SidebarScheduleRow";
 import { SidebarWorkflowRow } from "@/features/chat/components/SidebarWorkflowRow";
 
 /** What the shell gives the sidebar for its lists; `ChatSidebar` hands it on. */
@@ -62,6 +63,11 @@ export type SidebarHistoryData = {
   activeWorkflowId?: string | null;
   /** Open a workflow's view ("/workflows/:id"). */
   onOpenWorkflow?: (workflowId: string) => void;
+  /** The user's schedules, one row each in Recent. */
+  schedules?: ScheduledTask[];
+  /** The schedule whose page or chat is open, if any. */
+  activeScheduleId?: string | null;
+  scheduleActions?: SidebarScheduleActions;
   /** The user's own groups, in order; null until they are read. */
   groups?: ConversationGroup[] | null;
   /** Make a group, with a conversation in it when one is given; false when it could not be made. */
@@ -81,6 +87,7 @@ const NO_GROUPS: ConversationGroup[] = [];
 /** From a group's top to the middle of its heading: the box's padding and half the heading. */
 const GROUP_HEADING_MIDDLE_PX = 24;
 const NO_WORKFLOWS: Workflow[] = [];
+const NO_SCHEDULES: ScheduledTask[] = [];
 
 const ConversationLoadingSkeleton = ({ count = 3 }: { count?: number }) => (
   <div className="space-y-2 pt-2" aria-hidden="true">
@@ -109,7 +116,7 @@ const toggled = (ids: string[], id: string) => (ids.includes(id) ? ids.filter((o
 
 /**
  * The open sidebar's lists, in one scroll: Pinned, the user's own groups and
- * Recent (conversations and workflows together). Everything a row or a heading
+ * Recent (conversations, workflows and schedules together). Everything a row or a heading
  * does is held here: menus, names being typed, folding, dragging.
  */
 export function SidebarHistory({
@@ -131,6 +138,9 @@ export function SidebarHistory({
   workflows = NO_WORKFLOWS,
   activeWorkflowId = null,
   onOpenWorkflow,
+  schedules = NO_SCHEDULES,
+  activeScheduleId = null,
+  scheduleActions,
   groups = NO_GROUPS,
   onCreateGroup,
   onRenameGroup,
@@ -204,6 +214,21 @@ export function SidebarHistory({
     },
     [onOpenWorkflow, isMobile, setOpenMobile],
   );
+
+  // What opens over the page, or another page, closes a phone's sidebar. One object, for the memoized rows.
+  const leavingSidebar = (action?: (task: ScheduledTask) => void) => (task: ScheduledTask) => {
+    setOpenActionMenuId(null);
+    action?.(task);
+    if (isMobile) setOpenMobile(false);
+  };
+  const stableScheduleActions = useStableHandlers({
+    open: leavingSidebar(scheduleActions?.open),
+    runNow: async (task: ScheduledTask) => scheduleActions?.runNow(task),
+    togglePaused: async (task: ScheduledTask) => scheduleActions?.togglePaused(task),
+    edit: leavingSidebar(scheduleActions?.edit),
+    askDelete: leavingSidebar(scheduleActions?.askDelete),
+  });
+  const rowScheduleActions = React.useRef(stableScheduleActions).current;
 
   const handleStartRename = React.useCallback(
     (conversationId: string, currentTitle: string) => {
@@ -345,7 +370,10 @@ export function SidebarHistory({
     [],
   );
   // Opening a nested conversation shows it, also when its parent was folded.
-  const openParentId = conversations.find((row) => row.id === currentConversationId)?.nestedParentId;
+  const openUnder = schedules.find((task) => task.nested.some((row) => row.id === currentConversationId));
+  const openParentId = openUnder
+    ? scheduleRowId(openUnder.id)
+    : conversations.find((row) => row.id === currentConversationId)?.nestedParentId;
   React.useEffect(() => {
     if (openParentId) setFoldedChats((folded) => folded.filter((id) => id !== openParentId));
   }, [currentConversationId, openParentId]);
@@ -356,13 +384,15 @@ export function SidebarHistory({
       sidebarSections({
         conversations,
         workflows,
+        schedules,
         // An empty group would say so while its conversations are on their way.
         groups: showInitialSkeleton ? null : groups,
         loadedTo,
         withNested: (row) =>
           foldedChats.includes(row.id) ? [row] : [row, ...(nestedByParent.get(row.id) ?? [])],
+        isFolded: (rowId) => foldedChats.includes(rowId),
       }),
-    [conversations, workflows, showInitialSkeleton, groups, loadedTo, foldedChats, nestedByParent],
+    [conversations, workflows, schedules, showInitialSkeleton, groups, loadedTo, foldedChats, nestedByParent],
   );
   const showEmptyState =
     !showInitialSkeleton &&
@@ -495,6 +525,34 @@ export function SidebarHistory({
         />
       );
     }
+    if (item.kind === "schedule") {
+      const isFolded = foldedChats.includes(item.id);
+      return (
+        <SidebarScheduleRow
+          key={item.id}
+          task={item.task}
+          rowId={item.id}
+          isActive={item.task.id === activeScheduleId}
+          // The open chat is being read, whatever its last frame said.
+          isUnread={
+            (item.task.isUnread && item.task.lastRunConversationId !== currentConversationId) ||
+            (isFolded && item.nested.some((nested) => nested.isUnread))
+          }
+          nestedOpen={item.nested.length ? !isFolded : undefined}
+          onToggleNested={handleToggleNested}
+          index={index}
+          isActionMenuOpen={openActionMenuId === item.id}
+          isContextMenuOpen={contextMenuId === item.id}
+          contextMenuEpoch={contextMenuEpoch}
+          onActionMenuOpenChange={handleActionMenuOpenChange}
+          onActionMenuToggle={handleActionMenuToggle}
+          onContextMenuOpenChange={handleContextMenuOpenChange}
+          actions={rowScheduleActions}
+          virtualOffset={virtualOffset}
+          measureRef={measureRef}
+        />
+      );
+    }
     const { conversation } = item;
     const isRenaming = renamingConversationId === conversation.id;
     const siblings = conversation.nestedParentId ? nestedByParent.get(conversation.nestedParentId) : undefined;
@@ -509,7 +567,9 @@ export function SidebarHistory({
           (nestedByParent.get(conversation.id) ?? []).some((nested) => nested.isUnread)
         }
         onToggleNested={handleToggleNested}
-        nestedPlace={siblings && (siblings[siblings.length - 1] === conversation ? "last" : "middle")}
+        nestedPlace={
+          item.nestedPlace ?? (siblings && (siblings[siblings.length - 1] === conversation ? "last" : "middle"))
+        }
         index={index}
         isActive={conversation.id === currentConversationId}
         isRenaming={isRenaming}

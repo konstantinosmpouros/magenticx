@@ -5,7 +5,10 @@ A scheduled task fires by reusing the normal inference pipeline
 (``start_inference_flow`` + ``inference_run_manager.launch``), so a fire produces
 an ordinary AI ``MessageTable`` row tagged with ``scheduled_task_id``. Nothing
 here re-implements streaming, persistence, or the durable checkpointer — the run
-completes and persists server-side whether or not a client is connected.
+completes and persists server-side whether or not a client is connected. "Run
+now" starts one the same way, and each of both is a row of the schedule's
+history (``scheduled_task_runs``); what the UI reads of it all is in
+``engine.automation.scheduled_task_views``.
 
 Single-fire safety: the bridge runs one replica, but ``order: start-first``
 overlaps two containers for ~30s on every deploy, so a naive timer double-fires.
@@ -41,7 +44,7 @@ except ImportError:
     croniter = None
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -52,6 +55,7 @@ import engine.automation.workflow_schedules as workflow_schedules
 from core.database import (
     ConversationTable,
     MessageTable,
+    ScheduledTaskRunTable,
     ScheduledTaskTable,
     SessionLocal,
     UserTable,
@@ -59,11 +63,11 @@ from core.database import (
 from core.logging import get_logger
 from core.settings import settings
 from schema import (
-    InferenceRunOut,
     InferenceStartPayload,
+    InferenceStartResponse,
     MessageIn,
     ScheduledTaskCreate,
-    ScheduledTaskOut,
+    ScheduledTaskRunOut,
     ScheduledTaskUpdate,
 )
 from engine.account.providers.access import block_code
@@ -83,13 +87,20 @@ from engine.automation.schedule_fires import (
     prune_old_fires,
     sweep_stale_fires,
 )
+from engine.automation.scheduled_task_views import task_run_out, task_runs_query, tell_schedules
+from engine.conversations.groups import is_answering
+from engine.conversations.runtime_reaps import remove_conversation
 from engine.inference.channel import publish_run_started
 from engine.inference.runs.state import ACTIVE_RUN_STATUSES
 from engine.inference.runs.manager import inference_run_manager
 from engine.inference.start import start_inference_flow
-from engine.notifications.produce import notify_run_given_up
+from engine.notifications.produce import notify_run_given_up, notify_schedule_not_started
 
 logger = get_logger(__name__)
+
+#: How a task's row is locked to start a run of it or to delete it: one at a time. Not a
+#: plain ``FOR UPDATE``, which the foreign key of every answer written in its chats would wait for.
+_LOCK = {"key_share": True}
 
 
 def _now() -> datetime:
@@ -218,13 +229,15 @@ async def list_scheduled_tasks_for_user(db: AsyncSession, user_id: str) -> list[
     return list(result.scalars().all())
 
 
-async def get_scheduled_task(db: AsyncSession, user_id: str, task_id: str) -> ScheduledTaskTable | None:
-    result = await db.execute(
-        select(ScheduledTaskTable).where(
-            ScheduledTaskTable.id == task_id,
-            ScheduledTaskTable.user_id == user_id,
-        )
+async def get_scheduled_task(
+    db: AsyncSession, user_id: str, task_id: str, *, lock: bool = False
+) -> ScheduledTaskTable | None:
+    """One of the user's tasks. ``lock`` holds its row until the caller commits."""
+    query = select(ScheduledTaskTable).where(
+        ScheduledTaskTable.id == task_id,
+        ScheduledTaskTable.user_id == user_id,
     )
+    result = await db.execute(query.with_for_update(**_LOCK) if lock else query)
     return result.scalar_one_or_none()
 
 
@@ -286,46 +299,35 @@ async def update_scheduled_task(
     return task
 
 
-async def delete_scheduled_task(db: AsyncSession, task: ScheduledTaskTable) -> None:
+async def delete_scheduled_task(
+    db: AsyncSession, task: ScheduledTaskTable, *, with_conversations: bool = False
+) -> list[str]:
     """Delete a task and its fire history in one commit; a claim still waiting
-    loses its ledger row, so it never starts."""
+    loses its ledger row, so it never starts.
+
+    Its conversations become ordinary ones. ``with_conversations`` deletes every
+    one of them instead, for good and wherever it shows (its history lists them
+    all), and returns their ids; ``409``, with nothing deleted, while one is
+    writing an answer. The caller locked the task, so no run begins meanwhile,
+    and drains the reaps.
+    """
+    deleted: list[str] = []
+    if with_conversations:
+        conversations = list(await db.scalars(
+            select(ConversationTable).where(ConversationTable.scheduled_task_id == task.id).with_for_update()
+        ))
+        deleted = [conversation.id for conversation in conversations]
+        if await is_answering(db, deleted):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A chat of this schedule is still working. Wait for it to finish, or stop it first.",
+            )
+        for conversation in conversations:
+            await remove_conversation(db, task.user_id, conversation)
     await delete_schedule_fires(db, KIND_TASK, task.id)
     await db.delete(task)
     await db.commit()
-
-
-# -------------------------------------------------------------------------------
-# Serialization (live status derived from the latest fire's message)
-# -------------------------------------------------------------------------------
-async def hydrate_live_status(
-    db: AsyncSession, tasks: list[ScheduledTaskTable]
-) -> dict[str, tuple[str | None, str | None]]:
-    """Map task id -> (live run status, result conversation id) by looking up each
-    task's ``last_run_message_id``. One batched query; the message's
-    ``streaming_status`` is the authoritative current state of the latest fire."""
-    message_ids = [t.last_run_message_id for t in tasks if t.last_run_message_id]
-    if not message_ids:
-        return {}
-    rows = await db.execute(
-        select(MessageTable.id, MessageTable.streaming_status, MessageTable.conversation_id).where(
-            MessageTable.id.in_(message_ids)
-        )
-    )
-    by_message = {row.id: (row.streaming_status, row.conversation_id) for row in rows.all()}
-    resolved: dict[str, tuple[str | None, str | None]] = {}
-    for task in tasks:
-        if task.last_run_message_id and task.last_run_message_id in by_message:
-            resolved[task.id] = by_message[task.last_run_message_id]
-    return resolved
-
-
-def build_scheduled_task_out(
-    task: ScheduledTaskTable, live: tuple[str | None, str | None] | None = None
-) -> ScheduledTaskOut:
-    out = ScheduledTaskOut.model_validate(task)
-    if live is not None:
-        out.liveStatus, out.lastRunConversationId = live
-    return out
+    return deleted
 
 
 # -------------------------------------------------------------------------------
@@ -397,133 +399,200 @@ async def _load_owned_conversation(
     return result.scalar_one_or_none()
 
 
+class _NotStarted(Exception):
+    """No answer began, for ``reason``.
+
+    ``skipped``: only because something is still going on (a busy conversation, the
+    run cap), so the next time may do; otherwise it failed. ``task_status`` is what
+    a fire then makes of the schedule. ``error`` is what a person who asked for the
+    run is answered.
+    """
+
+    def __init__(
+        self, reason: str, *, error: HTTPException, skipped: bool = False, task_status: str | None = None
+    ) -> None:
+        super().__init__(reason)
+        self.reason = reason
+        self.error = error
+        self.skipped = skipped
+        self.task_status = task_status
+
+
+def _refused(reason: str, status_code: int = status.HTTP_400_BAD_REQUEST, **values) -> _NotStarted:
+    return _NotStarted(reason, error=HTTPException(status_code=status_code, detail=reason), **values)
+
+
+async def _start_run(db: AsyncSession, task: ScheduledTaskTable, *, by_hand: bool) -> InferenceStartResponse:
+    """Start one answer of a schedule through the normal pipeline, tagged with it: a fire, or "Run now".
+
+    The caller holds the task's row lock, which the start's own commit lets go: a
+    second start waits for it and then finds this answer going, so there is never
+    more than one. Raises ``_NotStarted``. ``task`` is expired once it returns.
+    """
+    active_existing = await db.scalar(
+        select(MessageTable.id)
+        .where(
+            MessageTable.scheduled_task_id == task.id,
+            MessageTable.streaming_status.in_(ACTIVE_RUN_STATUSES),
+        )
+        .limit(1)
+    )
+    if active_existing is not None:
+        raise _refused("The previous run is still in progress.", status.HTTP_409_CONFLICT, skipped=True)
+
+    user = await db.get(UserTable, task.user_id)
+    if user is None:
+        # The row will cascade-delete with the user.
+        raise _refused("The task's owner no longer exists.")
+
+    agent = await get_agent_by_id(task.agent_id) if task.agent_id else None
+    if agent is None:
+        raise _refused("The task's agent is no longer available.", task_status="failed")
+
+    message = MessageIn(sender="user", content=task.prompt)
+
+    if task.target_mode == "bound" and task.conversation_id:
+        conv = await _load_owned_conversation(db, user.id, task.conversation_id)
+        if conv is None:
+            raise _refused("The bound conversation was deleted; the task was paused.", task_status="paused")
+        leaf = conv.messages[-1] if conv.messages else None
+        if leaf is None:
+            raise _refused("The bound conversation has no messages to continue from.", task_status="paused")
+        payload = InferenceStartPayload(
+            mode="send",
+            agentId=agent.id,
+            conversationId=conv.id,
+            parentMessageId=leaf.id,
+            message=message,
+        )
+    else:
+        payload = InferenceStartPayload(
+            mode="new",
+            agentId=agent.id,
+            title=task.title,
+            message=message,
+        )
+
+    async def note_run(answer: MessageTable) -> None:
+        # With the answer, so there is never one that its schedule does not know of.
+        now = _now()
+        db.add(ScheduledTaskRunTable(
+            task_id=task.id, user_id=task.user_id, message_id=answer.id, by_hand=by_hand, outcome="started",
+            created_at=now,
+        ))
+        if task.target_mode == "bound":
+            task.conversation_id = answer.conversation_id
+        task.last_run_message_id = answer.id
+        task.last_run_status = "running"
+        task.last_error = None
+        if by_hand:
+            task.last_run_at = now
+
+    try:
+        return await start_inference_flow(
+            db=db, user=user, payload=payload, scheduled_task_id=task.id, before_commit=note_run
+        )
+    except IntegrityError as exc:
+        raise _refused("The run could not be started.", status.HTTP_500_INTERNAL_SERVER_ERROR) from exc
+    except HTTPException as exc:
+        # Plan 47: a provider the agent needs is off, broken or missing.
+        # That is a failed run, recorded with its code in the history —
+        # not a skip like a busy conversation (409) or a rate limit (429).
+        provider_code = block_code(exc)
+        if provider_code is not None:
+            reason = f"{provider_code}: {exc.detail.get('message') or 'A model provider is not active.'}"
+        elif isinstance(exc.detail, dict):
+            reason = str(exc.detail.get("message") or exc.detail.get("code") or "The run could not be started.")
+        else:
+            reason = str(exc.detail)
+        skipped = provider_code is None and exc.status_code in (
+            status.HTTP_409_CONFLICT, status.HTTP_429_TOO_MANY_REQUESTS
+        )
+        raise _NotStarted(reason, error=exc, skipped=skipped) from exc
+
+
+async def _record_not_started(db: AsyncSession, task_id: str, refusal: _NotStarted, *, by_hand: bool = False) -> None:
+    """Write down a run that never began, in the schedule's history and on its row, and tell the screens.
+
+    A fire that failed is told on the phone too: nobody was there to see it. By hand, the
+    schedule itself goes on as it was: its clock is not what was asked to run.
+    """
+    await db.rollback()
+    task = await db.get(ScheduledTaskTable, task_id)
+    if task is None:
+        return
+    now = _now()
+    outcome = "skipped" if refusal.skipped else "failed"
+    run = ScheduledTaskRunTable(
+        task_id=task.id, user_id=task.user_id, by_hand=by_hand, outcome=outcome, error=refusal.reason, created_at=now,
+    )
+    db.add(run)
+    task.last_run_status = outcome
+    task.last_error = refusal.reason
+    if by_hand:
+        task.last_run_at = now
+    elif refusal.task_status is not None:
+        task.status = refusal.task_status
+    if outcome == "failed" and not by_hand:
+        await db.flush()  # The notification is known by the run's id.
+        await notify_schedule_not_started(db, run)
+    await db.commit()
+    await tell_schedules(db, task_id)
+
+
+async def _launch(db: AsyncSession, task_id: str, started: InferenceStartResponse) -> None:
+    """Set a started run going. No screen of a chat started it: an open conversation
+    attaches through its channel (plan 41 §14.4)."""
+    inference_run_manager.launch(started.run.id)
+    await publish_run_started(started)
+    await tell_schedules(db, task_id)
+
+
 async def fire_scheduled_task(task_id: str) -> FireOutcome:
-    """Fire one already-claimed task: build the start payload, run it through the
-    normal inference pipeline tagged with the task id, then launch it detached.
+    """Fire one already-claimed task, detached.
 
     Returns the fire's outcome for the ledger: ``done`` with the run's message
     id, ``done`` with a note when the slot was skipped by policy (a previous
     run still going, a busy conversation, the run cap), else ``failed``.
     """
     async with SessionLocal() as db:
-        task = await db.get(ScheduledTaskTable, task_id)
+        task = await db.get(ScheduledTaskTable, task_id, with_for_update=_LOCK)
         if task is None:
             return FireOutcome.failed("The scheduled task no longer exists.")
-
-        # Skip if a prior fire of this task is still streaming (no overlap).
-        active_existing = await db.scalar(
-            select(MessageTable.id)
-            .where(
-                MessageTable.scheduled_task_id == task.id,
-                MessageTable.streaming_status.in_(ACTIVE_RUN_STATUSES),
-            )
-            .limit(1)
-        )
-        if active_existing is not None:
-            task.last_run_status = "skipped"
-            task.last_error = "Previous run was still in progress; this fire was skipped."
-            await db.commit()
-            return FireOutcome.done(note="Skipped: the previous run was still in progress.")
-
-        user = await db.get(UserTable, task.user_id)
-        if user is None:
-            # The row will cascade-delete with the user.
-            return FireOutcome.failed("The task's owner no longer exists.")
-
-        agent = await get_agent_by_id(task.agent_id) if task.agent_id else None
-        if agent is None:
-            task.status = "failed"
-            task.last_run_status = "failed"
-            task.last_error = "The task's agent is no longer available."
-            await db.commit()
-            return FireOutcome.failed("The task's agent is no longer available.")
-
-        message = MessageIn(sender="user", content=task.prompt)
-
-        if task.target_mode == "bound" and task.conversation_id:
-            conv = await _load_owned_conversation(db, user.id, task.conversation_id)
-            if conv is None:
-                task.status = "paused"
-                task.conversation_id = None
-                task.last_run_status = "failed"
-                task.last_error = "The bound conversation was deleted; the task was paused."
-                await db.commit()
-                return FireOutcome.failed("The bound conversation was deleted; the task was paused.")
-            leaf = conv.messages[-1] if conv.messages else None
-            if leaf is None:
-                task.status = "paused"
-                task.last_run_status = "failed"
-                task.last_error = "The bound conversation has no messages to continue from."
-                await db.commit()
-                return FireOutcome.failed("The bound conversation has no messages to continue from.")
-            payload = InferenceStartPayload(
-                mode="send",
-                agentId=agent.id,
-                conversationId=conv.id,
-                parentMessageId=leaf.id,
-                message=message,
-            )
-        else:
-            payload = InferenceStartPayload(
-                mode="new",
-                agentId=agent.id,
-                title=task.title,
-                message=message,
-            )
-
-        # Capture before start_inference_flow: it calls db.expire_all(), leaving
-        # `task` expired — reading its ORM attrs afterward would trigger lazy IO
-        # on the async session (MissingGreenlet). We reload the row below instead.
-        target_mode = task.target_mode
-        has_bound_conversation = bool(task.conversation_id)
         try:
-            response = await start_inference_flow(
-                db=db, user=user, payload=payload, scheduled_task_id=task.id
-            )
-        except (HTTPException, IntegrityError) as exc:
-            await db.rollback()
-            code = getattr(exc, "status_code", None)
-            raw_detail = getattr(exc, "detail", "The run could not be started.")
-            # Plan 47: a provider the agent needs is off, broken or missing.
-            # That is a failed fire, recorded with its code in the history —
-            # not a skip like a busy conversation (409) or a rate limit (429).
-            provider_code = block_code(exc)
-            if provider_code is not None:
-                detail = f"{provider_code}: {raw_detail.get('message') or 'A model provider is not active.'}"
-            elif isinstance(raw_detail, dict):
-                detail = str(raw_detail.get("message") or raw_detail.get("code") or "The run could not be started.")
-            else:
-                detail = str(raw_detail)
-            skipped = code in (409, 429) and provider_code is None
-            task = await db.get(ScheduledTaskTable, task_id)
-            if task is not None:
-                task.last_run_status = "skipped" if skipped else "failed"
-                task.last_error = detail
-                await db.commit()
-            if provider_code is not None:
+            started = await _start_run(db, task, by_hand=False)
+        except _NotStarted as refusal:
+            await _record_not_started(db, task_id, refusal)
+            code = block_code(refusal.error)
+            if code is not None:
                 logger.info("provider_fire_blocked", "A scheduled fire was blocked: a provider is not active",
-                            task_id=task_id, code=provider_code)
-            if skipped:
-                return FireOutcome.done(note=f"Skipped: {detail}")
-            return FireOutcome.failed(detail)
+                            task_id=task_id, code=code)
+            if refusal.skipped:
+                return FireOutcome.done(note=f"Skipped: {refusal.reason}")
+            return FireOutcome.failed(refusal.reason)
+        await _launch(db, task_id, started)
+    return FireOutcome.done(run_id=started.run.id)
 
-        run: InferenceRunOut = response.run
-        task = await db.get(ScheduledTaskTable, task_id)
-        if task is None:
-            # Deleted mid-fire: the run exists, but nothing here tracks it.
-            return FireOutcome.failed("The scheduled task was deleted while it fired.")
-        if target_mode == "bound" and not has_bound_conversation:
-            task.conversation_id = response.run.conversationId
-        task.last_run_message_id = run.id
-        task.last_run_status = "running"
-        task.last_error = None
-        await db.commit()
 
-    inference_run_manager.launch(run.id)
-    # Nobody's client started it: an open conversation attaches through
-    # its channel (plan 41 §14.4).
-    await publish_run_started(response)
-    return FireOutcome.done(run_id=run.id)
+async def run_scheduled_task_now(db: AsyncSession, task: ScheduledTaskTable) -> ScheduledTaskRunOut:
+    """"Run now": start a run by hand, whatever the schedule's status. ``task`` is locked by the caller.
+
+    It is no slot of the schedule, so its next run, status and count stay as they
+    are and the firing ledger has nothing of it. A refusal because something is
+    still going (409, 429) is only answered; any other is in the history too.
+    """
+    task_id = task.id
+    try:
+        started = await _start_run(db, task, by_hand=True)
+    except _NotStarted as refusal:
+        if not refusal.skipped:
+            await _record_not_started(db, task_id, refusal, by_hand=True)
+        raise refusal.error from refusal
+    await _launch(db, task_id, started)
+    row = (await db.execute(
+        task_runs_query(task_id).where(ScheduledTaskRunTable.message_id == started.run.id)
+    )).one()
+    return task_run_out(row)
 
 
 async def fire_task_claim(claim: FireClaim) -> FireOutcome | None:
@@ -567,6 +636,8 @@ async def reap_timed_out_fires() -> int:
     """Cancel scheduled runs that have streamed past the watchdog timeout. This is
     the guard against a headless run hanging forever on a HITL approval gate — the
     resume signal only ever comes from a live client, which a schedule has none of.
+    One started by hand is no different. The run's own start counts, not
+    ``last_run_at``, which a slot skipped meanwhile moves on.
 
     Their fires turn ``failed`` in the ledger, in the same commit; returns how
     many fires that was.
@@ -577,8 +648,7 @@ async def reap_timed_out_fires() -> int:
             select(ScheduledTaskTable)
             .join(MessageTable, MessageTable.id == ScheduledTaskTable.last_run_message_id)
             .where(
-                ScheduledTaskTable.last_run_message_id.is_not(None),
-                ScheduledTaskTable.last_run_at < cutoff,
+                MessageTable.streaming_started_at < cutoff,
                 MessageTable.streaming_status.in_(ACTIVE_RUN_STATUSES),
             )
         )
@@ -590,18 +660,22 @@ async def reap_timed_out_fires() -> int:
             task.last_run_status = "failed"
             task.last_error = _WATCHDOG_ERROR
             await notify_run_given_up(db, task)
-        failed = await fail_fires_of_runs(db, KIND_TASK, [t.last_run_message_id for t in tasks], _WATCHDOG_ERROR)
+        run_ids = [task.last_run_message_id for task in tasks]
+        # Their answers will only say "cancelled"; the history says why.
+        await db.execute(
+            update(ScheduledTaskRunTable)
+            .where(ScheduledTaskRunTable.message_id.in_(run_ids))
+            .values(outcome="failed", error=_WATCHDOG_ERROR)
+        )
+        failed = await fail_fires_of_runs(db, KIND_TASK, run_ids, _WATCHDOG_ERROR)
         await db.commit()
+        await tell_schedules(db, *(task.id for task in tasks))
     return failed
 
 
 async def _mark_fire_error(task_id: str, detail: str) -> None:
     async with SessionLocal() as db:
-        task = await db.get(ScheduledTaskTable, task_id)
-        if task is not None:
-            task.last_run_status = "failed"
-            task.last_error = detail
-            await db.commit()
+        await _record_not_started(db, task_id, _refused(detail))
 
 
 async def _fire_workflow_claim(claim: FireClaim) -> FireOutcome | None:

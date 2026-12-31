@@ -126,11 +126,14 @@ async def start_inference_flow(
     payload: InferenceStartPayload,
     scheduled_task_id: str | None = None,
     started_by_message_id: str | None = None,
+    before_commit: Callable[[MessageTable], Awaitable[None]] | None = None,
 ) -> InferenceStartResponse:
     """Start an answer: a new conversation's, or the next in one.
 
     ``started_by_message_id`` is the answer whose agent opens the ``new``
-    conversation (plan 57); it is stored with it.
+    conversation (plan 57); it is stored with it, as ``scheduled_task_id`` is.
+    ``before_commit`` is given the answer's row in the start's own transaction,
+    so what a caller notes of it is there exactly when the answer is.
     """
     user_id = user.id
     mode = payload.mode
@@ -154,6 +157,7 @@ async def start_inference_flow(
             db, user, payload, place
         )
         conversation.started_by_message_id = started_by_message_id
+        conversation.scheduled_task_id = scheduled_task_id
     elif mode == "send":
         conversation, parent_message_id, agent = await _append_user_message_start(db, user_id, payload)
     elif mode == "edit":
@@ -222,7 +226,7 @@ async def start_inference_flow(
         agent=agent,
         mode=mode,
         scheduled_task_id=scheduled_task_id,
-        before_commit=carry_into_retry if retried_answer_id else None,
+        before_commit=carry_into_retry if retried_answer_id else before_commit,
         models_checked=(mode == "new" and not switched) or is_hidden_agent(agent),
     )
     if schedule_title is not None:

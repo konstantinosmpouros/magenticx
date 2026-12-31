@@ -59,6 +59,8 @@ class ConversationSummary(BaseModel):
     forkedMessageId: Optional[str] = Field(None, validation_alias="forked_message_id")
     # The conversation it is nested under (`/btw`); None for a top-level one.
     nestedParentId: str | None = Field(None, validation_alias="nested_parent_id")
+    # The schedule whose run made it, also once it is pinned or in a group; None for any other.
+    scheduledTaskId: str | None = Field(None, validation_alias="scheduled_task_id")
     title: Optional[str] = Field(None, validation_alias="title")
     isPrivate: bool = Field(..., validation_alias="is_private")
     isArchived: bool = Field(False, validation_alias="is_archived")
@@ -112,6 +114,8 @@ class ConversationDetail(BaseModel):
     forkedMessageId: Optional[str] = Field(None, validation_alias="forked_message_id")
     # The conversation it is nested under (`/btw`); None for a top-level one.
     nestedParentId: str | None = Field(None, validation_alias="nested_parent_id")
+    # The schedule whose run made it, also once it is pinned or in a group; None for any other.
+    scheduledTaskId: str | None = Field(None, validation_alias="scheduled_task_id")
     title: Optional[str] = Field(None, validation_alias="title")
     isPrivate: bool = Field(..., validation_alias="is_private")
     isArchived: bool = Field(False, validation_alias="is_archived")

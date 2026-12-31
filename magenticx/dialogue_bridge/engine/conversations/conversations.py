@@ -637,7 +637,8 @@ def _attachment_to_share_snapshot(attachment: AttachmentTable) -> dict:
 
 
 def conversation_summaries_query(
-    user_id: str, *, archived: bool = False, pinned: bool = False, grouped: bool | None = None
+    user_id: str, *, archived: bool = False, pinned: bool = False, grouped: bool | None = None,
+    unscheduled: bool = False,
 ) -> Select:
     """Build the paginated summary query behind one of the user's conversation lists.
 
@@ -646,7 +647,9 @@ def conversation_summaries_query(
     together) and Recent (``grouped=False``), both most recent first — so a
     conversation never appears twice, and a pinned one is under Pinned also when
     it is in a group. ``grouped=None`` is every unpinned one, which is what a
-    client that knows no groups lists. ``archived=True`` is the archive, where nothing is
+    client that knows no groups lists. ``unscheduled=True`` leaves out of Recent the ones a
+    schedule made, for a client that shows them under the schedule's own row; one its user
+    pinned or put in a group is listed there all the same. ``archived=True`` is the archive, where nothing is
     pinned (archiving clears the pin) and ``pinned`` is ignored.
 
     A nested conversation is no row of the sidebar's lists: it comes with its
@@ -679,6 +682,8 @@ def conversation_summaries_query(
         stmt = stmt.where(
             ConversationTable.group_id.is_not(None) if grouped else ConversationTable.group_id.is_(None)
         )
+    if unscheduled:
+        stmt = stmt.where(ConversationTable.scheduled_task_id.is_(None))
     return stmt.order_by(ConversationTable.updated_at.desc(), ConversationTable.id)
 
 

@@ -23,6 +23,7 @@ import {
   loadNotFound,
   loadPluginsView,
   loadPrivacyPolicy,
+  loadScheduleView,
   loadCookiePolicy,
   loadDeleteAccount,
   loadSharedConversationPage,
@@ -34,7 +35,7 @@ import { PageFallback } from "@/shared/ui/page-fallback";
 import { CookieConsentBanner } from "@/shared/ui/cookie-consent-banner";
 import { SETTINGS_ROUTE } from "@/shared/lib/appLinks";
 import { hasCookieConsent } from "@/shared/lib/cookieConsentStorage";
-import { AUTOMATIONS_PATH, LEGACY_TASKS_PATH } from "@/features/automations/lib/routes";
+import { AUTOMATIONS_PATH, LEGACY_TASKS_PATH, SCHEDULES_PATH } from "@/features/automations/lib/routes";
 import { WORKFLOWS_PATH } from "@/features/workflows/lib/routes";
 import { ARTIFACTS_PATH } from "@/features/artifacts/lib/routes";
 import { MCP_SERVER_ROUTE, PLUGINS_PATH, SKILL_ROUTE } from "@/features/plugins/lib/routes";
@@ -56,6 +57,7 @@ const queryClient = new QueryClient({
 // carries only what the chat needs. The shell warms these chunks once the
 // browser is idle, so the Suspense fallbacks rarely show.
 const AutomationsView = lazy(loadAutomationsView);
+const ScheduleView = lazy(loadScheduleView);
 const ArtifactsView = lazy(loadArtifactsView);
 const PluginsView = lazy(loadPluginsView);
 const WorkflowView = lazy(loadWorkflowView);
@@ -114,6 +116,7 @@ const App = () => {
                   <Route path="/" element={<ChatView />} />
                   <Route path="/c/:conversationId" element={<ChatView />} />
                   <Route path={AUTOMATIONS_PATH} element={<AutomationsView />} />
+                  <Route path={`${SCHEDULES_PATH}/:scheduleId`} element={<ScheduleView />} />
                   {/* Every file of the user's, across conversations (plan 44). */}
                   <Route path={ARTIFACTS_PATH} element={<ArtifactsView />} />
                   {/* Your library — Skills and MCP servers (plan 39), and one server's page (plan 51). */}

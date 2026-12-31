@@ -8,6 +8,7 @@
 import type { AsyncTask, AsyncTaskFrameEvent, AsyncTaskStatus, QueuedMessage } from "../schemas";
 import type { ConversationGroup, ConversationSummary } from "./conversations";
 import type { InferenceRun } from "./inference";
+import type { ScheduledTask } from "./tasks";
 import type { RunTimeline } from "./timeline";
 
 // The wire contracts are inferred from their Zod schemas (see `../schemas`), so
@@ -45,7 +46,10 @@ export type SidebarFrame =
   | { type: "conversation"; conversation: ConversationSummary }
   | { type: "conversation_removed"; conversationId: string }
   /** Every group as it now is. */
-  | { type: "conversation_groups"; groups: ConversationGroup[] };
+  | { type: "conversation_groups"; groups: ConversationGroup[] }
+  /** A schedule as it now is: made, changed, or one of its runs began, waits or ended. */
+  | { type: "scheduled_task"; task: ScheduledTask }
+  | { type: "scheduled_task_removed"; taskId: string };
 
 /**
  * One node's live view, fed by its own socket while it is open (drill-down)

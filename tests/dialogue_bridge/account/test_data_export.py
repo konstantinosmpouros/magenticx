@@ -41,6 +41,8 @@ from core.database import (
     ConversationGroupWorkflowTable,
     ConversationShareTable,
     MessageTable,
+    ScheduledTaskRunTable,
+    ScheduledTaskTable,
     UserMcpServerTable,
     UserTable,
 )
@@ -232,6 +234,27 @@ async def test_the_sidebars_groups_are_exported_with_what_is_in_them(
     assert (groups["id"], groups["name"]) == (group.id, "Work")
     assert (workflows["workflow_id"], workflows["group_id"]) == ("wf-1", group.id)
     assert conversations["group_id"] == group.id
+
+
+@pytest.mark.asyncio
+async def test_a_schedules_runs_are_exported_with_the_chat_it_made(
+    session_factory, seeded_user, seeded_agent, agents_upstream
+):
+    conversation_id = await _seed(session_factory, seeded_user, seeded_agent)
+    async with session_factory() as session:
+        task = ScheduledTaskTable(user_id=seeded_user.id, prompt="go", schedule_kind="interval", schedule_spec={})
+        session.add(task)
+        await session.flush()
+        session.add(ScheduledTaskRunTable(
+            task_id=task.id, user_id=seeded_user.id, by_hand=True, outcome="failed", error="The agent is gone."))
+        (await session.get(export_queries.ConversationTable, conversation_id)).scheduled_task_id = task.id
+        await session.commit()
+    archive = await _collect(seeded_user.id, include_attachments=False)
+    with zipfile.ZipFile(io.BytesIO(archive)) as zf:
+        runs = [json.loads(line) for line in zf.read("scheduled_task_runs.ndjson").splitlines()]
+        [conversation] = [json.loads(line) for line in zf.read("conversations/conversations.ndjson").splitlines()]
+    assert [(run["task_id"], run["by_hand"], run["error"]) for run in runs] == [(task.id, True, "The agent is gone.")]
+    assert conversation["scheduled_task_id"] == task.id
 
 
 @pytest.mark.asyncio

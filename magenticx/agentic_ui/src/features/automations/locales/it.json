@@ -38,14 +38,18 @@
     "deleteScheduleFailed": "Impossibile eliminare la pianificazione",
     "startWorkflowFailed": "Impossibile avviare il workflow",
     "deleteWorkflowFailed": "Impossibile eliminare il workflow",
-    "deleteDraftFailed": "Impossibile eliminare la bozza"
+    "deleteDraftFailed": "Impossibile eliminare la bozza",
+    "runFailed": "Impossibile avviare l'esecuzione",
+    "runBusy": "L'ultima esecuzione è ancora in corso o la sua chat è occupata."
   },
   "confirm": {
     "deleteSchedule": {
       "title": "Eliminare questa pianificazione?",
       "body": "<name>{{name}}</name> smette di essere eseguita. Le conversazioni delle esecuzioni precedenti restano nelle tue chat.",
       "fallbackName": "Questa pianificazione",
-      "confirm": "Elimina pianificazione"
+      "confirm": "Elimina pianificazione",
+      "bodyWithChats": "<name>{{name}}</name> smette di essere eseguita. Se elimini solo la pianificazione, le sue chat restano con le altre tue chat. Se la elimini con le sue chat, anche queste vengono eliminate per sempre.",
+      "withChats": "Elimina con le chat"
     },
     "deleteWorkflow": {
       "title": "Eliminare questo workflow?",
@@ -132,7 +136,8 @@
     "cancelled": "Annullata",
     "notRun": "Non eseguita",
     "notLive": "Non ancora attivo",
-    "draft": "Bozza · non attiva"
+    "draft": "Bozza · non attiva",
+    "skipped": "Saltata"
   },
   "runStrip": {
     "label": "Ultime esecuzioni: {{runs}}",
@@ -304,6 +309,34 @@
       "minutes": "Minuti",
       "hours": "Ore",
       "days": "Giorni"
+    }
+  },
+  "schedule": {
+    "tab": "Pianificazione",
+    "runs": "Esecuzioni",
+    "history": "Cronologia",
+    "details": "Dettagli",
+    "instructions": "Istruzioni",
+    "approvalMode": "{{mode}}: {{hint}}",
+    "on": "Sì",
+    "off": "No",
+    "switch": "{{name}} viene eseguita ai suoi orari",
+    "nextToday": "Prossima esecuzione oggi alle {{time}}",
+    "nextTomorrow": "Prossima esecuzione domani alle {{time}}",
+    "nextOn": "Prossima esecuzione {{day}} alle {{time}}",
+    "today": "Oggi, {{time}}",
+    "yesterday": "Ieri, {{time}}",
+    "onDay": "{{day}}, {{time}}",
+    "byHand": "A mano",
+    "showMore": "Mostra altro",
+    "runsFailed": "Impossibile caricare le esecuzioni",
+    "noRuns": "Ancora nessuna esecuzione",
+    "noRunsText": "Dopo la prima, si apre come una normale chat.",
+    "noRunsHere": "Compaiono qui dopo la prima esecuzione.",
+    "notFound": {
+      "title": "Pianificazione non trovata",
+      "body": "Potrebbe essere stata eliminata o il link non è corretto.",
+      "back": "Torna ad Automazioni"
     }
   }
 }

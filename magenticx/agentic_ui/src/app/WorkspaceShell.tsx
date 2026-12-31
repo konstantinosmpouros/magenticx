@@ -3,6 +3,7 @@ import {
   Suspense,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -32,7 +33,14 @@ import { useUiLanguageSync } from "@/shared/hooks/useUiLanguageSync";
 import ShareConversationDialog from "@/features/sharing/components/SharePanel";
 
 import { AGENTS_PATH, isAgentsPath } from "@/features/agents/lib/routes";
-import { AUTOMATIONS_PATH, isAutomationsPath } from "@/features/automations/lib/routes";
+import { ScheduleDialogs } from "@/features/automations/components/ScheduleDialogs";
+import {
+  AUTOMATIONS_PATH,
+  isAutomationsPath,
+  isSchedulePath,
+  scheduleIdFromPath,
+  schedulePath,
+} from "@/features/automations/lib/routes";
 import { ARTIFACTS_PATH, isArtifactsPath } from "@/features/artifacts/lib/routes";
 import { PLUGINS_PATH, isPluginsPath } from "@/features/plugins/lib/routes";
 import { isWorkflowsPath, workflowIdFromPath, workflowPath } from "@/features/workflows/lib/routes";
@@ -55,7 +63,7 @@ import { guarded } from "@/shared/lib/leaveGuard";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 import { useWelcomeStore } from "@/shared/stores/welcomeStore";
 import { useStableHandlers } from "@/shared/hooks/useStableHandlers";
-import type { ConversationSummary } from "@/shared/lib/types";
+import type { ConversationSummary, ScheduledTask } from "@/shared/lib/types";
 import { Loader } from "@/shared/ui/shadcn-io/loader";
 import { SidebarProvider, SidebarInset } from "@/shared/ui/sidebar";
 import { TooltipProvider } from "@/shared/ui/tooltip";
@@ -130,6 +138,7 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
     handleTitleClick,
     navigate,
     automations,
+    scheduleActions,
     workflows,
     mySkills,
     userProfile,
@@ -186,6 +195,7 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
 
   // Store-backed, read directly rather than through the bundle.
   const agents = useWorkspaceStore((s) => s.agents);
+  const schedules = useWorkspaceStore((s) => s.scheduledTasks) ?? undefined;
   const currentConversation = useWorkspaceStore((s) => s.currentConversation);
   const pendingDeletion = useWorkspaceStore((s) => s.pendingDeletion);
   // A private chat (open, or being written) turns the card incognito — on the
@@ -211,28 +221,32 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
   const { pathname } = useLocation();
   const outlet = useOutlet();
   const isAutomationsPage = isAutomationsPath(pathname);
+  const isSchedulePage = isSchedulePath(pathname);
   const isAgentsPage = isAgentsPath(pathname);
   const isWorkflowsPage = isWorkflowsPath(pathname);
   const isArtifactsPage = isArtifactsPath(pathname);
   const isPluginsPage = isPluginsPath(pathname);
   // Any page over the chat: no incognito card, no context meter.
   const isOverChatPage =
-    isAutomationsPage || isAgentsPage || isWorkflowsPage || isArtifactsPage || isPluginsPage;
+    isAutomationsPage || isSchedulePage || isAgentsPage || isWorkflowsPage || isArtifactsPage || isPluginsPage;
   const activeWorkflowId = isWorkflowsPage ? workflowIdFromPath(pathname) : null;
+  const activeScheduleId = scheduleIdFromPath(pathname) ?? currentConversation?.scheduledTaskId ?? null;
   const incognitoClass = useIncognitoCard(isPrivateMode && !isOverChatPage);
   // The route view's surface: the chat, or one of the pages over it. Moving
   // within a surface (chat to chat, agent to agent) never remounts it.
   const surfaceKey = isAutomationsPage
     ? "automations"
-    : isAgentsPage
-      ? "agents"
-      : isWorkflowsPage
-        ? "workflows"
-        : isArtifactsPage
-          ? "artifacts"
-          : isPluginsPage
-            ? "plugins"
-            : "chat";
+    : isSchedulePage
+      ? "schedule"
+      : isAgentsPage
+        ? "agents"
+        : isWorkflowsPage
+          ? "workflows"
+          : isArtifactsPage
+            ? "artifacts"
+            : isPluginsPage
+              ? "plugins"
+              : "chat";
   // Once someone is signed in, warm the other pages' chunks while the browser
   // is idle, so opening Agents or Settings later doesn't wait on the network.
   const signedIn = authResolved && isLoggedIn && Boolean(userId);
@@ -299,6 +313,15 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
     onLogout: handleLogout,
     onFloatingUiStateChange: overlayMenus.setIsSidebarFloatingUiOpen,
   });
+  const stableScheduleActions = useStableHandlers({
+    ...scheduleActions.actions,
+    // Its latest chat; before there is one, its own page.
+    open: guarded((task: ScheduledTask) =>
+      navigate(task.lastRunConversationId ? `/c/${task.lastRunConversationId}` : schedulePath(task.id)),
+    ),
+  });
+  // One object too, or the memoized sidebar renders on every render of the shell.
+  const sidebarScheduleActions = useRef(stableScheduleActions).current;
   const hitlValue = useMemo(
     () => ({ resumeRun: resumeInferenceRunHandler, isDecisionInFlight }),
     [resumeInferenceRunHandler, isDecisionInFlight],
@@ -413,6 +436,9 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
           workflows={sidebarWorkflows}
           activeWorkflowId={activeWorkflowId}
           onOpenWorkflow={sidebarHandlers.onOpenWorkflow}
+          schedules={schedules}
+          activeScheduleId={activeScheduleId}
+          scheduleActions={sidebarScheduleActions}
           onOpenSettings={sidebarHandlers.onOpenSettings}
           onEditProfile={sidebarHandlers.onEditProfile}
           onOpenShortcuts={sidebarHandlers.onOpenShortcuts}
@@ -491,6 +517,9 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
                       onCancel={() => accountSwitching.setAccountLimitOpen(false)}
                       onConfirm={(account) => void accountSwitching.onConfirmAccountLimit(account)}
                     />
+
+                    {/* Over whatever page a schedule is edited or deleted from. */}
+                    <ScheduleDialogs agents={agents} {...scheduleActions.dialogs} />
 
                     {/* User Profile Modal — its own chunk, mounted on first open */}
                     {profilePanelMounted && (

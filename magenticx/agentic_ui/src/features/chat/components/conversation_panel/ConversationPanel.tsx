@@ -1,13 +1,14 @@
 /**
  * The conversation's side panel: what works on this conversation and what it
- * holds, beside the chat. It starts on a menu; a row opens a tab, the "+" goes
- * back to the menu for another. Background tasks and the browser are named
+ * holds, beside the chat. It starts on a menu, or on the Schedule tab in a chat
+ * that a schedule's run made; a row opens a tab, the "+" goes back to the menu
+ * for another. Background tasks and the browser are named
  * already and say they are empty: the app has neither yet.
  *
  * Beside the chat it is docked (`useSideDock`: a labelled region, no scrim, no
  * focus trap); where the chat cannot share its room it is a sheet, from the
  * bottom on a phone. Its tabs stay as they were left while the conversation is
- * open; the parent keys it by conversation. Nothing is worked out while closed.
+ * open; the parent keys it by conversation, or by schedule in its chats. Nothing is worked out while closed.
  *
  * The agent map and the full plan open from its tabs, in the centre
  * (`ComposerPanel`). They are drawn next to the panel, not inside it, so
@@ -19,7 +20,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { Files, Globe, ListTodo, Plug, Plus, SquareTerminal, X } from "lucide-react";
+import { CalendarClock, Files, Globe, ListTodo, Plug, Plus, SquareTerminal, X } from "lucide-react";
 
 import { useBackgroundTasksContext } from "@/features/inference";
 import type { AgentMap } from "@/features/chat/lib/agentMap";
@@ -40,12 +41,15 @@ import { AgentsTab, AgentTab } from "./AgentsTab";
 import { FilesTab, type FileActions } from "./FilesTab";
 import { EmptyTab, SMALL_BUTTON } from "./PanelParts";
 import { PlanTab } from "./PlanTab";
+import { ScheduleTab, type PanelSchedule } from "./ScheduleTab";
 import { UsedTab } from "./UsedTab";
 
-const TAB_IDS = ["agents", "tasks", "browser", "plan", "files", "used"] as const;
+/** Schedule is there only in a schedule's chat. */
+const TAB_IDS = ["schedule", "agents", "tasks", "browser", "plan", "files", "used"] as const;
 type TabId = (typeof TAB_IDS)[number];
 
 const TAB_ICONS: Record<TabId, ComponentType<{ className?: string; strokeWidth?: string | number }>> = {
+  schedule: CalendarClock,
   agents: AgentsIcon,
   tasks: SquareTerminal,
   browser: Globe,
@@ -61,6 +65,7 @@ const TAB_ICONS: Record<TabId, ComponentType<{ className?: string; strokeWidth?:
  */
 type Tabs = { open: TabId[]; shown: TabId | null; agentId: string | null; taskId: string | null };
 const NO_TABS: Tabs = { open: [], shown: null, agentId: null, taskId: null };
+const SCHEDULE_TAB: Tabs = { ...NO_TABS, open: ["schedule"], shown: "schedule" };
 
 /** A request to show the Agents tab: one background agent (its task), or the list. */
 export type AgentReview = { taskId: string | null };
@@ -68,6 +73,10 @@ export type AgentReview = { taskId: string | null };
 type ConversationPanelProps = {
   open: boolean;
   onClose: () => void;
+  /** False when it opened by itself: the focus stays where the user has it. */
+  takesFocus?: boolean;
+  /** The schedule whose run made this conversation. */
+  schedule?: PanelSchedule | null;
   /** Set to bring the Agents tab forward; `onReviewShown` clears it. */
   review: AgentReview | null;
   onReviewShown: () => void;
@@ -83,11 +92,18 @@ type ConversationPanelProps = {
   fileActions: FileActions;
 };
 
-export function ConversationPanel({ open, onClose, review, onReviewShown, ...content }: ConversationPanelProps) {
+export function ConversationPanel({
+  open,
+  onClose,
+  takesFocus = true,
+  review,
+  onReviewShown,
+  ...content
+}: ConversationPanelProps) {
   const { t } = useTranslation(["chat", "common"]);
   const isPhone = useIsMobile();
   const dock = useSideDock();
-  const [tabs, setTabs] = useState<Tabs>(NO_TABS);
+  const [tabs, setTabs] = useState<Tabs>(content.schedule ? SCHEDULE_TAB : NO_TABS);
   const [centre, setCentre] = useState<"agents" | "plan" | null>(null);
   const docked = dock?.canDock ?? false;
 
@@ -119,7 +135,12 @@ export function ConversationPanel({ open, onClose, review, onReviewShown, ...con
     <>
       {docked ? (
         open && dock?.host ? (
-          createPortal(<DockedPanel onClose={onClose}>{body}</DockedPanel>, dock.host)
+          createPortal(
+            <DockedPanel onClose={onClose} takesFocus={takesFocus}>
+              {body}
+            </DockedPanel>,
+            dock.host,
+          )
         ) : null
       ) : (
         <Sheet open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
@@ -156,14 +177,23 @@ export function ConversationPanel({ open, onClose, review, onReviewShown, ...con
   );
 }
 
-/** Docked beside the chat: a region that takes the focus when it opens and hands it back when it closes. */
-function DockedPanel({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+/** Docked beside the chat: a region that takes the focus when the user opens it and hands it back when it closes. */
+function DockedPanel({
+  onClose,
+  takesFocus,
+  children,
+}: {
+  onClose: () => void;
+  takesFocus: boolean;
+  children: ReactNode;
+}) {
   const { t } = useTranslation("chat");
   const ref = useRef<HTMLElement>(null);
+  const takesFocusRef = useRef(takesFocus);
   useEffect(() => {
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const node = ref.current;
-    node?.focus({ preventScroll: true });
+    if (takesFocusRef.current) node?.focus({ preventScroll: true });
     return () => {
       if (node?.contains(document.activeElement) && previous?.isConnected) previous.focus({ preventScroll: true });
     };
@@ -186,7 +216,7 @@ function DockedPanel({ onClose, children }: { onClose: () => void; children: Rea
   );
 }
 
-type PanelTabsProps = Omit<ConversationPanelProps, "open" | "onClose" | "review" | "onReviewShown"> & {
+type PanelTabsProps = Omit<ConversationPanelProps, "open" | "onClose" | "takesFocus" | "review" | "onReviewShown"> & {
   tabs: Tabs;
   onTabs: (tabs: Tabs) => void;
   onCentre: (panel: "agents" | "plan") => void;
@@ -196,6 +226,7 @@ type PanelTabsProps = Omit<ConversationPanelProps, "open" | "onClose" | "review"
 };
 
 function PanelTabs({
+  schedule,
   agentMap,
   plans,
   agentName,
@@ -273,6 +304,7 @@ function PanelTabs({
   const fileCount = files.outputs.length + files.uploads.length;
   const usedCount = used.sites.length + used.connectors.length + used.memories.length;
   const meta: Record<TabId, string | number | null> = {
+    schedule: null,
     agents: waiting.length
       ? t("panel.waitingCount", { count: waiting.length })
       : running.length ? t("panel.runningCount", { count: running.length }) : agents || null,
@@ -293,6 +325,7 @@ function PanelTabs({
   }, [shownName]);
 
   const views: Record<TabId, () => ReactNode> = {
+    schedule: () => (schedule ? <ScheduleTab schedule={schedule} onLeave={onLeave} /> : null),
     agents: () =>
       agent ? (
         <AgentTab
@@ -409,7 +442,7 @@ function PanelTabs({
           </div>
         ) : (
           <ul className="mx-auto my-auto w-full max-w-[300px]">
-            {TAB_IDS.map((id) => {
+            {TAB_IDS.filter((id) => id !== "schedule" || schedule).map((id) => {
               const Icon = TAB_ICONS[id];
               return (
                 <li key={id}>

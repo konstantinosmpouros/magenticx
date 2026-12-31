@@ -195,18 +195,13 @@ export function useBackgroundTasks({
         onConversationsChangedRef.current(frame.conversations, frame.run);
         return;
       }
-      if (
-        frame.type === "conversation" ||
-        frame.type === "conversation_removed" ||
-        frame.type === "conversation_groups"
-      ) {
-        onSidebarFrameRef.current?.(frame);
+      if (frame.type === "run_started") {
+        // From the queue: the `queue` frame published just before it already
+        // says what is left — a batch went out, later messages may wait.
+        onRunStartedRef.current(frame.run, { fromQueue: frame.fromQueue });
         return;
       }
-      // run_started from the queue: the `queue` frame published just before it
-      // already says what is left — a batch went out, later messages may wait.
-      const fromQueue = frame.fromQueue;
-      onRunStartedRef.current(frame.run, { fromQueue });
+      onSidebarFrameRef.current?.(frame);
     };
 
     hydrateRef.current = hydrate;

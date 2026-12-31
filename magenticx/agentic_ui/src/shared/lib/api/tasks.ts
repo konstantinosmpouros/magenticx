@@ -4,10 +4,17 @@
 import type {
   ScheduledTask,
   ScheduledTaskCreatePayload,
+  ScheduledTaskRun,
+  ScheduledTaskRunPage,
   ScheduledTaskUpdatePayload,
 } from "../types";
 import { requestJson, requestVoid } from "../http";
-import { WireObjectArraySchema, WireObjectSchema } from "../schemas";
+import {
+  ScheduledTaskRunPageSchema,
+  ScheduledTaskRunSchema,
+  WireObjectArraySchema,
+  WireObjectSchema,
+} from "../schemas";
 import { transformScheduledTask } from "../consts";
 import { SCHEDULED_TASKS_BASE_PATH } from "./paths";
 import { i18n } from "../i18n";
@@ -81,10 +88,36 @@ export async function updateScheduledTask(
   return transformScheduledTask(data);
 }
 
-export async function deleteScheduledTask(userId: string, taskId: string): Promise<void> {
-  await requestVoid(`${SCHEDULED_TASKS_BASE_PATH}/${userId}/${taskId}`, {
-    method: "DELETE",
+/** Run it now, by hand: its own times do not change. A 409 while its previous run goes. */
+export async function runScheduledTask(userId: string, taskId: string): Promise<ScheduledTaskRun> {
+  return requestJson(`${SCHEDULED_TASKS_BASE_PATH}/${userId}/${taskId}/run`, {
+    method: "POST",
     csrf: true,
-    fallbackMessage: i18n.t("common:errors.api.failedDeleteScheduledTask"),
+    schema: ScheduledTaskRunSchema,
+    fallbackMessage: i18n.t("common:errors.api.failedRunScheduledTask"),
   });
+}
+
+/** A page of its runs, newest first. */
+export async function listScheduledTaskRuns(
+  userId: string,
+  taskId: string,
+  { page, size }: { page: number; size: number },
+): Promise<ScheduledTaskRunPage> {
+  return requestJson(`${SCHEDULED_TASKS_BASE_PATH}/${userId}/${taskId}/runs?page=${page}&size=${size}`, {
+    schema: ScheduledTaskRunPageSchema,
+    fallbackMessage: i18n.t("common:errors.api.failedFetchScheduledTaskRuns"),
+  });
+}
+
+/** `withConversations` deletes the chats it made too, for good; without it they become ordinary ones. */
+export async function deleteScheduledTask(userId: string, taskId: string, withConversations = false): Promise<void> {
+  await requestVoid(
+    `${SCHEDULED_TASKS_BASE_PATH}/${userId}/${taskId}${withConversations ? "?with_conversations=true" : ""}`,
+    {
+      method: "DELETE",
+      csrf: true,
+      fallbackMessage: i18n.t("common:errors.api.failedDeleteScheduledTask"),
+    },
+  );
 }

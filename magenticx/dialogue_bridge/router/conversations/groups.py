@@ -13,6 +13,7 @@ from core.auth.session import AuthUser, require_csrf_protection
 from core.database import ConversationTable, get_db
 from core.logging import get_logger, set_context
 from core.security.rate_limit import conversation_groups_read_rate_limit, conversation_groups_write_rate_limit
+from engine.automation.scheduled_task_views import tell_schedules
 from engine.automation.workflows import get_workflow
 from engine.conversations.conversations import conversation_summaries_query
 from engine.conversations.groups import (
@@ -148,8 +149,9 @@ async def remove_group(
     ``withConversations`` the conversations are deleted too (409 while one is working)."""
     set_context(user_id=user_id)
     deleted = await delete_group(db, current_user.id, group_id, with_conversations=with_conversations)
-    for conversation_id in deleted:
-        await publish_row_removed(current_user.id, conversation_id)
+    for conversation in deleted:
+        await publish_row_removed(current_user.id, conversation.id)
+    await tell_schedules(db, *(conversation.scheduled_task_id for conversation in deleted))
     await tell_groups(db, current_user.id)
     if deleted:
         # Their agents-service state goes after the answer: there may be many of them.

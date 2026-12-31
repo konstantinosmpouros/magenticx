@@ -237,7 +237,7 @@ A user's own sections of the sidebar, between Pinned and Recent, for conversatio
 - **Deleting a group deletes nothing in it:** its conversations and workflows go back to Recent. With `withConversations` the conversations the sidebar shows in it are deleted for good, in the same transaction, and those nested under them; pinned and archived ones and workflows stay. `409`, with nothing deleted, while one of them is writing an answer. What the agents service holds of them goes after the answer (`drain_all_runtime_reaps`).
 - **Moving is not activity:** `updated_at` and `last_message_at` keep their values.
 - **Other screens.** A moved conversation is told as its row, and every other change as the whole list of groups (`{"type": "conversation_groups", "groups": […]}`), on the stream [their list already follows](inference-streaming.md#the-list-is-live-too).
-- **Older clients** (a mobile app from before groups) see no difference: `GET /v1/conversations/{user_id}` still has every unpinned conversation. A client that shows groups asks for `?ungrouped=true` and reads the grouped ones apart, so an old one is in its group before Recent gets that far.
+- **Older clients** (a mobile app from before groups) see no difference: `GET /v1/conversations/{user_id}` still has every unpinned conversation. A client that shows groups asks for `?ungrouped=true` and reads the grouped ones apart, so an old one is in its group before Recent gets that far. The ones a schedule made are left out of Recent the same way, with `?unscheduled=true` ([scheduled-tasks](scheduled-tasks.md#its-conversations-in-the-lists)).
 
 ### Unread
 

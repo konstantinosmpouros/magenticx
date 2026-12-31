@@ -4,6 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from datetime import datetime, timezone
 from core.settings import settings
 from schema.base import UTCDateTime
+from schema.conversations.conversations import ConversationSummary
 
 # Optional at import: croniter (third-party) and a working tz database may be
 # absent on a bare dev host. Guarded at module top so the module always loads;
@@ -184,11 +185,11 @@ class ScheduledTaskUpdate(BaseModel):
 
 
 class ScheduledTaskOut(BaseModel):
-    """A scheduled task as the frontend management panel sees it.
+    """A scheduled task as the UI sees it: on the Automations page and as a row among the chats.
 
-    ``liveStatus`` and ``lastRunConversationId`` are derived (the util sets them
-    after ``model_validate`` from a lookup of ``last_run_message_id``) — they are
-    not ORM columns, so they default to None when validated straight from a row.
+    The fields from ``lastRunMessageId`` down are not the row's own: they are about its
+    newest run that has a conversation (``engine.automation.scheduled_task_views``
+    sets them after ``model_validate``).
     """
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
@@ -209,7 +210,6 @@ class ScheduledTaskOut(BaseModel):
     nextRunAt: Optional[UTCDateTime] = Field(None, validation_alias="next_run_at")
     lastRunAt: Optional[UTCDateTime] = Field(None, validation_alias="last_run_at")
     lastRunStatus: Optional[str] = Field(None, validation_alias="last_run_status")
-    lastRunMessageId: Optional[str] = Field(None, validation_alias="last_run_message_id")
     lastError: Optional[str] = Field(None, validation_alias="last_error")
     runCount: int = Field(0, validation_alias="run_count")
     maxRuns: Optional[int] = Field(None, validation_alias="max_runs")
@@ -217,11 +217,45 @@ class ScheduledTaskOut(BaseModel):
     createdAt: UTCDateTime = Field(..., validation_alias="created_at")
     updatedAt: UTCDateTime = Field(..., validation_alias="updated_at")
 
-    # Derived, set by the util after model_validate (not ORM columns).
-    liveStatus: Optional[str] = None
+    lastRunMessageId: Optional[str] = None
     lastRunConversationId: Optional[str] = None
+    # That run's own state, as its message has it.
+    liveStatus: Optional[str] = None
+    isUnread: bool = False
+    # That run is paused on an approval.
+    isWaiting: bool = False
+    # Its place among the chats: the newest of made, last run, and that conversation's last use.
+    usedAt: UTCDateTime = Field(..., validation_alias="created_at")
+    # The conversations nested (`/btw`) under any of its own, oldest first.
+    nested: list[ConversationSummary] = Field(default_factory=list)
 
     @field_validator("scheduleSpec", mode="before")
     @classmethod
     def _coerce_spec(cls, value):
         return value if isinstance(value, dict) else {}
+
+
+class ScheduledTaskRunOut(BaseModel):
+    """One run of a schedule: a fire, or its user's "Run now"."""
+
+    id: str
+    taskId: str
+    # Both null when no answer could start.
+    conversationId: str | None
+    messageId: str | None
+    byHand: bool
+    startedAt: UTCDateTime
+    status: Literal["running", "waiting", "completed", "failed", "cancelled", "skipped"]
+    error: str | None
+
+
+class ScheduledTaskFrame(BaseModel):
+    """A schedule as it now is, for the person's other screens (``engine.inference.channel``)."""
+    type: Literal["scheduled_task"] = "scheduled_task"
+    task: ScheduledTaskOut
+
+
+class ScheduledTaskRemovedFrame(BaseModel):
+    """A schedule was deleted. Its conversations may be ordinary ones now."""
+    type: Literal["scheduled_task_removed"] = "scheduled_task_removed"
+    task_id: str

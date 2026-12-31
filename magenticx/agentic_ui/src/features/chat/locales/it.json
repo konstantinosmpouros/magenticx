@@ -18,6 +18,8 @@
     "empty": "Ancora nessuna conversazione",
     "recentEmpty": "Qui compaiono le altre tue chat.",
     "workflow": "Workflow",
+    "schedule": "Pianificazione",
+    "schedulePaused": "Pianificazione, in pausa",
     "automationsRunning": "{{count}} in esecuzione"
   },
   "accountMenu": {
@@ -1734,6 +1736,7 @@
     "openTab": "Apri un'altra scheda",
     "closeTab": "Chiudi {{name}}",
     "tab": {
+      "schedule": "Pianificazione",
       "agents": "Agenti",
       "tasks": "Attività in background",
       "browser": "Browser",

@@ -54,6 +54,7 @@ from engine.conversations.sources import (
 )
 from utils.http import encode_disposition
 from utils.citations import has_citation_markers
+from engine.automation.scheduled_task_views import schedule_of, tell_schedules
 from engine.conversations.live_rows import tell_screens
 from engine.inference.channel import publish_row_removed
 from engine.inference.chat_allows import take_back_tool
@@ -386,6 +387,7 @@ async def revokeConversationShare(
 async def getConvsSummary(
     user_id: str,
     ungrouped: bool = Query(False),
+    unscheduled: bool = Query(False),
     current_user: AuthUser = Depends(validate_userId),
     db: AsyncSession = Depends(get_db)
 ):
@@ -394,10 +396,13 @@ async def getConvsSummary(
     Use query params: ?page=1&size=50
 
     ``ungrouped=true`` leaves out the ones in the user's own groups, for a client
-    that lists those apart; without it nothing is missing from this list.
+    that lists those apart, and ``unscheduled=true`` the ones a schedule made; without
+    them nothing is missing from this list.
     """
     set_context(user_id=user_id)
-    page = await apaginate(db, conversation_summaries_query(user_id, grouped=False if ungrouped else None))
+    page = await apaginate(db, conversation_summaries_query(
+        user_id, grouped=False if ungrouped else None, unscheduled=unscheduled
+    ))
     logger.info("conversation_summary_list_fetched", "Conversation summary list fetched", total=page.total, page=page.page, size=page.size)
     return page
 
@@ -584,8 +589,11 @@ async def deleteConversation(
     set_context(user_id=user_id, conversation_id=conversation_id)
     # The agents service's threads and files go too (engine/conversations/runtime_reaps.py).
     agent_id = current_conv.agent_id
+    schedule_id = await schedule_of(db, current_conv)
     await delete_conversation(db, user_id, current_conv)
     await publish_row_removed(user_id, conversation_id)
+    # Its row leads to the run before now, or to none.
+    await tell_schedules(db, schedule_id)
     logger.info("conversation_deleted", "Conversation deleted", conversation_id=conversation_id, agent_id=agent_id)
     return
 

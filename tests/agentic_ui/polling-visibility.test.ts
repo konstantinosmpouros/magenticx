@@ -11,10 +11,9 @@ import type { ScheduledTask } from "@/shared/lib/types";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 
 /**
- * Background polling (plan 45, Phase 5): a hidden tab polls nothing and
- * catches up when it is shown again; a poll that brings nothing new keeps the
- * same array, so it re-renders nothing; and the workflow list reloads on a
- * tab return at most once per 30 s instead of on every return.
+ * Reads in the background (plan 45, Phase 5): the schedules are read once and
+ * then kept by the live frames; the workflow list reloads on a tab return at
+ * most once per 30 s instead of on every return.
  */
 
 const api = vi.hoisted(() => ({
@@ -26,17 +25,14 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("@/shared/lib/api", () => api);
 
-const ACTIVE_POLL_MS = 8000;
-const BACKGROUND_POLL_MS = 60000;
-
 let hidden = false;
 const setHidden = (value: boolean) => {
   hidden = value;
   document.dispatchEvent(new Event("visibilitychange"));
 };
 
-const task = (id: string, status = "active") =>
-  ({ id, name: `task ${id}`, status, schedule: "0 * * * *" }) as unknown as ScheduledTask;
+const task = (id: string) =>
+  ({ id, title: `task ${id}`, status: "active" }) as unknown as ScheduledTask;
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -47,7 +43,7 @@ beforeEach(() => {
     configurable: true,
     get: () => (hidden ? "hidden" : "visible"),
   });
-  // Fresh objects on every poll, as off the wire.
+  // Fresh objects on every read, as off the wire.
   api.listScheduledTasks.mockImplementation(async () => [task("t1"), task("t2")]);
   api.listWorkflows.mockResolvedValue([]);
 });
@@ -55,52 +51,24 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("useAutomations polling", () => {
-  it("polls nothing while the tab is hidden, and catches up when it is shown", async () => {
-    hidden = true;
-    renderHook(() => useAutomations({ userId: "u1", active: false }));
-    await act(async () => vi.advanceTimersByTimeAsync(BACKGROUND_POLL_MS * 3));
-    expect(api.listScheduledTasks).not.toHaveBeenCalled();
-
-    await act(async () => setHidden(false));
-    expect(api.listScheduledTasks).toHaveBeenCalledTimes(1);
-  });
-
-  it("stops polling when the tab is hidden mid-session, and does not double-poll on return", async () => {
-    renderHook(() => useAutomations({ userId: "u1", active: true }));
-    await act(async () => {});
-    expect(api.listScheduledTasks).toHaveBeenCalledTimes(1);
-
-    await act(async () => setHidden(true));
-    await act(async () => vi.advanceTimersByTimeAsync(ACTIVE_POLL_MS * 5));
-    expect(api.listScheduledTasks).toHaveBeenCalledTimes(1);
-
-    // Back after a missed tick: one catch-up poll, then the cadence resumes.
-    await act(async () => setHidden(false));
-    expect(api.listScheduledTasks).toHaveBeenCalledTimes(2);
-    await act(async () => vi.advanceTimersByTimeAsync(ACTIVE_POLL_MS));
-    expect(api.listScheduledTasks).toHaveBeenCalledTimes(3);
-
-    // A quick hide-and-show inside one interval polls nothing extra.
-    await act(async () => setHidden(true));
-    await act(async () => setHidden(false));
-    expect(api.listScheduledTasks).toHaveBeenCalledTimes(3);
-  });
-
-  it("keeps the same list when a poll brings nothing new, and swaps it when it does", async () => {
-    const { result } = renderHook(() => useAutomations({ userId: "u1", active: true }));
+describe("useAutomations", () => {
+  it("reads the schedules once and polls nothing: the live frames keep them current", async () => {
+    useWorkspaceStore.setState({ userId: "u1", scheduledTasks: null });
+    const { result } = renderHook(() => useAutomations({ userId: "u1" }));
+    expect(result.current.loading).toBe(true);
     await act(async () => {});
     const first = result.current.items;
     expect(first).toHaveLength(2);
+    expect(result.current.loading).toBe(false);
 
-    await act(async () => vi.advanceTimersByTimeAsync(ACTIVE_POLL_MS));
-    expect(api.listScheduledTasks).toHaveBeenCalledTimes(2);
+    await act(async () => vi.advanceTimersByTimeAsync(10 * 60_000));
+    await act(async () => setHidden(true));
+    await act(async () => setHidden(false));
+    expect(api.listScheduledTasks).toHaveBeenCalledTimes(1);
+
+    // A read that brings nothing new re-renders nothing.
+    await act(async () => result.current.refresh());
     expect(result.current.items).toBe(first);
-
-    api.listScheduledTasks.mockImplementation(async () => [task("t1", "paused"), task("t2")]);
-    await act(async () => vi.advanceTimersByTimeAsync(ACTIVE_POLL_MS));
-    expect(result.current.items).not.toBe(first);
-    expect(result.current.items[0].task).toMatchObject({ status: "paused" });
   });
 });
 

@@ -13,7 +13,7 @@ import type {
   ScheduleFormInitial,
   ScheduledTask,
   ScheduledTaskCreatePayload,
-  ScheduledTaskUpdatePayload,
+  ScheduleActions,
   Workflow,
   WorkflowAutomationItem,
   WorkflowRunTick,
@@ -51,7 +51,7 @@ import {
   automationItemId,
   automationKind,
 } from "@/features/automations/lib/kinds";
-import { scheduleName } from "@/features/automations/lib/rows";
+
 import { PRIMARY_BUTTON } from "@/features/automations/lib/styles";
 import { findTemplate } from "@/features/automations/lib/templates";
 import {
@@ -70,8 +70,8 @@ type AutomationsPageProps = {
   error?: string | null;
   agents: Agent[];
   onCreate: (payload: ScheduledTaskCreatePayload) => Promise<ScheduledTask>;
-  onUpdate: (taskId: string, payload: ScheduledTaskUpdatePayload) => Promise<ScheduledTask>;
-  onDelete: (taskId: string) => Promise<void>;
+  /** Run now, pause, edit and delete: their dialogs and toasts are the shell's (`useScheduleActions`). */
+  actions: ScheduleActions;
   onOpenResult: (conversationId: string, agentId?: string | null) => void;
   /** Re-fetch after a load error; the "Try again" button hides without it. */
   onRetry?: () => void;
@@ -124,10 +124,8 @@ type FormState =
   | { open: false }
   | {
       open: true;
-      mode: "create" | "edit";
       key: string;
       initial?: ScheduleFormInitial;
-      taskId?: string;
       /** The template it was filled from: the panel's "From template" line. */
       templateLabel?: string;
     };
@@ -200,8 +198,7 @@ export default function AutomationsPage({
   error,
   agents,
   onCreate,
-  onUpdate,
-  onDelete,
+  actions,
   onOpenResult,
   onRetry,
   createForAgentId = null,
@@ -242,15 +239,16 @@ export default function AutomationsPage({
   const [form, setForm] = React.useState<FormState>({ open: false });
   const [submitting, setSubmitting] = React.useState(false);
   const [submitError, setSubmitError] = React.useState<string | null>(null);
-  const [deleteTarget, setDeleteTarget] = React.useState<ScheduledTask | null>(null);
+
   const [highlightId, setHighlightId] = React.useState<string | null>(null);
   const [workflowDeleteTarget, setWorkflowDeleteTarget] = React.useState<Workflow | null>(null);
   const [draftDeleteTarget, setDraftDeleteTarget] = React.useState<Workflow | null>(null);
   // Rows animate their layout only after a user-made change (plan 45): a
   // filter, search, sort or area change opens the window here; the actions
-  // that reorder or remove a row call `armLayout`. A poll never does.
+  // that reorder or remove a row call `armLayout`, and a schedule that came or
+  // went opens it too. A schedule only changing never does.
   const { armed: layoutArmed, arm: armLayout } = useCardLayoutWindow(
-    `${area}|${filter}|${query}|${sort}`,
+    `${area}|${filter}|${query}|${sort}|${items.length}`,
   );
 
   // The just-created highlight is a moment, not a state.
@@ -262,13 +260,12 @@ export default function AutomationsPage({
 
   const openCreate = () => {
     setSubmitError(null);
-    setForm({ open: true, mode: "create", key: `create-${Date.now()}` });
+    setForm({ open: true, key: `create-${Date.now()}` });
   };
   const openTemplate = (template: AutomationTemplate) => {
     setSubmitError(null);
     setForm({
       open: true,
-      mode: "create",
       key: `tpl-${template.id}-${Date.now()}`,
       initial: templateInitial(template),
       templateLabel: template.label,
@@ -283,7 +280,6 @@ export default function AutomationsPage({
     setSubmitError(null);
     setForm({
       open: true,
-      mode: "create",
       key: `create-${createForAgentId}-${Date.now()}`,
       initial: known ? { agentId: createForAgentId } : undefined,
     });
@@ -302,16 +298,6 @@ export default function AutomationsPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [createFromTemplateId]);
 
-  const openEdit = (task: ScheduledTask) => {
-    setSubmitError(null);
-    setForm({
-      open: true,
-      mode: "edit",
-      key: `edit-${task.id}-${Date.now()}`,
-      initial: task,
-      taskId: task.id,
-    });
-  };
   const closeForm = () => setForm({ open: false });
 
   const handleSubmit = async (payload: ScheduledTaskCreatePayload) => {
@@ -319,17 +305,13 @@ export default function AutomationsPage({
     setSubmitting(true);
     setSubmitError(null);
     try {
-      if (form.mode === "edit" && form.taskId) {
-        await onUpdate(form.taskId, payload);
-      } else {
-        const created = await onCreate(payload);
-        armLayout();
-        // Land on the new row: make sure no filter or search hides it, then it
-        // scrolls itself into view and pulses.
-        setFilter("all");
-        setQuery("");
-        setHighlightId(automationItemId({ kind: "schedule", task: created }));
-      }
+      const created = await onCreate(payload);
+      armLayout();
+      // Land on the new row: make sure no filter or search hides it, then it
+      // scrolls itself into view and pulses.
+      setFilter("all");
+      setQuery("");
+      setHighlightId(automationItemId({ kind: "schedule", task: created }));
       closeForm();
     } catch (err) {
       // Keep the form and its inputs; say what went wrong above the actions.
@@ -339,28 +321,12 @@ export default function AutomationsPage({
     }
   };
 
-  const handleToggle = async (task: ScheduledTask) => {
-    const resume = task.status === "paused";
-    armLayout();
-    try {
-      await onUpdate(task.id, { status: resume ? "active" : "paused" });
-    } catch (err) {
-      toastError(
-        toast,
-        t(resume ? "toasts.resumeFailed" : "toasts.pauseFailed"),
-        err,
-      );
-    }
-  };
-
-  const confirmDelete = async () => {
-    if (!deleteTarget) return;
-    armLayout();
-    try {
-      await onDelete(deleteTarget.id);
-    } catch (err) {
-      toastError(toast, t("toasts.deleteScheduleFailed"), err);
-    }
+  const rowActions: ScheduleActions = {
+    ...actions,
+    togglePaused: (task) => {
+      armLayout();
+      return actions.togglePaused(task);
+    },
   };
 
   const workflowItems = React.useMemo<WorkflowAutomationItem[]>(
@@ -493,14 +459,11 @@ export default function AutomationsPage({
                 <ScheduleRow
                   key={id}
                   item={item}
-                  agents={agents}
                   now={now}
                   index={index}
                   reduceMotion={reduceMotion}
                   highlighted={highlightId === id}
-                  onToggle={handleToggle}
-                  onEdit={openEdit}
-                  onDelete={setDeleteTarget}
+                  actions={rowActions}
                   onOpenResult={onOpenResult}
                 />
               );
@@ -573,7 +536,7 @@ export default function AutomationsPage({
 
         <ScheduleDialog
           open={form.open}
-          mode={form.open ? form.mode : "create"}
+          mode="create"
           formKey={form.open ? form.key : "closed"}
           agents={agents}
           initial={form.open ? form.initial : undefined}
@@ -584,25 +547,6 @@ export default function AutomationsPage({
           onClose={closeForm}
         />
 
-        <ConfirmDialog
-          open={deleteTarget !== null}
-          onOpenChange={(open) => {
-            if (!open) setDeleteTarget(null);
-          }}
-          title={t("confirm.deleteSchedule.title")}
-          description={
-            <Trans
-              t={t}
-              i18nKey="confirm.deleteSchedule.body"
-              values={{
-                name: deleteTarget ? scheduleName(deleteTarget) : t("confirm.deleteSchedule.fallbackName"),
-              }}
-              components={{ name: <span className="font-medium text-foreground" /> }}
-            />
-          }
-          confirmLabel={t("confirm.deleteSchedule.confirm")}
-          onConfirm={confirmDelete}
-        />
 
         <ConfirmDialog
           open={workflowDeleteTarget !== null}

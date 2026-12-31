@@ -38,14 +38,18 @@
     "deleteScheduleFailed": "Impossible de supprimer le planning",
     "startWorkflowFailed": "Impossible de lancer le workflow",
     "deleteWorkflowFailed": "Impossible de supprimer le workflow",
-    "deleteDraftFailed": "Impossible de supprimer le brouillon"
+    "deleteDraftFailed": "Impossible de supprimer le brouillon",
+    "runFailed": "Impossible de lancer l’exécution",
+    "runBusy": "Sa dernière exécution est encore en cours, ou son chat est occupé."
   },
   "confirm": {
     "deleteSchedule": {
       "title": "Supprimer ce planning ?",
       "body": "<name>{{name}}</name> cesse de s’exécuter. Les conversations des exécutions précédentes restent dans vos chats.",
       "fallbackName": "Ce planning",
-      "confirm": "Supprimer le planning"
+      "confirm": "Supprimer le planning",
+      "bodyWithChats": "<name>{{name}}</name> cesse de s’exécuter. Si vous supprimez seulement le planning, ses chats restent avec vos autres chats. Si vous le supprimez avec ses chats, ils sont aussi supprimés définitivement.",
+      "withChats": "Supprimer avec ses chats"
     },
     "deleteWorkflow": {
       "title": "Supprimer ce workflow ?",
@@ -132,7 +136,8 @@
     "cancelled": "Annulé",
     "notRun": "Non exécuté",
     "notLive": "Pas encore en ligne",
-    "draft": "Brouillon · hors ligne"
+    "draft": "Brouillon · hors ligne",
+    "skipped": "Ignoré"
   },
   "runStrip": {
     "label": "Dernières exécutions : {{runs}}",
@@ -304,6 +309,34 @@
       "minutes": "Minutes",
       "hours": "Heures",
       "days": "Jours"
+    }
+  },
+  "schedule": {
+    "tab": "Planning",
+    "runs": "Exécutions",
+    "history": "Historique",
+    "details": "Détails",
+    "instructions": "Instructions",
+    "approvalMode": "{{mode}} : {{hint}}",
+    "on": "Oui",
+    "off": "Non",
+    "switch": "{{name}} s’exécute selon son horaire",
+    "nextToday": "Prochaine exécution aujourd’hui à {{time}}",
+    "nextTomorrow": "Prochaine exécution demain à {{time}}",
+    "nextOn": "Prochaine exécution {{day}} à {{time}}",
+    "today": "Aujourd’hui, {{time}}",
+    "yesterday": "Hier, {{time}}",
+    "onDay": "{{day}}, {{time}}",
+    "byHand": "À la main",
+    "showMore": "Afficher plus",
+    "runsFailed": "Impossible de charger les exécutions",
+    "noRuns": "Aucune exécution pour l’instant",
+    "noRunsText": "Après la première, il s’ouvre comme un chat normal.",
+    "noRunsHere": "Elles s’affichent ici dès qu’il s’est exécuté.",
+    "notFound": {
+      "title": "Planning introuvable",
+      "body": "Il a peut-être été supprimé, ou le lien est incorrect.",
+      "back": "Retour aux Automatisations"
     }
   }
 }

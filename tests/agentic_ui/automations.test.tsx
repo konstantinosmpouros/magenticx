@@ -3,7 +3,12 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
-import AutomationsPage from "@/features/automations/components/AutomationsPage";
+const updateScheduledTask = vi.hoisted(() => vi.fn());
+vi.mock("@/shared/lib/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/lib/api")>()),
+  updateScheduledTask,
+}));
+
 import {
   filterAutomations,
   filterWorkflowItems,
@@ -45,6 +50,7 @@ import type {
   WorkflowAutomationItem,
 } from "@/shared/lib/types";
 import { SidebarProvider } from "@/shared/ui/sidebar";
+import { AutomationsPageInShell } from "./scheduleFixture";
 import { r5Fields } from "./workflowFixture";
 
 /**
@@ -98,6 +104,10 @@ const task = (over: Partial<ScheduledTask> = {}): ScheduledTask => ({
   runCount: 0,
   createdAt: new Date(),
   updatedAt: new Date(),
+  isUnread: false,
+  isWaiting: false,
+  usedAt: new Date(),
+  nested: [],
   ...over,
 });
 
@@ -123,16 +133,16 @@ const workflowItem = (over: Partial<Workflow> = {}): WorkflowAutomationItem => (
   workflow: workflow(over),
 });
 
-function renderPage(props: Partial<React.ComponentProps<typeof AutomationsPage>> = {}) {
+function renderPage(props: Partial<React.ComponentProps<typeof AutomationsPageInShell>> = {}) {
   const handlers = {
     onCreate: vi.fn(async () => task({ id: "new" })),
-    onUpdate: vi.fn(async () => task()),
     onDelete: vi.fn(async () => {}),
     onOpenResult: vi.fn(),
   };
+  updateScheduledTask.mockReset().mockResolvedValue(task());
   render(
     <SidebarProvider>
-      <AutomationsPage
+      <AutomationsPageInShell
         items={[]}
         loading={false}
         error={null}
@@ -498,16 +508,16 @@ describe("AutomationsPage", () => {
   });
 
   it("pauses and resumes from the row's menu, and its chip says the state once", async () => {
-    const h = renderPage({ items: [item(), item({ id: "t2", title: "Evening", status: "paused" })] });
+    renderPage({ items: [item(), item({ id: "t2", title: "Evening", status: "paused" })] });
     const [, paused] = screen.getAllByTestId("automation-row");
     // "Paused" is said once: the chip, nowhere else on the row (plan 50: Pause lives in ⋯).
     expect(within(paused!).getAllByText(/paused/i)).toHaveLength(1);
     fireEvent.keyDown(screen.getByRole("button", { name: "More for Morning briefing" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Pause" }));
-    await waitFor(() => expect(h.onUpdate).toHaveBeenCalledWith("t1", { status: "paused" }));
+    await waitFor(() => expect(updateScheduledTask).toHaveBeenCalledWith("u1", "t1", { status: "paused" }));
     fireEvent.keyDown(screen.getByRole("button", { name: "More for Evening" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Resume" }));
-    await waitFor(() => expect(h.onUpdate).toHaveBeenCalledWith("t2", { status: "active" }));
+    await waitFor(() => expect(updateScheduledTask).toHaveBeenCalledWith("u1", "t2", { status: "active" }));
   });
 
   it("deletes from the row's menu, behind a confirm", async () => {
@@ -517,7 +527,7 @@ describe("AutomationsPage", () => {
     expect(h.onDelete).not.toHaveBeenCalled();
     expect(await screen.findByText("Delete this schedule?", undefined, { timeout: SLOW_UI_MS })).toBeInTheDocument();
     fireEvent.click(await screen.findByRole("button", { name: "Delete schedule" }));
-    await waitFor(() => expect(h.onDelete).toHaveBeenCalledWith("t1"));
+    await waitFor(() => expect(h.onDelete).toHaveBeenCalledWith(expect.objectContaining({ id: "t1" }), false));
   });
 
   it("validates the panel inline and creates a schedule with the same payload as before", async () => {

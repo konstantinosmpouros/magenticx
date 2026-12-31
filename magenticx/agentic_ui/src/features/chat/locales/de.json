@@ -18,6 +18,8 @@
     "empty": "Noch keine Unterhaltungen",
     "recentEmpty": "Deine übrigen Chats erscheinen hier.",
     "workflow": "Workflow",
+    "schedule": "Zeitplan",
+    "schedulePaused": "Zeitplan, pausiert",
     "automationsRunning": "{{count}} laufen"
   },
   "accountMenu": {
@@ -1654,6 +1656,7 @@
     "openTab": "Weiteren Tab öffnen",
     "closeTab": "{{name}} schließen",
     "tab": {
+      "schedule": "Zeitplan",
       "agents": "Agenten",
       "tasks": "Hintergrundaufgaben",
       "browser": "Browser",

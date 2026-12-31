@@ -2,11 +2,17 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import AutomationsPage from "@/features/automations/components/AutomationsPage";
+const updateScheduledTask = vi.hoisted(() => vi.fn());
+vi.mock("@/shared/lib/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/lib/api")>()),
+  updateScheduledTask,
+}));
+
 import { formatRunDay, timingFromInitial } from "@/features/automations/lib/timing";
 import { browserTimezone, toLocalInput } from "@/shared/lib/schedule";
 import type { Agent, ScheduledTask } from "@/shared/lib/types";
 import { SidebarProvider } from "@/shared/ui/sidebar";
+import { AutomationsPageInShell } from "./scheduleFixture";
 
 /**
  * The schedule panel's Timing step (the simple Repeats choice) and its frame.
@@ -41,27 +47,30 @@ const task = (over: Partial<ScheduledTask> = {}): ScheduledTask => ({
   runCount: 0,
   createdAt: new Date(),
   updatedAt: new Date(),
+  isUnread: false,
+  isWaiting: false,
+  usedAt: new Date(),
+  nested: [],
   ...over,
 });
 
 function renderPage(items: ScheduledTask[] = []) {
   const onCreate = vi.fn(async () => task({ id: "new" }));
-  const onUpdate = vi.fn(async () => task());
+  updateScheduledTask.mockReset().mockResolvedValue(task());
   render(
     <SidebarProvider>
-      <AutomationsPage
+      <AutomationsPageInShell
         items={items.map((t) => ({ kind: "schedule" as const, task: t }))}
         loading={false}
         error={null}
         agents={agents}
         onCreate={onCreate}
-        onUpdate={onUpdate}
         onDelete={vi.fn(async () => {})}
         onOpenResult={vi.fn()}
       />
     </SidebarProvider>,
   );
-  return { onCreate, onUpdate };
+  return { onCreate };
 }
 
 /** Open New schedule with the instruction and an approval mode filled in. */
@@ -223,24 +232,24 @@ describe("Timing: an existing schedule round-trips", () => {
   });
 
   it("a preset cron opens in its simple mode and saves unchanged", async () => {
-    const { onUpdate } = renderPage([task()]);
+    renderPage([task()]);
     fireEvent.click(screen.getByRole("button", { name: "Morning briefing" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByRole("radio", { name: "Weekdays" })).toHaveAttribute("aria-checked", "true");
     expect(within(dialog).getByLabelText("At")).toHaveTextContent("09:00");
     expect(within(dialog).getByText("Times in UTC")).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(onUpdate).toHaveBeenCalledWith("t1", saved("0 9 * * 1-5")));
+    await waitFor(() => expect(updateScheduledTask).toHaveBeenCalledWith("u1", "t1", saved("0 9 * * 1-5")));
   });
 
   it("a non-preset cron opens straight in cron mode and saves unchanged", async () => {
-    const { onUpdate } = renderPage([task({ scheduleSpec: { cron_expr: "0 9-17 * * *" } })]);
+    renderPage([task({ scheduleSpec: { cron_expr: "0 9-17 * * *" } })]);
     fireEvent.click(screen.getByRole("button", { name: "Morning briefing" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByLabelText("Cron expression")).toHaveValue("0 9-17 * * *");
     expect(within(dialog).getByRole("button", { name: "Back to simple" })).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(onUpdate).toHaveBeenCalledWith("t1", saved("0 9-17 * * *")));
+    await waitFor(() => expect(updateScheduledTask).toHaveBeenCalledWith("u1", "t1", saved("0 9-17 * * *")));
   });
 
   it("reads where each stored schedule opens", () => {

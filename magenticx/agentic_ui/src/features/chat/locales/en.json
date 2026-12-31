@@ -18,6 +18,8 @@
     "empty": "No conversations yet",
     "recentEmpty": "Your other chats show up here.",
     "workflow": "Workflow",
+    "schedule": "Schedule",
+    "schedulePaused": "Schedule, paused",
     "automationsRunning": "{{count}} running"
   },
   "accountMenu": {
@@ -1654,6 +1656,7 @@
     "openTab": "Open another tab",
     "closeTab": "Close {{name}}",
     "tab": {
+      "schedule": "Schedule",
       "agents": "Agents",
       "tasks": "Background tasks",
       "browser": "Browser",

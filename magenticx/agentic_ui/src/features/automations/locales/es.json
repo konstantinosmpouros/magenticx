@@ -38,14 +38,18 @@
     "deleteScheduleFailed": "No se pudo eliminar la programación",
     "startWorkflowFailed": "No se pudo iniciar el flujo de trabajo",
     "deleteWorkflowFailed": "No se pudo eliminar el flujo de trabajo",
-    "deleteDraftFailed": "No se pudo eliminar el borrador"
+    "deleteDraftFailed": "No se pudo eliminar el borrador",
+    "runFailed": "No se pudo iniciar la ejecución",
+    "runBusy": "Su última ejecución sigue en curso o su chat está ocupado."
   },
   "confirm": {
     "deleteSchedule": {
       "title": "¿Eliminar esta programación?",
       "body": "<name>{{name}}</name> dejará de ejecutarse. Las conversaciones de ejecuciones anteriores se quedan en tus chats.",
       "fallbackName": "Esta programación",
-      "confirm": "Eliminar programación"
+      "confirm": "Eliminar programación",
+      "bodyWithChats": "<name>{{name}}</name> dejará de ejecutarse. Si eliminas solo la programación, sus chats se quedan con tus otros chats. Si la eliminas con sus chats, también se eliminan para siempre.",
+      "withChats": "Eliminar con sus chats"
     },
     "deleteWorkflow": {
       "title": "¿Eliminar este flujo de trabajo?",
@@ -132,7 +136,8 @@
     "cancelled": "Cancelada",
     "notRun": "Sin ejecutar",
     "notLive": "Aún no publicado",
-    "draft": "Borrador · no publicado"
+    "draft": "Borrador · no publicado",
+    "skipped": "Omitida"
   },
   "runStrip": {
     "label": "Últimas ejecuciones: {{runs}}",
@@ -304,6 +309,34 @@
       "minutes": "Minutos",
       "hours": "Horas",
       "days": "Días"
+    }
+  },
+  "schedule": {
+    "tab": "Programación",
+    "runs": "Ejecuciones",
+    "history": "Historial",
+    "details": "Detalles",
+    "instructions": "Instrucciones",
+    "approvalMode": "{{mode}}: {{hint}}",
+    "on": "Sí",
+    "off": "No",
+    "switch": "{{name}} se ejecuta según su horario",
+    "nextToday": "Próxima ejecución hoy a las {{time}}",
+    "nextTomorrow": "Próxima ejecución mañana a las {{time}}",
+    "nextOn": "Próxima ejecución {{day}} a las {{time}}",
+    "today": "Hoy, {{time}}",
+    "yesterday": "Ayer, {{time}}",
+    "onDay": "{{day}}, {{time}}",
+    "byHand": "Manual",
+    "showMore": "Mostrar más",
+    "runsFailed": "No se pudieron cargar las ejecuciones",
+    "noRuns": "Aún no hay ejecuciones",
+    "noRunsText": "Después de la primera, se abre como un chat normal.",
+    "noRunsHere": "Aparecen aquí cuando se haya ejecutado.",
+    "notFound": {
+      "title": "Programación no encontrada",
+      "body": "Puede que se haya eliminado o que el enlace no sea correcto.",
+      "back": "Volver a Automatizaciones"
     }
   }
 }

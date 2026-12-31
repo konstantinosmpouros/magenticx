@@ -19,6 +19,7 @@ from core.database import (
     MessageTable,
     NotificationTable,
     PushDeviceTable,
+    ScheduledTaskTable,
     SessionLocal,
     UserPreferencesTable,
     WorkflowRunTable,
@@ -94,7 +95,7 @@ async def _again(row: NotificationTable, error: PushUnavailable) -> None:
 
 @dataclass(frozen=True, slots=True)
 class _Subject:
-    """The chat or the workflow a notification is about."""
+    """The chat, the workflow or the schedule a notification is about."""
 
     title: str
     #: Its latest word takes the place of the one before, on the phone.
@@ -114,6 +115,12 @@ async def _subject(row: NotificationTable) -> _Subject | None:
             if run is None:
                 return None
             return _Subject(title_of(run.workflow_name), run.workflow_id, {"workflowId": run.workflow_id})
+        if row.target_kind == "schedule":
+            task = await db.get(ScheduledTaskTable, row.target_id)
+            if task is None:
+                return None
+            # Without a name of its own: its instructions are the person's words.
+            return _Subject(title_of(task.title), task.id, {"scheduleId": task.id})
         chat = (
             await db.execute(
                 select(ConversationTable.id, ConversationTable.title, ConversationTable.is_private)
@@ -134,7 +141,6 @@ async def _subject(row: NotificationTable) -> _Subject | None:
     hidden = chat.is_private or chat.title == _preview(first_words)
     ids = {"conversationId": chat.id}
     if schedule_id:
-        # The app hides what is said of the chat in front, but never a schedule's.
         ids["scheduleId"] = schedule_id
     return _Subject(title_of(None if hidden else chat.title), chat.id, ids)
 
@@ -142,7 +148,7 @@ async def _subject(row: NotificationTable) -> _Subject | None:
 def _message(row: NotificationTable, subject: _Subject, language: str | None) -> PushMessage:
     return PushMessage(
         title=subject.title,
-        text=row.message or text_of(row.kind, row.failed, language, workflow=row.target_kind == "workflow"),
+        text=row.message or text_of(row.kind, row.failed, language, target_kind=row.target_kind),
         data={"kind": row.kind, "targetKind": row.target_kind, "targetId": row.target_id, **subject.ids},
         # What an agent says stays on the phone: "Your answer is ready", a moment later, must not take its place.
         # The chat's id comes first, so the app can clear the chat's notifications when it is opened.

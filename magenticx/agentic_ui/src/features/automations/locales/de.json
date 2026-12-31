@@ -38,14 +38,18 @@
     "deleteScheduleFailed": "Zeitplan konnte nicht gelöscht werden",
     "startWorkflowFailed": "Workflow konnte nicht gestartet werden",
     "deleteWorkflowFailed": "Workflow konnte nicht gelöscht werden",
-    "deleteDraftFailed": "Entwurf konnte nicht gelöscht werden"
+    "deleteDraftFailed": "Entwurf konnte nicht gelöscht werden",
+    "runFailed": "Ausführung konnte nicht gestartet werden",
+    "runBusy": "Die letzte Ausführung läuft noch, oder ihr Chat ist beschäftigt."
   },
   "confirm": {
     "deleteSchedule": {
       "title": "Diesen Zeitplan löschen?",
       "body": "<name>{{name}}</name> wird nicht mehr ausgeführt. Unterhaltungen aus früheren Ausführungen bleiben in deinen Chats.",
       "fallbackName": "Dieser Zeitplan",
-      "confirm": "Zeitplan löschen"
+      "confirm": "Zeitplan löschen",
+      "bodyWithChats": "<name>{{name}}</name> wird nicht mehr ausgeführt. Löschst du nur den Zeitplan, bleiben seine Chats bei deinen anderen Chats. Löschst du ihn mit seinen Chats, werden auch sie endgültig gelöscht.",
+      "withChats": "Mit Chats löschen"
     },
     "deleteWorkflow": {
       "title": "Diesen Workflow löschen?",
@@ -132,7 +136,8 @@
     "cancelled": "Abgebrochen",
     "notRun": "Nicht ausgeführt",
     "notLive": "Noch nicht live",
-    "draft": "Entwurf · nicht live"
+    "draft": "Entwurf · nicht live",
+    "skipped": "Übersprungen"
   },
   "runStrip": {
     "label": "Letzte Ausführungen: {{runs}}",
@@ -304,6 +309,34 @@
       "minutes": "Minuten",
       "hours": "Stunden",
       "days": "Tage"
+    }
+  },
+  "schedule": {
+    "tab": "Zeitplan",
+    "runs": "Ausführungen",
+    "history": "Verlauf",
+    "details": "Details",
+    "instructions": "Anweisungen",
+    "approvalMode": "{{mode}}: {{hint}}",
+    "on": "Ein",
+    "off": "Aus",
+    "switch": "{{name}} läuft nach Zeitplan",
+    "nextToday": "Nächste Ausführung heute um {{time}}",
+    "nextTomorrow": "Nächste Ausführung morgen um {{time}}",
+    "nextOn": "Nächste Ausführung {{day}} um {{time}}",
+    "today": "Heute, {{time}}",
+    "yesterday": "Gestern, {{time}}",
+    "onDay": "{{day}}, {{time}}",
+    "byHand": "Manuell",
+    "showMore": "Mehr anzeigen",
+    "runsFailed": "Ausführungen konnten nicht geladen werden",
+    "noRuns": "Noch keine Ausführungen",
+    "noRunsText": "Nach der ersten öffnet sich hier ein normaler Chat.",
+    "noRunsHere": "Sie erscheinen hier, sobald der Zeitplan gelaufen ist.",
+    "notFound": {
+      "title": "Zeitplan nicht gefunden",
+      "body": "Vielleicht wurde er gelöscht, oder der Link stimmt nicht.",
+      "back": "Zurück zu Automatisierungen"
     }
   }
 }

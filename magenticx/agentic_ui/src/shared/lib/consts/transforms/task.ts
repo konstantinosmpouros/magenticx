@@ -1,6 +1,7 @@
 import { APPROVAL_MODES, DEFAULT_APPROVAL_MODE } from "../approvalModes";
 import type { ScheduledTask } from "../../types/tasks";
 import { toDate } from "./base";
+import { transformConversationSummary } from "./conversation";
 
 // Transform a scheduled task from backend to frontend type.
 export const transformScheduledTask = (task: Record<string, any>): ScheduledTask => {
@@ -35,5 +36,9 @@ export const transformScheduledTask = (task: Record<string, any>): ScheduledTask
     updatedAt: toDate(task.updatedAt ?? task.updated_at),
     liveStatus: task.liveStatus ?? task.live_status ?? null,
     lastRunConversationId: task.lastRunConversationId ?? task.last_run_conversation_id ?? null,
+    isUnread: Boolean(task.isUnread),
+    isWaiting: Boolean(task.isWaiting),
+    usedAt: toDate(task.usedAt ?? lastRunAt ?? task.createdAt ?? task.created_at),
+    nested: (task.nested ?? []).map(transformConversationSummary),
   };
 };

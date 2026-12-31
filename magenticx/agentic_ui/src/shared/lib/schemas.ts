@@ -45,6 +45,21 @@ export const WireObjectSchema = z.record(z.string(), z.unknown());
 /** Where a conversation was left; null when it gets no recap. */
 export const RecapSchema = z.object({ recap: z.string().nullable() });
 export const WireObjectArraySchema = z.array(z.record(z.string(), z.unknown())).catch([]);
+/** One time a schedule ran, by itself or by hand. */
+export const ScheduledTaskRunSchema = z.object({
+  id: z.string(),
+  taskId: z.string(),
+  /** Null when no answer could start. */
+  conversationId: z.string().nullable(),
+  messageId: z.string().nullable(),
+  byHand: z.boolean(),
+  startedAt: z.string().transform((value) => new Date(value)),
+  /** A skipped one never started. */
+  status: z.enum(["running", "waiting", "completed", "failed", "cancelled", "skipped"]),
+  error: z.string().nullable(),
+});
+/** A page of a schedule's runs, and how many it has in all. */
+export const ScheduledTaskRunPageSchema = z.object({ items: z.array(ScheduledTaskRunSchema), total: z.number() });
 
 // A compaction request's reply (plan 34): the status, and the answer it was
 // recorded on — a raw message object, mapped by transformMessage.
@@ -2778,6 +2793,14 @@ export const toConversationChannelFrame = (raw: unknown) => {
   }
   if (frame.type === "conversation_groups" && Array.isArray(frame.groups)) {
     return { type: "conversation_groups" as const, groups: toConversationGroups(frame.groups) };
+  }
+  if (frame.type === "scheduled_task") {
+    const task = wfRecord(frame.task);
+    return typeof task.id === "string" && task.id ? { type: "scheduled_task" as const, task } : null;
+  }
+  if (frame.type === "scheduled_task_removed") {
+    const taskId = wfString(atField(frame, "task_id", "taskId"));
+    return taskId ? { type: "scheduled_task_removed" as const, taskId } : null;
   }
   return null;
 };

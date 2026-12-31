@@ -5,6 +5,7 @@
  *   /automations?view=workflows    …its Workflows area (`?view=schedules` is the default)
  *   /automations?agent=<id>        …with the create form open on that agent ("Schedule it")
  *   /automations?template=<id>     …with the create form filled in from that template
+ *   /schedules/<id>                a schedule before its first chat; then it opens that chat
  *   /tasks                         the old Schedules URL: redirects here, query kept
  *                                  (kept one release for bookmarks, then removed)
  *
@@ -14,6 +15,7 @@
 import type { AutomationsArea } from "@/shared/lib/types";
 
 export const AUTOMATIONS_PATH = "/automations";
+export const SCHEDULES_PATH = "/schedules";
 /** The pre-Automations URL; only the redirect route uses it. */
 export const LEGACY_TASKS_PATH = "/tasks";
 
@@ -35,6 +37,16 @@ export const automationsAreaPath = (area: AutomationsArea): string =>
 /** Whether a pathname is the Automations page or one of its sub-routes. */
 export const isAutomationsPath = (pathname: string): boolean =>
   pathname === AUTOMATIONS_PATH || pathname.startsWith(`${AUTOMATIONS_PATH}/`);
+
+/** A schedule's own page. */
+export const schedulePath = (scheduleId: string): string => `${SCHEDULES_PATH}/${encodeURIComponent(scheduleId)}`;
+
+/** Whether a pathname is a schedule's page. */
+export const isSchedulePath = (pathname: string): boolean => pathname.startsWith(`${SCHEDULES_PATH}/`);
+
+/** The schedule a pathname names. */
+export const scheduleIdFromPath = (pathname: string): string | null =>
+  isSchedulePath(pathname) ? decodeURIComponent(pathname.slice(SCHEDULES_PATH.length + 1).split("/")[0]) || null : null;
 
 /** The Automations page with the create form open on an agent. */
 export const automationsForAgentPath = (agentId: string): string =>

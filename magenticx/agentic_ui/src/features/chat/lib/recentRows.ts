@@ -11,9 +11,9 @@ import type { ConversationSummary, Workflow } from "@/shared/lib/types";
  * load. The moment only moves back, so nothing that showed goes away again.
  */
 
-/** A conversation in Recent: not pinned, in no group, and not nested under another. */
+/** A conversation in Recent: not pinned, in no group, not nested under another and not a schedule's (those are under its row). */
 export const isRecent = (row: ConversationSummary): boolean =>
-  !row.isPinned && !row.groupId && !row.nestedParentId;
+  !row.isPinned && !row.groupId && !row.nestedParentId && !row.scheduledTaskId;
 
 /** When a conversation was last used, in ms: what the lists are ordered by. */
 export const usedAt = (row: ConversationSummary): number => Date.parse(row.updated_at) || 0;

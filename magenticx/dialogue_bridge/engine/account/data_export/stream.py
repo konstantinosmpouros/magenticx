@@ -18,6 +18,7 @@ from sqlalchemy import select
 from core.database import (
     ConversationReportTable,
     ConversationShareTable,
+    ScheduledTaskRunTable,
     ScheduledTaskTable,
     SessionLocal,
     UserAgentToolPrefTable,
@@ -39,6 +40,7 @@ from engine.account.data_export.columns import (
     _PROFILE,
     _REPORTS,
     _SHARES,
+    _TASK_RUNS,
     _TASKS,
     _TOOL_PREFS,
 )
@@ -211,6 +213,9 @@ async def stream_export(user_id: str, *, include_attachments: bool, claim: Expor
             _ndjson(zs, em, "scheduled_tasks.ndjson",
                     _pages(_by_id(select(*_TASKS).where(ScheduledTaskTable.user_id == user_id),
                                   ScheduledTaskTable.id), lambda r: (r["id"],))),
+            _ndjson(zs, em, "scheduled_task_runs.ndjson",
+                    _pages(_by_id(select(*_TASK_RUNS).where(ScheduledTaskRunTable.user_id == user_id),
+                                  ScheduledTaskRunTable.id), lambda r: (r["id"],))),
             _ndjson(zs, em, "schedule_fires.ndjson", _schedule_fire_rows(user_id)),
             _ndjson(zs, em, "workflows/schedules.ndjson", _workflow_schedule_rows(user_id)),
             _ndjson(zs, em, "workflows/groups.ndjson", _grouped_workflow_rows(user_id)),

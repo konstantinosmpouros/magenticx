@@ -10,6 +10,7 @@
  */
 
 export const loadAutomationsView = () => import("@/pages/AutomationsView");
+export const loadScheduleView = () => import("@/pages/ScheduleView");
 export const loadArtifactsView = () => import("@/pages/ArtifactsView");
 export const loadPluginsView = () => import("@/pages/PluginsView");
 export const loadWorkflowView = () => import("@/pages/WorkflowView");
@@ -43,6 +44,7 @@ const PREFETCH_ORDER = [
   loadAgentsView,
   loadAgentsGallery,
   loadAutomationsView,
+  loadScheduleView,
   loadArtifactsView,
   loadPluginsView,
   loadAgentPage,

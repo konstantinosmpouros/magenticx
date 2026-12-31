@@ -31,6 +31,9 @@ erDiagram
     conversation_groups |o--o{ conversations : "holds (SET NULL)"
     conversation_groups ||--o{ conversation_group_workflows : "holds"
     users ||--o{ schedule_fires : "fires (task or workflow schedule)"
+    scheduled_tasks ||--o{ scheduled_task_runs : "ran"
+    messages |o--o| scheduled_task_runs : "answer of"
+    scheduled_tasks |o--o{ conversations : "made (SET NULL)"
     agents ||--o{ conversations : "used by"
     conversations ||--o{ messages : "contains"
     conversations ||--o{ conversation_tasks : "mirrors tasks of"
@@ -103,6 +106,7 @@ erDiagram
         string forked_message_id FK
         string nested_parent_id FK
         string nested_message_id FK
+        string scheduled_task_id FK
         string active_assistant_message_id FK
         string agent_name
         string title
@@ -268,6 +272,17 @@ erDiagram
         string source_workflow_id
         string on
         bool enabled
+    }
+
+    scheduled_task_runs {
+        string id PK
+        string task_id FK
+        string user_id FK
+        string message_id FK
+        boolean by_hand
+        string outcome
+        text error
+        datetime created_at
     }
 
     schedule_fires {
@@ -485,6 +500,7 @@ The top-level container for a message thread. A conversation belongs to one user
 | `nested_message_id` | `String` | Yes | `NULL` | FK → `messages.id` SET NULL, INDEXED — the parent's message it was opened at: the agent knows the parent up to there. Migration `0095` |
 | `started_by_message_id` | `String` | Yes | `NULL` | FK → `messages.id` SET NULL, INDEXED — the answer whose agent started this conversation (`start_conversation`, plan 57). Migration `0098`. See [conversation-management § A conversation the agent starts](../flows/conversation-management.md#a-conversation-the-agent-starts) |
 | `start_result_at` | `DateTime` | Yes | `NULL` | When its result went back to that agent; it goes back once. Migration `0098` |
+| `scheduled_task_id` | `String` | Yes | `NULL` | FK → `scheduled_tasks.id` SET NULL, INDEXED — the schedule whose run made it; `NULL` for any other, a fork and a nested one included. Migration `0108`. See [scheduled-tasks](../flows/scheduled-tasks.md#its-conversations-in-the-lists) |
 | `active_assistant_message_id` | `String` | Yes | `NULL` | FK → `messages.id` SET NULL, INDEXED — points at the AI message that is currently being streamed; `post_update=True` to avoid the circular insert ordering with `messages` |
 | `agent_name` | `String` | Yes | `NULL` | Denormalized agent name at conversation creation time (survives agent renames) |
 | `title` | `String` | Yes | `NULL` | Auto-generated or user-set title; max 200 characters |
@@ -563,7 +579,7 @@ Every chat turn — both user and AI — is a row in this table. The `parent_mes
 | `streaming_started_at` | `DateTime` | Yes | `NULL` | Run creation timestamp; sorts the run list endpoint. Exposed as `MessageOut.startedAt` (the chat's "Worked for …" row); copied by forks and share continuation |
 | `streaming_completed_at` | `DateTime` | Yes | `NULL` | Set on terminal status transition. Exposed as `MessageOut.completedAt`; copied by forks and share continuation |
 | `streaming_cancel_requested_at` | `DateTime` | Yes | `NULL` | Set when the client requests cancellation |
-| `scheduled_task_id` | `String` | Yes | `NULL` | FK → `scheduled_tasks.id` SET NULL, INDEXED — set on AI run messages produced by a scheduled-task fire; the durable "this run came from task X" tag. SET NULL so deleting a task never deletes the runs it produced. Migration `0009`. |
+| `scheduled_task_id` | `String` | Yes | `NULL` | FK → `scheduled_tasks.id` SET NULL, INDEXED — set on AI run messages produced by a scheduled-task fire; the durable "this run came from task X" tag (the answer to a run's background result has it too, so it is no list of runs: that is [`scheduled_task_runs`](#scheduled_task_runs)). SET NULL so deleting a task never deletes the runs it produced. Migration `0009`. |
 | `embedding_checked_at` | `DateTime` | Yes | `NULL` | When the embedding sweeper looked at the message — embedded, or found not embeddable (private, empty, error, failed run). `NULL` = still queued: also a message whose owner has no embedding model yet (or whose provider is off or broken), and one reset because the owner chose another model. Bookkeeping, set without touching `updated_at`. Migration `0031`; see [conversation-embeddings](../flows/conversation-embeddings.md) |
 | `created_at` | `DateTime` | No | `func.now()` | — |
 | `updated_at` | `DateTime` | No | `func.now()` | `onupdate=func.now()` |
@@ -762,8 +778,8 @@ What is to be told and what was (migration `0092`): an outbox, written in the tr
 | `user_id` | `String` | No | FK → `users.id` CASCADE, INDEXED |
 | `kind` | `String` | No | CHECK `needs_you` / `automation` / `answer` / `from_agent` (`automation`: a workflow's run ended; `from_agent`: an agent's own message, migration `0105`) |
 | `failed` | `Boolean` | No | It ended badly: another sentence |
-| `target_kind`, `target_id` | `String` | No | What it is about: `run`, `task` or `workflow`, and its id |
-| `conversation_id` | `String` | Yes | Where the tap leads |
+| `target_kind`, `target_id` | `String` | No | What it is about: `run`, `task`, `workflow` or `schedule` (one that could not start), and its id |
+| `conversation_id` | `String` | Yes | Where the tap leads; `NULL` for a workflow or a schedule that could not start |
 | `dedup_key` | `String` | No | UNIQUE: an event is told once |
 | `status` | `String` | No | CHECK `pending` / `sent` / `dropped` / `failed` |
 | `send_after` | `DateTime` | No | Due time, and the lease of whoever took it. Partial index `ix_notifications_due` on pending rows |
@@ -855,7 +871,7 @@ A shareable link to a conversation snapshot. The `snapshot_json` column contains
 
 ### `scheduled_tasks`
 
-A user-owned recurring or one-off agent job the bridge's in-process scheduler fires headlessly. A fire reuses the normal inference pipeline (`start_inference_flow` + `inference_run_manager.launch`), so its result is an ordinary AI `messages` row tagged with `scheduled_task_id` — there is no separate result store. The columns here describe the *schedule* (cadence, target, lifecycle); a run's own lifecycle stays on its message's `streaming_*` columns. Added in migration `0009`. (The original `enabled_tools` snapshot column was dropped in `0016_retire_enabled_tools` — a fire resolves the agent's own tools, it no longer freezes a tool list.)
+A user-owned recurring or one-off agent job the bridge's in-process scheduler fires headlessly. A fire reuses the normal inference pipeline (`start_inference_flow` + `inference_run_manager.launch`), so its result is an ordinary AI `messages` row tagged with `scheduled_task_id` — there is no separate result store; [`scheduled_task_runs`](#scheduled_task_runs) lists the runs. The columns here describe the *schedule* (cadence, target, lifecycle); a run's own lifecycle stays on its message's `streaming_*` columns. Added in migration `0009`. (The original `enabled_tools` snapshot column was dropped in `0016_retire_enabled_tools` — a fire resolves the agent's own tools, it no longer freezes a tool list.)
 
 | Column | Type | Null | Default | Notes |
 | --- | --- | --- | --- | --- |
@@ -875,17 +891,36 @@ A user-owned recurring or one-off agent job the bridge's in-process scheduler fi
 | `timezone` | `String` | Yes | `NULL` | IANA tz for cron; stored `next_run_at` stays naive-UTC |
 | `status` | `String` | No | `active` | Schedule lifecycle: `active` \| `paused` \| `completed` \| `failed` (distinct from a run's `streaming_status`) |
 | `next_run_at` | `DateTime` | Yes | `NULL` | INDEXED (partial, `status='active'`) — the scheduler's poll target |
-| `last_run_at` | `DateTime` | Yes | `NULL` | When the most recent fire was dispatched |
-| `last_run_status` | `String` | Yes | `NULL` | Coarse fire outcome (`running`/`skipped`/`failed`); the authoritative live status is derived from `last_run_message_id`'s `streaming_status` |
-| `last_run_message_id` | `String` | Yes | `NULL` | The AI message the latest fire produced (plain String, **not** an FK — an FK here would close a `messages`→`scheduled_tasks`→`conversations`→`messages` cycle) |
-| `last_error` | `Text` | Yes | `NULL` | Reason for a fire that produced no message (agent gone, bound-conv deleted, watchdog timeout, busy-skip) |
-| `run_count` | `Integer` | No | `0` | Fires attempted |
+| `last_run_at` | `DateTime` | Yes | `NULL` | When the most recent fire was dispatched, or it was run by hand |
+| `last_run_status` | `String` | Yes | `NULL` | Coarse outcome of the last run (`running`/`skipped`/`failed`); how a started one goes is its message's `streaming_status` |
+| `last_run_message_id` | `String` | Yes | `NULL` | The AI message the latest run produced (plain String, **not** an FK — an FK here would close a `messages`→`scheduled_tasks`→`conversations`→`messages` cycle) |
+| `last_error` | `Text` | Yes | `NULL` | Reason for a run that produced no message (agent gone, bound-conv deleted, watchdog timeout, busy-skip) |
+| `run_count` | `Integer` | No | `0` | Fires attempted; a run by hand is not one |
 | `max_runs` | `Integer` | Yes | `NULL` | Optional cap (then `status=completed`) |
 | `expires_at` | `DateTime` | Yes | `NULL` | Optional end of recurrence |
 | `created_at` | `DateTime` | No | `func.now()` | — |
 | `updated_at` | `DateTime` | No | `func.now()` | `onupdate=func.now()` |
 
 **Single-fire safety.** Due tasks are claimed with `SELECT ... FOR UPDATE SKIP LOCKED` and their `next_run_at` advanced + committed *before* the fire, so the `order: start-first` deploy overlap (two bridge containers for ~30s) can never double-fire a task, and the row lock is never held across the agent call.
+
+---
+
+### `scheduled_task_runs`
+
+One run of a scheduled task: a fire, or its user's "Run now". The history the UI shows; `schedule_fires` knows only fires and is pruned. Added in migration `0108`, which filled it from the tagged answers there were. See [scheduled-tasks](../flows/scheduled-tasks.md#run-now).
+
+| Column | Type | Null | Default | Notes |
+| --- | --- | --- | --- | --- |
+| `id` | `String` | No | `gen_uuid()` | PK |
+| `task_id` | `String` | No | — | FK → `scheduled_tasks.id` CASCADE |
+| `user_id` | `String` | No | — | FK → `users.id` CASCADE, INDEXED |
+| `message_id` | `String` | Yes | `NULL` | FK → `messages.id` CASCADE, UNIQUE — the answer it made, whose `streaming_status` says how it went; `NULL` when none could start. The run goes with its conversation |
+| `by_hand` | `Boolean` | No | `false` | "Run now" |
+| `outcome` | `String` | No | — | `started` \| `skipped` (something was still going) \| `failed` (it could not start, or the watchdog stopped it) (CHECK `ck_scheduled_task_runs_outcome`) |
+| `error` | `Text` | Yes | `NULL` | Why it did not start, or was stopped |
+| `created_at` | `DateTime` | No | `func.now()` | When it ran |
+
+Index `ix_scheduled_task_runs_task_created (task_id, created_at)`: a task's history newest first, and its newest run that has a conversation.
 
 ---
 
@@ -1374,6 +1409,7 @@ One "delete my account" request (plan 32): the purge's state machine **and** the
 | --- | --- | --- |
 | `uq_user_preferences_user_id` | `user_preferences` | `user_id` |
 | `uq_conversation_reports_conversation_id` | `conversation_reports` | `conversation_id` |
+| `uq_scheduled_task_runs_message` | `scheduled_task_runs` | `message_id` — an answer is one run at most (migration `0108`) |
 | `uq_schedule_fires_slot` | `schedule_fires` | `kind, schedule_id, scheduled_for` — one fire per schedule slot (migration `0056`) |
 | `uq_user_secrets_user_purpose` | `user_secrets` | `user_id, purpose` — one secret per purpose per user (migration `0057`) |
 | `uq_users_oidc_issuer_subject` | `users` | `oidc_issuer, oidc_subject` — one account per identity (a unique index, migration `0085`). Postgres treats `NULL`s as distinct; the legacy issuer-less rows stay unique because `oidc_subject` was unique until `0085`, and every new row carries its issuer |
@@ -1422,6 +1458,7 @@ One "delete my account" request (plan 32): the purge's state machine **and** the
 | `conversations.nested_message_id` | `messages.id` | SET NULL |
 | `conversations.group_id` | `conversation_groups.id` | SET NULL — deleting a group deletes nothing in it |
 | `conversations.started_by_message_id` | `messages.id` | SET NULL |
+| `conversations.scheduled_task_id` | `scheduled_tasks.id` | SET NULL — deleting a schedule makes its conversations ordinary ones |
 | `conversations.active_assistant_message_id` | `messages.id` | SET NULL |
 | `messages.conversation_id` | `conversations.id` | CASCADE |
 | `messages.parent_message_id` | `messages.id` | SET NULL |
@@ -1457,6 +1494,7 @@ One "delete my account" request (plan 32): the purge's state machine **and** the
 | `account_deletions.user_id` | `users.id` | SET NULL — the deletion record outlives the user it deleted |
 | `scheduled_tasks.agent_id` | `agents.id` | SET NULL |
 | `scheduled_tasks.conversation_id` | `conversations.id` | SET NULL |
+| `scheduled_task_runs.task_id` / `.message_id` / `.user_id` | `scheduled_tasks.id` / `messages.id` / `users.id` | CASCADE (the purge also deletes them explicitly) |
 | `workflow_runs.user_id` | `users.id` | CASCADE (the purge also deletes runs and events explicitly) |
 | `workflow_run_events.run_id` | `workflow_runs.id` | CASCADE (deletes are explicit, events first) |
 | `workflow_schedules.user_id` / `workflow_triggers.user_id` | `users.id` | CASCADE (the purge also deletes them explicitly) |

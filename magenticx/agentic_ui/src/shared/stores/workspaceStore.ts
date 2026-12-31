@@ -8,6 +8,7 @@ import type {
   ConversationGroup,
   ConversationSummary,
   PendingDeletion,
+  ScheduledTask,
   UserPreferences,
   UserProfile,
   UserSkill,
@@ -71,6 +72,8 @@ type WorkspaceState = {
   conversationsLoading: boolean;
   /** The user's own groups, in order; null until they are read. */
   conversationGroups: ConversationGroup[] | null;
+  /** The user's schedules, the one list every screen shows; null until they are read. */
+  scheduledTasks: ScheduledTask[] | null;
   /** How far back Recent is loaded, in ms (0: all of it); null before a page has said (`recentRows.ts`). */
   convLoadedTo: number | null;
   convIsLoadingMore: boolean;
@@ -112,6 +115,7 @@ type WorkspaceState = {
   setConversationsLoading: (v: SetStateArg<boolean>) => void;
   /** The groups, and with them the conversations of a group that is gone: those are in none. */
   setConversationGroups: (v: SetStateArg<ConversationGroup[] | null>) => void;
+  setScheduledTasks: (v: SetStateArg<ScheduledTask[] | null>) => void;
   setConvLoadedTo: (v: SetStateArg<number | null>) => void;
   setConvIsLoadingMore: (v: SetStateArg<boolean>) => void;
   setStarterSuggestions: (v: SetStateArg<string[]>) => void;
@@ -149,6 +153,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   conversations: [],
   conversationsLoading: false,
   conversationGroups: null,
+  scheduledTasks: null,
   convLoadedTo: null,
   convIsLoadingMore: false,
 
@@ -188,6 +193,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
       conversations: [],
       conversationsLoading: false,
       conversationGroups: null,
+      scheduledTasks: null,
       convLoadedTo: null,
       convIsLoadingMore: false,
       starterSuggestions: [],
@@ -230,6 +236,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
         conversations: s.conversations.map((row) => (isGone(row) ? { ...row, groupId: null } : row)),
       };
     }),
+  setScheduledTasks: (v) => set((s) => ({ scheduledTasks: resolve(v, s.scheduledTasks) })),
   setConvLoadedTo: (v) => set((s) => ({ convLoadedTo: resolve(v, s.convLoadedTo) })),
   setConvIsLoadingMore: (v) => set((s) => ({ convIsLoadingMore: resolve(v, s.convIsLoadingMore) })),
   setStarterSuggestions: (v) =>

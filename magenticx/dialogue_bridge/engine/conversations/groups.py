@@ -79,16 +79,18 @@ async def rename_group(db: AsyncSession, user_id: str, group_id: str, name: str)
     await db.commit()
 
 
-async def delete_group(db: AsyncSession, user_id: str, group_id: str, *, with_conversations: bool = False) -> list[str]:
+async def delete_group(
+    db: AsyncSession, user_id: str, group_id: str, *, with_conversations: bool = False
+) -> list[ConversationTable]:
     """Delete a group; what is left of it, conversations (archived ones too) and workflows, is in none after it.
 
     ``with_conversations`` deletes the conversations the sidebar shows in it, for
-    good, and returns their ids: not a pinned or an archived one, which the user
+    good, and returns them: not a pinned or an archived one, which the user
     does not see there. ``409``, with nothing deleted, while one of them is
     writing an answer. The caller drains the reaps.
     """
     group = await _own_group(db, user_id, group_id)
-    deleted: list[str] = []
+    shown: list[ConversationTable] = []
     if with_conversations:
         shown = list(await db.scalars(
             select(ConversationTable)
@@ -100,8 +102,7 @@ async def delete_group(db: AsyncSession, user_id: str, group_id: str, *, with_co
             )
             .with_for_update()
         ))
-        deleted = [conversation.id for conversation in shown]
-        if await _is_answering(db, deleted):
+        if await is_answering(db, [conversation.id for conversation in shown]):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="A chat in this group is still working. Wait for it to finish, or stop it first.",
@@ -119,7 +120,7 @@ async def delete_group(db: AsyncSession, user_id: str, group_id: str, *, with_co
     )
     await db.delete(group)
     await db.commit()
-    return deleted
+    return shown
 
 
 async def order_groups(db: AsyncSession, user_id: str, group_ids: list[str]) -> None:
@@ -206,7 +207,7 @@ async def _in_order(db: AsyncSession, user_id: str) -> list[ConversationGroupTab
     )
 
 
-async def _is_answering(db: AsyncSession, conversation_ids: list[str]) -> bool:
+async def is_answering(db: AsyncSession, conversation_ids: list[str]) -> bool:
     """Whether an answer is being written in one of these, or in one nested under them."""
     return bool(await db.scalar(select(
         exists().where(

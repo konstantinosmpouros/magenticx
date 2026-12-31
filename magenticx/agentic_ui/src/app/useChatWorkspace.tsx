@@ -120,7 +120,8 @@ import { getAgents, getSuggestions, warmMcpSessions } from "@/shared/lib/api";
 import ChatBody from "@/features/chat/components/ChatBody";
 import VoiceModeBody from "@/features/voice/components/VoiceModeBody";
 import { useAutomations } from "@/features/automations/hooks/useAutomations";
-import { isAutomationsPath } from "@/features/automations/lib/routes";
+import { useScheduleActions } from "@/features/automations/hooks/useScheduleActions";
+import { AUTOMATIONS_PATH, isAutomationsPath, isSchedulePath, scheduleIdFromPath } from "@/features/automations/lib/routes";
 import { useWorkflows } from "@/features/workflows/hooks/useWorkflows";
 import { isWorkflowsPath } from "@/features/workflows/lib/routes";
 import { useAccountDeletionReauthReturn } from "@/features/settings/hooks/useAccountDeletionReauthReturn";
@@ -331,12 +332,12 @@ export function useChatWorkspace({
   //   "/"               → empty new-chat state
   //   "/c/:id"          → that conversation
   //   "/automations"    → the Automations page ("/tasks" redirects there)
+  //   "/schedules/:id"  → a schedule none of whose runs has a chat yet
   //   "/agents…"        → the Agents pages (gallery, an agent, the builder)
   //   "/workflows/…"    → a workflow's view (its latest run, or one run)
   //   "/artifacts"      → the Artifacts page (every file, across conversations)
   //   "/plugins"        → the Plugins page (connectors, skills)
-  // conversationId is undefined on "/", "/automations", "/agents…", "/workflows/…",
-  // "/artifacts" and "/plugins".
+  // conversationId is undefined on "/" and on every page.
   const { conversationId } = useParams();
   const location = useLocation();
   const isAutomationsRoute = isAutomationsPath(location.pathname);
@@ -344,10 +345,15 @@ export function useChatWorkspace({
   const isWorkflowsRoute = isWorkflowsPath(location.pathname);
   const isArtifactsRoute = isArtifactsPath(location.pathname);
   const isPluginsRoute = isPluginsPath(location.pathname);
-  // A full page over the chat (Automations, Agents, a workflow, Artifacts or
-  // Plugins): no conversation surface — the page replaces the chat body.
+  // A full page over the chat (Automations, a schedule, Agents, a workflow,
+  // Artifacts or Plugins): no conversation surface — the page replaces the chat body.
   const isPageRoute =
-    isAutomationsRoute || isAgentsRoute || isWorkflowsRoute || isArtifactsRoute || isPluginsRoute;
+    isAutomationsRoute ||
+    isSchedulePath(location.pathname) ||
+    isAgentsRoute ||
+    isWorkflowsRoute ||
+    isArtifactsRoute ||
+    isPluginsRoute;
   // Create toast wrapper for handlers
   const toastWrapper = useCallback(
     // Returns the toast's handle, so a loading toast can be dismissed by its caller.
@@ -682,7 +688,7 @@ export function useChatWorkspace({
     onOpen: dismissSidebarFloatingUi,
   });
 
-  const automations = useAutomations({ userId: workspaceUserId, active: isAutomationsRoute });
+  const automations = useAutomations({ userId: workspaceUserId });
   // The sidebar's workflow rows.
   const workflows = useWorkflows();
 
@@ -1367,7 +1373,14 @@ export function useChatWorkspace({
       if (userId && currentConversation?.id) forgetConversationDetail(queryClient, userId, currentConversation.id);
       // A parent the sidebar has not loaded: its message moved it to the first page.
       const { nestedParentId } = detail;
-      if (userId && nestedParentId && !detail.isPrivate && !conversations.some((row) => row.id === nestedParentId))
+      if (
+        userId &&
+        nestedParentId &&
+        !detail.isPrivate &&
+        // Under a schedule's chat it comes with the schedule's own frame.
+        !currentConversation?.scheduledTaskId &&
+        !conversations.some((row) => row.id === nestedParentId)
+      )
         void rereadSidebar(userId, setConversations);
       setCurrentConversation(detail);
       setBranchSelections({});
@@ -1457,6 +1470,21 @@ export function useChatWorkspace({
   });
 
   const groupHandlers = createGroupHandlers({ userId, toast: toastWrapper, dropDeletedConversation });
+
+  const scheduleActions = useScheduleActions({
+    userId: workspaceUserId,
+    remove: async (task, withConversations) => {
+      // Read before the request: the live list takes them away before it is answered.
+      const { conversations: rows, currentConversation: open } = useWorkspaceStore.getState();
+      const isNestedUnderIt = task.nested.some((row) => row.id === open?.id);
+      const chats = new Set(rows.filter((row) => row.scheduledTaskId === task.id).map((row) => row.id));
+      if (open?.scheduledTaskId === task.id) chats.add(open.id);
+      if (isNestedUnderIt && open?.nestedParentId) chats.add(open.nestedParentId);
+      await automations.remove(task.id, withConversations);
+      if (withConversations) chats.forEach(dropDeletedConversation);
+      if (scheduleIdFromPath(location.pathname) === task.id) navigate(AUTOMATIONS_PATH, { replace: true });
+    },
+  });
 
   const {
     handleOpenSharedConversation,
@@ -1848,6 +1876,7 @@ export function useChatWorkspace({
     reduceMotion,
     voiceSession,
     automations,
+    scheduleActions,
     workflows,
     resumeInferenceRunHandler,
     isDecisionInFlight,

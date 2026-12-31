@@ -8,7 +8,7 @@
  * new chat with its message already written (`usePreparedChat`).
  */
 const APP_PAGE =
-  /^\/(?:(?:agents|artifacts|automations|c|plugins|settings|workflows)(?=[/?#]|$)|\?(?:prompt|agent)=)[^\s\\]*$/;
+  /^\/(?:(?:agents|artifacts|automations|c|plugins|schedules|settings|workflows)(?=[/?#]|$)|\?(?:prompt|agent)=)[^\s\\]*$/;
 /** The documentation: pages of this site that are not the app's, so they open in a new tab. */
 const GUIDE_PAGE = /^\/docs(?:\/[a-z0-9-]+)*\/?(?:#[\w-]+)?$/;
 const SETTINGS_PAGE = /^\/settings\/([a-z-]+)\/?$/;

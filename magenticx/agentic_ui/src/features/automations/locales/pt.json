@@ -38,14 +38,18 @@
     "deleteScheduleFailed": "Não foi possível excluir o agendamento",
     "startWorkflowFailed": "Não foi possível iniciar o fluxo de trabalho",
     "deleteWorkflowFailed": "Não foi possível excluir o fluxo de trabalho",
-    "deleteDraftFailed": "Não foi possível excluir o rascunho"
+    "deleteDraftFailed": "Não foi possível excluir o rascunho",
+    "runFailed": "Não foi possível iniciar a execução",
+    "runBusy": "A última execução ainda está em andamento, ou a conversa dela está ocupada."
   },
   "confirm": {
     "deleteSchedule": {
       "title": "Excluir este agendamento?",
       "body": "<name>{{name}}</name> deixa de ser executado. As conversas de execuções anteriores continuam nas suas conversas.",
       "fallbackName": "Este agendamento",
-      "confirm": "Excluir agendamento"
+      "confirm": "Excluir agendamento",
+      "bodyWithChats": "<name>{{name}}</name> deixa de ser executado. Se você excluir só o agendamento, as conversas dele continuam com as suas outras conversas. Se excluir com as conversas, elas também são excluídas para sempre.",
+      "withChats": "Excluir com as conversas"
     },
     "deleteWorkflow": {
       "title": "Excluir este fluxo de trabalho?",
@@ -132,7 +136,8 @@
     "cancelled": "Cancelado",
     "notRun": "Não executado",
     "notLive": "Ainda não ativo",
-    "draft": "Rascunho · não ativo"
+    "draft": "Rascunho · não ativo",
+    "skipped": "Ignorado"
   },
   "runStrip": {
     "label": "Últimas execuções: {{runs}}",
@@ -304,6 +309,34 @@
       "minutes": "Minutos",
       "hours": "Horas",
       "days": "Dias"
+    }
+  },
+  "schedule": {
+    "tab": "Agendamento",
+    "runs": "Execuções",
+    "history": "Histórico",
+    "details": "Detalhes",
+    "instructions": "Instruções",
+    "approvalMode": "{{mode}}: {{hint}}",
+    "on": "Sim",
+    "off": "Não",
+    "switch": "{{name}} é executado nos seus horários",
+    "nextToday": "Próxima execução hoje às {{time}}",
+    "nextTomorrow": "Próxima execução amanhã às {{time}}",
+    "nextOn": "Próxima execução {{day}} às {{time}}",
+    "today": "Hoje, {{time}}",
+    "yesterday": "Ontem, {{time}}",
+    "onDay": "{{day}}, {{time}}",
+    "byHand": "Manual",
+    "showMore": "Mostrar mais",
+    "runsFailed": "Não foi possível carregar as execuções",
+    "noRuns": "Nenhuma execução ainda",
+    "noRunsText": "Depois da primeira, ele abre como uma conversa normal.",
+    "noRunsHere": "Elas aparecem aqui depois que ele for executado.",
+    "notFound": {
+      "title": "Agendamento não encontrado",
+      "body": "Ele pode ter sido excluído, ou o link está errado.",
+      "back": "Voltar para Automações"
     }
   }
 }

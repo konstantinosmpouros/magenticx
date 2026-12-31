@@ -16,6 +16,7 @@ from core.database import (
     ConversationTaskTable,
     MessageTable,
     MessageUsageTable,
+    ScheduledTaskRunTable,
     ScheduledTaskTable,
     ScheduleFireTable,
     ToolUsageTable,
@@ -71,6 +72,7 @@ _CONVERSATIONS = (
     ConversationTable.archived_at, ConversationTable.group_id, ConversationTable.forked_parent_id,
     ConversationTable.forked_message_id, ConversationTable.nested_parent_id,
     ConversationTable.nested_message_id, ConversationTable.started_by_message_id,
+    ConversationTable.scheduled_task_id,
     ConversationTable.active_assistant_message_id,
     ConversationTable.created_at, ConversationTable.updated_at, ConversationTable.last_message_at,
 )
@@ -169,6 +171,12 @@ _TASKS = (
     ScheduledTaskTable.last_run_at, ScheduledTaskTable.last_run_status,
     ScheduledTaskTable.run_count, ScheduledTaskTable.max_runs, ScheduledTaskTable.expires_at,
     ScheduledTaskTable.created_at,
+)
+# Each task's history: every fire and every "Run now", with the answer it made.
+_TASK_RUNS = (
+    ScheduledTaskRunTable.id, ScheduledTaskRunTable.task_id, ScheduledTaskRunTable.message_id,
+    ScheduledTaskRunTable.by_hand, ScheduledTaskRunTable.outcome, ScheduledTaskRunTable.error,
+    ScheduledTaskRunTable.created_at,
 )
 # The scheduler's firing ledger: when each schedule slot fired and how it went
 # (kind is "task" or "workflow"; schedule_id is the task or workflow id).

@@ -109,6 +109,16 @@ export type AutomationRowAction = {
   disabled?: boolean;
 };
 
+/** What can be done with a schedule from any screen that shows it. */
+export type ScheduleActions = {
+  runNow: (task: ScheduledTask) => Promise<void>;
+  togglePaused: (task: ScheduledTask) => Promise<void>;
+  /** Opens its panel over the page, wherever that is. */
+  edit: (task: ScheduledTask) => void;
+  /** Asks first. */
+  askDelete: (task: ScheduledTask) => void;
+};
+
 /**
  * One tick of a workflow row's run strip (its last runs, oldest first). The
  * status is the run's own; `queued` reads as running.

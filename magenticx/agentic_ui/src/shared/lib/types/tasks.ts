@@ -1,4 +1,7 @@
-import type { ApprovalMode } from "./conversations";
+import type { z } from "zod";
+
+import type { ScheduledTaskRunPageSchema, ScheduledTaskRunSchema } from "../schemas";
+import type { ApprovalMode, ConversationSummary } from "./conversations";
 // ------------------------------------------------------
 // Scheduled Tasks — recurring/one-off agent jobs that fire headlessly.
 // ------------------------------------------------------
@@ -35,11 +38,24 @@ export type ScheduledTask = {
   expiresAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
-  // Derived server-side from the latest fire's message — the authoritative live
-  // status of the most recent run, and the conversation to open for its result.
+  /** How its newest run stands, read from that run's answer. */
   liveStatus?: InferenceRunStatus | string | null;
+  /** The conversation of the newest run that has one: what the schedule opens. */
   lastRunConversationId?: string | null;
+  /** That conversation has news the person has not seen. */
+  isUnread: boolean;
+  /** Its run waits for an approval. */
+  isWaiting: boolean;
+  /** When it was last used: its place in Recent. */
+  usedAt: Date;
+  /** The conversations nested (`/btw`) under any of its own, oldest first. */
+  nested: ConversationSummary[];
 };
+
+/** One time a schedule ran, by itself or by hand. */
+export type ScheduledTaskRun = z.infer<typeof ScheduledTaskRunSchema>;
+export type ScheduledTaskRunStatus = ScheduledTaskRun["status"];
+export type ScheduledTaskRunPage = z.infer<typeof ScheduledTaskRunPageSchema>;
 
 export type ScheduledTaskCreatePayload = {
   agentId: string;

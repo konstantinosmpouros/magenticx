@@ -147,7 +147,7 @@ The plus next to **Recent** makes a group too: type its name and press Enter. Yo
 - Choose the name to fold the group.
 - The menu (**⋯**) of a group renames or deletes it. **Delete group** deletes nothing in it: it all goes back to **Recent**. **Delete with chats** also deletes the chats you see in it, for good; its workflows and your pinned and archived chats stay.
 
-A pinned chat shows under **Pinned**, and goes back to its group when you unpin it. A chat is in one group at most. The mobile app does not show groups yet: there you find these chats in the list as before.
+A schedule stays in **Recent**; the chats it made can go in a group. A pinned chat shows under **Pinned**, and goes back to its group when you unpin it. A chat is in one group at most. The mobile app does not show groups yet: there you find these chats in the list as before.
 
 ## A link to a prepared chat
 

@@ -54,9 +54,11 @@ _MAP = """\
   has its model, Tools, Skills, Approvals (which tools ask first), Memory (what
   it remembers of the user) and History.
 - **Automations**: Schedules run an agent once or again and again (every
-  morning, every Monday), and each result is a conversation. Workflows are
-  fixed chains of steps (agents, tools, conditions, approvals), run by hand or
-  on a schedule.
+  morning, every Monday), and each result is a conversation. A schedule is one
+  row in the sidebar's list, which opens its latest result; its menu has Run
+  now, Pause, Edit and Delete, and the Schedule tab of the panel beside its
+  chats has all its runs. Workflows are fixed chains of steps (agents, tools,
+  conditions, approvals), run by hand or on a schedule.
 - **Plugins**: Connectors give every agent the tools of a service (mail, notes,
   web search) or of any MCP server by its URL. Skills are written instructions
   an agent opens when a task calls for them.

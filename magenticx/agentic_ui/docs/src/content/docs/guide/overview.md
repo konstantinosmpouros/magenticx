@@ -20,7 +20,7 @@ The sidebar on the left takes you everywhere. The rest of the screen shows the p
 | **Automations** | Work that runs without you: schedules and workflows. |
 | **Agents** | The agents you can talk to, and the place where you build your own. |
 
-Below them is your list, in one scroll: the conversations you pinned, your own groups, and **Recent**, with all the rest. Your workflows are in the list too. They have a small workflow icon at the right.
+Below them is your list, in one scroll: the conversations you pinned, your own groups, and **Recent**, with all the rest. Your workflows and schedules are in the list too. They have a small icon at the right: a workflow, or a clock. A schedule is one row, however many times it ran, and [opens its latest answer](/docs/guide/schedules#see-the-runs).
 
 Each conversation has a menu (**⋯**) to rename, pin, move, archive or delete it. [Keep your chats in order](/docs/guide/chat#keep-your-chats-in-order) shows how to make a group. You can pin up to 30. Archiving only hides a conversation. Deleting removes it at once, and it cannot be brought back.
 

@@ -11,6 +11,7 @@ import {
 import type { Agent, Workflow } from "@/shared/lib/types";
 import { SidebarProvider } from "@/shared/ui/sidebar";
 import { r5Fields } from "./workflowFixture";
+import { mockScheduleActions } from "./scheduleFixture";
 
 /**
  * Drafts on the Automations page (plan 50, fix 7).
@@ -73,8 +74,7 @@ function renderPage(workflows: Workflow[], props: Partial<React.ComponentProps<t
         error={null}
         agents={agents}
         onCreate={vi.fn()}
-        onUpdate={vi.fn()}
-        onDelete={vi.fn()}
+        actions={mockScheduleActions()}
         onOpenResult={vi.fn()}
         area="workflows"
         workflows={workflows}

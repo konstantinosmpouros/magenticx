@@ -2,37 +2,26 @@ import * as React from "react";
 import {
   Archive,
   ArrowRight,
-  ChevronDown,
   Flag,
   Mail,
   MailOpen,
-  MoreHorizontal,
   Pencil,
   Pin,
   PinOff,
   Trash2,
 } from "lucide-react";
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useReducedMotion } from "framer-motion";
 import { useTranslation } from "react-i18next";
 
 import type { ConversationGroup, ConversationSummary } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
 import { Loader } from "@/shared/ui/shadcn-io/loader";
-import { SidebarMenuAction, SidebarMenuItem } from "@/shared/ui/sidebar";
+import { SidebarMenuItem } from "@/shared/ui/sidebar";
 import {
   ContextMenu,
   ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "@/shared/ui/context-menu";
-import { DropdownMenuSubContent, DropdownMenuSubTrigger } from "@/shared/ui/dropdown-menu";
-import { useTouchMenuTrigger } from "@/shared/hooks/useTouchMenuTrigger";
-import { RADIX_MOTION } from "@/shared/lib/motion/panels";
 import { rowMotion } from "@/features/chat/lib/sidebarMotion";
 import {
   ROW_MENU_CONTENT,
@@ -41,12 +30,19 @@ import {
   ROW_MENU_ITEM_DESTRUCTIVE,
   ROW_MENU_SEPARATOR,
 } from "@/features/chat/lib/rowMenu";
+import { CONTEXT_MENU_PARTS, DROPDOWN_PARTS } from "@/features/chat/lib/rowMenuParts";
 import { MoveToGroupMenu, type MoveToGroup, type RowMenuParts } from "@/features/chat/components/MoveToGroupMenu";
 import {
   MotionMenuItem,
   SidebarListRow,
   SidebarListRowTitle,
 } from "@/features/chat/components/SidebarListRow";
+import {
+  NestedToggle,
+  RowActionsMenu,
+  RowSpinner,
+  UnreadMark,
+} from "@/features/chat/components/SidebarRowParts";
 
 /**
  * One conversation in the sidebar (Pinned, a group and Recent): its title, the rename
@@ -65,21 +61,6 @@ import {
 
 /** Which part of a row held focus when it unmounted, to give it back on remount. */
 export type RowFocusHandoff = { id: string; part: string };
-
-const DROPDOWN_PARTS: RowMenuParts = {
-  Item: DropdownMenu.Item,
-  Separator: DropdownMenu.Separator,
-  Sub: DropdownMenu.Sub,
-  SubTrigger: DropdownMenuSubTrigger,
-  SubContent: DropdownMenuSubContent,
-};
-const CONTEXT_MENU_PARTS: RowMenuParts = {
-  Item: ContextMenuItem,
-  Separator: ContextMenuSeparator,
-  Sub: ContextMenuSub,
-  SubTrigger: ContextMenuSubTrigger,
-  SubContent: ContextMenuSubContent,
-};
 
 /**
  * A conversation's actions, rendered by both its row's "⋯" menu and its
@@ -271,8 +252,6 @@ function ConversationRowImpl({
 }: ConversationRowProps) {
   const reduceMotion = useReducedMotion();
   const { t } = useTranslation("chat");
-  // A finger opens the "⋯" menu on the tap's click (see the hook).
-  const touchMenuTrigger = useTouchMenuTrigger();
   // Set when Rename or New group is picked from the right-click menu: its close
   // must not hand focus back, or it would pull focus out of the name's field.
   const contextFieldRef = React.useRef(false);
@@ -348,11 +327,6 @@ function ConversationRowImpl({
     onDelete: () => onDelete(conversation.id),
   };
   const prefetch = onPrefetch ? () => onPrefetch(conversation.id) : undefined;
-  const toggleNested = (event: React.SyntheticEvent) => {
-    event.preventDefault();
-    event.stopPropagation();
-    onToggleNested(conversation.id);
-  };
 
   const content = (
     <ContextMenu
@@ -448,84 +422,26 @@ function ConversationRowImpl({
                   <Pin aria-hidden className="relative z-[1] !size-3 shrink-0 text-muted-foreground/80" />
                 ) : null}
                 <SidebarListRowTitle>{resolvedTitle}</SidebarListRowTitle>
-                {/* A span: the row is itself a button, and one cannot hold another. */}
                 {nestedOpen !== undefined && (
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    data-sidebar="nested-toggle"
-                    aria-expanded={nestedOpen}
-                    aria-label={nestedOpen ? t("conversationRow.hideNested") : t("conversationRow.showNested")}
-                    onClick={toggleNested}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" || event.key === " ") toggleNested(event);
-                    }}
-                    className="touch-hit relative z-[1] [--touch-hit-w:32px] -my-1 -ml-2.5 flex shrink-0 items-center justify-center rounded-md p-1.5 text-muted-foreground transition-colors hover:text-foreground focus-ring"
-                  >
-                    <ChevronDown
-                      aria-hidden
-                      className={cn("size-3.5 transition-transform duration-200 ease-out", !nestedOpen && "-rotate-90")}
-                    />
-                  </span>
+                  <NestedToggle open={nestedOpen} onToggle={() => onToggleNested(conversation.id)} />
                 )}
-                {showsUnread && (
-                  <span
-                    data-unread
-                    className="relative z-[1] ml-auto size-2 shrink-0 rounded-full bg-primary motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-50 motion-safe:duration-200"
-                  >
-                    <span className="sr-only">{t("conversationRow.unread")}</span>
-                  </span>
-                )}
+                {showsUnread && <UnreadMark />}
               </>
             )}
           </SidebarListRow>
           {!isRenaming &&
             (isBusy ? (
-              <SidebarMenuAction
-                aria-label={
-                  conversation.isStreaming
-                    ? t("conversationRow.streaming")
-                    : t("conversationRow.background")
-                }
-                onClick={(event) => event.stopPropagation()}
-                onMouseDown={(event) => event.stopPropagation()}
-                onPointerDown={(event) => event.stopPropagation()}
-                className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:!bg-transparent hover:!text-muted-foreground active:!bg-transparent focus-visible:!bg-transparent focus-visible:text-foreground peer-data-[size=lg]/menu-button:!top-1/2 peer-data-[size=lg]/menu-button:-translate-y-1/2"
-              >
-                <Loader size={14} />
-              </SidebarMenuAction>
+              <RowSpinner
+                label={conversation.isStreaming ? t("conversationRow.streaming") : t("conversationRow.background")}
+              />
             ) : (
-              <DropdownMenu.Root
+              <RowActionsMenu
                 open={isActionMenuOpen}
                 onOpenChange={(isOpen) => onActionMenuOpenChange(conversation.id, isOpen)}
+                onToggle={() => onActionMenuToggle(conversation.id)}
               >
-                <DropdownMenu.Trigger
-                  asChild
-                  {...touchMenuTrigger(() => onActionMenuToggle(conversation.id))}
-                >
-                  <SidebarMenuAction
-                    aria-label={t("conversationRow.actions")}
-                    onClick={(event) => event.stopPropagation()}
-                    onMouseDown={(event) => event.stopPropagation()}
-                    onPointerDown={(event) => event.stopPropagation()}
-                    showOnHover
-                    className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:!bg-transparent hover:!text-muted-foreground active:!bg-transparent focus-visible:!bg-transparent focus-visible:text-foreground peer-data-[size=lg]/menu-button:!top-1/2 peer-data-[size=lg]/menu-button:-translate-y-1/2"
-                  >
-                    <MoreHorizontal size={14} />
-                  </SidebarMenuAction>
-                </DropdownMenu.Trigger>
-                <DropdownMenu.Portal>
-                  <DropdownMenu.Content
-                    side="right"
-                    sideOffset={8}
-                    align="end"
-                    className={`${ROW_MENU_CONTENT} origin-[--radix-dropdown-menu-content-transform-origin] ${RADIX_MOTION.popover}`}
-                    onCloseAutoFocus={(event) => event.preventDefault()}
-                  >
-                    <ConversationActionItems {...actionItemProps} parts={DROPDOWN_PARTS} />
-                  </DropdownMenu.Content>
-                </DropdownMenu.Portal>
-              </DropdownMenu.Root>
+                <ConversationActionItems {...actionItemProps} parts={DROPDOWN_PARTS} />
+              </RowActionsMenu>
             ))}
         </div>
       </ContextMenuTrigger>

@@ -18,6 +18,7 @@ import { CONV_INITIAL_PAGE_SIZE } from "@/shared/lib/consts";
 import type { ConversationDetail, ConversationSummary, SidebarFrame } from "@/shared/lib/types";
 import { sortByUpdatedAtDesc } from "@/shared/lib/utils";
 import { loadedBackTo, pageReach } from "@/features/chat/lib/recentRows";
+import { dropSchedule, putSchedule, readSchedules } from "@/features/automations/lib/scheduleList";
 import { patchRowById } from "@/features/inference/runState";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 
@@ -145,14 +146,15 @@ export function mergeChangedConversations(
  * The sidebar's rows after one of them changed on any device: it goes to its
  * place by recency, with its circle. Null when it belongs where this screen has
  * not loaded (an old one renamed, a nested one whose parent is not here): what
- * is missing then takes a read.
+ * is missing then takes a read. A schedule's chat is under the schedule's row, so
+ * it has a place here only where the user pinned it or put it in a group.
  */
 export function mergeLiveRow(
   rows: ConversationSummary[],
   row: ConversationSummary,
   openId: string | null,
 ): ConversationSummary[] | null {
-  if (row.isArchived) return withoutRow(rows, row.id);
+  if (row.isArchived || (row.scheduledTaskId && !row.isPinned && !row.groupId)) return withoutRow(rows, row.id);
   const mine = rows.find((held) => held.id === row.id);
   const parent = row.nestedParentId ? rows.find((held) => held.id === row.nestedParentId) : null;
   if (!mine && !row.isPinned && !row.groupId) {
@@ -190,13 +192,16 @@ async function readGroups(userId: string): Promise<void> {
   }
 }
 
-/** Read the sidebar's first page and its groups again and take in what changed. A failure leaves them as they are. */
+/** Read the sidebar's first page, its groups and the schedules again and take in what changed. A failure leaves them as they are. */
 export async function rereadSidebar(
   userId: string,
   setConversations: Dispatch<SetStateAction<ConversationSummary[]>>,
 ): Promise<void> {
   const before = new Map(useWorkspaceStore.getState().conversations.map((row) => [row.id, row]));
   void readGroups(userId);
+  readSchedules(userId).catch((error: unknown) => {
+    if (import.meta.env.DEV) console.warn("Failed to read the schedules:", error);
+  });
   try {
     const page = await getSidebarConversations(userId, CONV_INITIAL_PAGE_SIZE);
     // The account may have been switched meanwhile.
@@ -239,11 +244,23 @@ export function useLiveSidebar({
         useWorkspaceStore.getState().setConversationGroups(frame.groups);
         return;
       }
+      if (frame.type === "scheduled_task") {
+        putSchedule(frame.task);
+        return;
+      }
+      if (frame.type === "scheduled_task_removed") {
+        dropSchedule(frame.taskId);
+        // The chats it made may be ordinary ones now, with a place in Recent.
+        void rereadSidebar(userId, setConversations);
+        return;
+      }
       onRow(frame.conversation);
-      const { conversations, currentConversation } = useWorkspaceStore.getState();
+      const { conversations, currentConversation, scheduledTasks } = useWorkspaceStore.getState();
       const rows = mergeLiveRow(conversations, frame.conversation, currentConversation?.id ?? null);
+      // Nested under a schedule's chat: the schedule's own frame brings it.
+      const isUnderSchedule = scheduledTasks?.some((task) => task.nested.some((row) => row.id === frame.conversation.id));
       if (rows) setConversations(rows);
-      else if (frame.conversation.nestedParentId) void rereadSidebar(userId, setConversations);
+      else if (frame.conversation.nestedParentId && !isUnderSchedule) void rereadSidebar(userId, setConversations);
     },
     [onRow, setConversations, userId],
   );

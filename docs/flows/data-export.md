@@ -133,6 +133,7 @@ conversations/attachments.ndjson     archive_path = where its file is (null in t
 conversations/reports.ndjson
 conversations/shares.ndjson          which conversations were shared — never the link token
 scheduled_tasks.ndjson
+scheduled_task_runs.ndjson           one per run of a task, by the clock or by hand: message_id (the answer), outcome, short error
 schedule_fires.ndjson               one per schedule fire (tasks and workflows): slot, status, attempts, run id, short error
 workflows/schedules.ndjson           one per scheduled workflow: cadence, static inputs, status, next/last run
 workflows/groups.ndjson              workflow_id and group_id, one per workflow that is in a group
