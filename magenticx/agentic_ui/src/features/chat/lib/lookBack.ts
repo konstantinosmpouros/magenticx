@@ -40,9 +40,11 @@ export function parseLookBack(result: string | undefined): LookBackResult | null
   const passages = rows.flatMap((row): EarlierPassage[] => {
     const who = SPEAKERS.find((speaker) => speaker === field(row, "who"));
     const [when, text] = [field(row, "when"), field(row, "text")];
-    if (!who) return [];
+    const words = typeof text === "string" ? text.trim() : "";
+    // A message that only called a tool has nothing to quote: a name over nothing.
+    if (!who || (!words && who !== "tool")) return [];
     const known = typeof when === "string" && !Number.isNaN(Date.parse(when));
-    return [{ who, when: known ? when : null, text: typeof text === "string" ? text : "" }];
+    return [{ who, when: known ? when : null, text: words }];
   });
   return { compacted: field(data, "compacted") !== false, passages };
 }

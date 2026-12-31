@@ -39,6 +39,15 @@ describe("look_back", () => {
     expect(screen.getByText("The result of an action")).toBeTruthy();
   });
 
+  it("leaves out a message that had no words, only a tool call", () => {
+    const { container } = step("look_back", { words: "price" }, JSON.stringify({ compacted: true, passages: [
+      { who: "agent", when: "2026-12-05T14:02:00+02:00", text: "" },
+      { who: "user", when: "2026-12-05T14:01:00+02:00", text: "What is the price?" },
+    ] }));
+    expect(container.querySelectorAll("li")).toHaveLength(1);
+    expect(screen.queryByText(/^The agent/)).toBeNull();
+  });
+
   it("says when there was nothing to find", () => {
     step("look_back", {}, '{"compacted":false,"passages":[]}');
     expect(screen.getByText(/Nothing has been compacted here yet/)).toBeTruthy();
