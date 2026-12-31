@@ -145,7 +145,8 @@ def _message(row: NotificationTable, subject: _Subject, language: str | None) ->
         text=row.message or text_of(row.kind, row.failed, language, workflow=row.target_kind == "workflow"),
         data={"kind": row.kind, "targetKind": row.target_kind, "targetId": row.target_id, **subject.ids},
         # What an agent says stays on the phone: "Your answer is ready", a moment later, must not take its place.
-        tag=row.id if row.kind == "from_agent" else subject.tag,
+        # The chat's id comes first, so the app can clear the chat's notifications when it is opened.
+        tag=f"{subject.tag}:{row.id}" if row.kind == "from_agent" else subject.tag,
         ttl_seconds=int(_WORTH_TELLING.total_seconds()),
     )
 

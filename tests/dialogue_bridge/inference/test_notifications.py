@@ -517,7 +517,10 @@ async def test_the_end_of_the_answer_does_not_take_its_place_on_the_phone(add_ph
     await finish._mark_run_completed(run, InferenceRunRuntime())
     await due()
     await send_due(phones)
-    assert len({message.tag for _token, message in phones.got}) == 2
+    tags = {message.data["kind"]: message.tag for _token, message in phones.got}
+    chat = phones.got[0][1].data["conversationId"]
+    assert len(tags) == 2 and tags.pop("from_agent").startswith(f"{chat}:"), "the app finds the chat's by its id"
+    assert list(tags.values()) == [chat]
 
 
 async def test_a_schedules_agent_is_told_at_once_and_an_open_chat_does_not_quiet_it(
