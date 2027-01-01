@@ -1316,22 +1316,14 @@
     "ariaWaiting": "Waiting on workflow {{title}}",
     "ariaUpdating": "Updating workflow {{title}}",
     "ariaBuilding": "Building workflow {{title}}",
-    "placeholder": "Steps appear here as they are added.",
     "buildProgress": "Build progress",
     "draft": "Workflow draft",
-    "draftWith": "Workflow draft · {{detail}}",
     "stopBuilding": "Stop building",
     "stop": "Stop",
     "activity": "Activity",
     "noteWaiting": "Answer the questions below to start the build.",
-    "noteReview": "Nothing runs until you review and save it.",
     "openDetails": "Open details",
-    "stoppedKept": "Stopped. The draft keeps what was built so far.",
-    "stoppedNothing": "Stopped. Nothing was built.",
-    "failedKept": "The build failed. The draft keeps what was built so far.",
-    "failedNothing": "The build failed. Nothing was built.",
     "endedAria": "Workflow {{title}}: {{phase}}",
-    "openDraft": "Open draft",
     "details": "Details",
     "newWorkflow": "New workflow",
     "discardFailed": "The draft could not be discarded",
@@ -1348,7 +1340,6 @@
     "assumptions": "Assumptions",
     "summary": "Summary",
     "workflow": "Workflow",
-    "captionVersion": "{{kind}} v{{version}} · {{steps}}",
     "caption": "{{kind}} · {{steps}}",
     "stoppedEarly": "Stopped early",
     "warnings_one": "{{count}} warning",
@@ -1361,7 +1352,6 @@
     "buildDetails": "Build details",
     "discardDraft": "Discard draft",
     "tileAria": "{{kind}} {{name}}",
-    "more": "+{{count}} more",
     "noteSave": "Nothing runs until you save it.",
     "discard": "Discard",
     "discardTitle": "Discard this draft?",
@@ -1383,6 +1373,42 @@
     "changedSinceBody": "Look at the latest changes, then try again.",
     "changes": "Changes",
     "changesLoading": "Loading the changes…"
+  },
+  "workCard": {
+    "showPlan": "Show the plan",
+    "showSteps": "Show the steps",
+    "nOf": "{{n}} of {{count}}",
+    "stage": {
+      "choose": "Choose",
+      "add": "Add",
+      "check": "Check"
+    },
+    "assumptions_one": "{{count}} assumption",
+    "assumptions_other": "{{count}} assumptions",
+    "reviewDraft": "Review draft",
+    "approving": "Waiting for your approval",
+    "approvingChange": "Waiting for you to approve the changes",
+    "testing": "Testing {{step}}…",
+    "test": {
+      "running": "Being tested",
+      "passed": "Test passed",
+      "failed": "Test failed"
+    },
+    "noteApprove": "Nothing runs until you approve it.",
+    "noteApproveChange": "It runs as before until you approve the changes.",
+    "on": "On",
+    "onChanged": "On, with the changes",
+    "needs": "Not on yet",
+    "needsChange": "Changes not on yet",
+    "moreNeeds_one": "And {{count}} more.",
+    "moreNeeds_other": "And {{count}} more.",
+    "runsManual": "Runs when you start it.",
+    "runsAfter": "Runs after another workflow.",
+    "unfinished": "Not finished.",
+    "declined": "Not approved.",
+    "nothingSaved": "Nothing was saved.",
+    "staysAsWas": "The workflow stays as it was.",
+    "deleted": "This workflow was deleted: “{{name}}”."
   },
   "planUi": {
     "plan": "Plan",
@@ -1507,25 +1533,11 @@
       "failed": "Failed before writing a report",
       "answered": "Answered in chat, no report"
     },
-    "reportKind": {
-      "research": "Research report",
-      "deep": "Deep research report"
-    },
     "openReport": "Open report",
-    "sourcesSoFar_one": "{{count}} source so far",
-    "sourcesSoFar_other": "{{count}} sources so far",
     "questionCount_one": "{{count}} question",
     "questionCount_other": "{{count}} questions",
     "stillOpen_one": "{{count}} still open",
     "stillOpen_other": "{{count}} still open",
-    "elapsed": {
-      "s": "{{s}} s",
-      "ms": "{{m}} min {{s}} s"
-    },
-    "page": {
-      "summary": "Summary",
-      "findings": "Findings"
-    },
     "openReportAria": "Open report: {{title}}",
     "openDraftAria": "Open draft: {{title}}",
     "detailsAria": "Details of “{{title}}”",
@@ -1718,6 +1730,7 @@
       "browser": "Browser",
       "plan": "Plan",
       "files": "Files",
+      "pages": "Live pages",
       "used": "Used here"
     },
     "runningCount_one": "{{count}} running",
@@ -1735,6 +1748,9 @@
     "outputs": "Outputs",
     "yourFiles": "Your files",
     "openFile": "Open {{name}}",
+    "earlierVersions_one": "{{count}} earlier version",
+    "earlierVersions_other": "{{count}} earlier versions",
+    "earlierOf": "Earlier versions of {{title}}",
     "web": "Web search",
     "showAll": "Show all {{total}}",
     "connectors": "Connectors",
@@ -1758,6 +1774,10 @@
       "files": {
         "title": "No files yet",
         "text": "What the agent makes and what you attach will show here."
+      },
+      "pages": {
+        "title": "No live pages yet",
+        "text": "The small websites the agent makes for you will show here."
       },
       "used": {
         "title": "Nothing used yet",

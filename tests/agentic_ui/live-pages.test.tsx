@@ -164,13 +164,14 @@ const withQueries = (children: ReactNode) => (
 );
 
 const open = vi.fn();
+const stop = vi.fn();
 /** The answer's first card, as in a conversation with `versions`; null: no conversation around it. */
 const renderCard = (events: Event[], run: "live" | "completed" | undefined, versions: LivePageVersion[] | null) => {
   const timeline = fold(events);
   render(
     withQueries(
-      <LivePagesContext.Provider value={versions && { userId: "u", conversationId: "c", versions, open }}>
-        <LivePageCard block={pagesOf(timeline)[0]} run={run} messageId="a1" timeline={timeline} />
+      <LivePagesContext.Provider value={versions && { userId: "u", conversationId: "c", versions, open, onStop: run === "live" ? stop : null }}>
+        <LivePageCard block={pagesOf(timeline)[0]} run={run} timeline={timeline} />
       </LivePagesContext.Provider>,
     ),
   );
@@ -230,7 +231,7 @@ describe("the steps", () => {
     const index = writeFile("index.html", INDEX);
     expect(stepsOf(index).steps).toEqual(["Write the page: active", "Check the page: ahead"]);
     const styled = [...index, ...writeFile("style.css")];
-    expect(stepsOf(styled)).toMatchObject({ live: "index.html, style.css" });
+    expect(stepsOf(styled)).toMatchObject({ live: "Writing style.css…" });
     expect(stepsOf([...styled, ...writeFile("app.js", "x", false)]).steps[0]).toBe("Write the page: active");
     expect(stepsOf([...styled, ...writeFile("app.js")]).steps).toEqual(["Write the page: done", "Check the page: active"]);
   });
@@ -266,7 +267,9 @@ describe("the answer around the card", () => {
     const container = drawn(MADE);
     expect(screen.getByTestId("live-page-card")).toHaveAttribute("data-phase", "building");
     expect(container).not.toHaveTextContent("IMG_1.jpg");
-    expect(container.textContent?.match(/style\.css/g)).toHaveLength(1);
+    // The file is named by the card alone.
+    const named = (text: string | null) => text?.match(/style\.css/g)?.length;
+    expect(named(container.textContent)).toBe(named(screen.getByTestId("live-page-card").textContent));
   });
 
   it("keeps what the card does not tell: before it, a failure, a command", () => {
@@ -289,14 +292,18 @@ describe("the answer around the card", () => {
 });
 
 describe("the card", () => {
-  it("shows the title and the steps while the page is made", () => {
+  it("shows the title and the step while the page is made, all the steps behind it, and Stop", () => {
     const card = renderCard([STARTED, ...look(1, "ok")], "live", []);
     expect(card).toHaveAttribute("data-phase", "building");
     expect(within(card).getByTestId("live-page-title")).toHaveTextContent("A week on Naxos");
+    expect(within(card).getByTestId("live-page-line")).toHaveTextContent("IMG_1.jpg");
+    expect(card).toHaveTextContent("Look at your photo");
+    expect(within(card).queryByRole("list")).toBeNull();
+    fireEvent.click(within(card).getByRole("button", { name: "Show the steps" }));
     const items = within(within(card).getByRole("list", { name: "Steps" })).getAllByRole("listitem");
     expect(items.map((item) => item.dataset.state)).toEqual(["active", "ahead", "ahead"]);
-    expect(items[0]).toContainElement(within(card).getByTestId("live-page-line"));
-    expect(within(card).queryByRole("button")).toBeNull();
+    fireEvent.click(within(card).getByRole("button", { name: "Stop making the page: A week on Naxos" }));
+    expect(stop).toHaveBeenCalledOnce();
   });
 
   it("keeps a file that has no name yet off the answer, until it is another's", () => {
@@ -321,11 +328,13 @@ describe("the card", () => {
     cleanup();
     card = renderCard([STARTED, ...writeFile("index.html", INDEX, false), ...begun("style.css", "a {}\nb {}"), ...begun("app.js", "let x")], "live", []);
     expect(within(card).getByTestId("live-page-code")).toHaveTextContent("let x");
-    const files = within(card).getByTestId("live-page-line");
+    expect(within(card).getByTestId("live-page-line")).toHaveTextContent("Writing app.js…");
+    expect(within(card).getByTestId("command-card-count")).toHaveTextContent("4 lines");
+    const files = within(card).getByTestId("live-page-files-written");
     expect(within(files).getAllByRole("listitem").map((row) => row.textContent)).toEqual([
-      "index.html1 line",
-      "style.css2 lines",
-      "app.js1 line",
+      "index.html1",
+      "style.css2",
+      "app.js1",
     ]);
   });
 
@@ -342,9 +351,25 @@ describe("the card", () => {
     await waitFor(() => expect(toast).toHaveBeenCalledOnce());
   });
 
-  it("counts only what there is", () => {
+  it("draws the page beside its code, in its own colours once the style says them", () => {
+    const shape = "<header><h1>Naxos</h1></header><section><h2>Day 1</h2></section>";
+    const card = () => screen.getByTestId("live-page-card");
+    renderCard([STARTED, ...writeFile("index.html", shape)], "live", []);
+    expect(within(card()).getByTestId("live-page-sketch")).toBeInTheDocument();
+    expect(within(card()).queryByTestId("live-page-colours")).toBeNull();
+    cleanup();
+    renderCard([STARTED, ...writeFile("index.html", shape), ...writeFile("style.css", "header{background:#0b5563}")], "live", []);
+    expect(within(card()).getByTestId("live-page-colours")).toBeInTheDocument();
+    cleanup();
+    // A page its script builds has nothing to draw: the code alone.
+    renderCard([STARTED, ...writeFile("index.html", INDEX.replace(/<img.*/, "<main></main>"))], "live", []);
+    expect(within(card()).queryByTestId("live-page-sketch")).toBeNull();
+    expect(within(card()).getByTestId("live-page-code")).toBeInTheDocument();
+  });
+
+  it("counts the page's own files when it shows none of the user's", () => {
     const card = renderCard([ready(V1, 1, { inputs: [] })], "completed", []);
-    expect(within(card).getByTestId("live-page-summary")).toHaveTextContent(/^Live page$/);
+    expect(within(card).getByTestId("live-page-summary")).toHaveTextContent(/^Live page · \d+ files$/);
   });
 
   it("says that it stopped, also when no run is known", () => {
@@ -414,9 +439,9 @@ describe("the page in small", () => {
     const timeline = fold(events);
     render(
       withQueries(
-        <LivePagesContext.Provider value={{ userId: "u", conversationId: "c", versions: events.map(versionOf), open }}>
+        <LivePagesContext.Provider value={{ userId: "u", conversationId: "c", versions: events.map(versionOf), open, onStop: null }}>
           {pagesOf(timeline).map((block) => (
-            <LivePageCard key={block.id} block={block} run="completed" messageId="a" timeline={timeline} />
+            <LivePageCard key={block.id} block={block} run="completed" timeline={timeline} />
           ))}
         </LivePagesContext.Provider>,
       ),
@@ -472,13 +497,14 @@ const slot = (extra: Partial<LivePageSlot> = {}): LivePageSlot => ({
   ...extra,
 });
 
-function Panel({ place, onText = vi.fn(), start = V1, versions = VERSIONS, loading = false, ask = null }: {
+function Panel({ place, onText = vi.fn(), start = V1, versions = VERSIONS, loading = false, ask = null, onBack = null }: {
   place: LivePageSlot;
   onText?: ((text: string) => void) | null;
   start?: string;
   versions?: LivePageVersion[];
   loading?: boolean;
   ask?: LivePageAskControl | null;
+  onBack?: (() => void) | null;
 }) {
   const [versionId, setVersionId] = useState(start);
   return (
@@ -489,6 +515,7 @@ function Panel({ place, onText = vi.fn(), start = V1, versions = VERSIONS, loadi
       slot={place}
       onSelectVersion={setVersionId}
       onText={onText}
+      onBack={onBack}
       ask={ask}
     />
   );
@@ -558,6 +585,24 @@ describe("the panel", () => {
     rerender(withQueries(<Panel place={docked} />));
     fireEvent.keyDown(screen.getByTestId("live-page-panel"), { key: "Escape" });
     expect(docked.onClose).toHaveBeenCalledOnce();
+  });
+
+  it("leads back to the side panel it was opened from, out of full screen; the X closes it", () => {
+    const place = slot({ fullscreen: true });
+    const onBack = vi.fn();
+    const { rerender } = render(withQueries(<Panel place={place} onBack={onBack} />));
+    fireEvent.click(screen.getByRole("button", { name: "Back to the side panel" }));
+    expect(place.onToggleFullscreen).toHaveBeenCalledOnce();
+    expect(onBack).toHaveBeenCalledOnce();
+    const docked = slot();
+    rerender(withQueries(<Panel place={docked} onBack={onBack} />));
+    fireEvent.keyDown(screen.getByTestId("live-page-panel"), { key: "Escape" });
+    expect(onBack).toHaveBeenCalledTimes(2);
+    expect(docked.onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Close the page" }));
+    expect(docked.onClose).toHaveBeenCalledOnce();
+    rerender(withQueries(<Panel place={docked} />));
+    expect(screen.queryByRole("button", { name: "Back to the side panel" })).toBeNull();
   });
 
   it("keeps the same frame when it covers the chat and comes back", async () => {
@@ -1123,7 +1168,7 @@ describe("the part a message is about", () => {
   const drawn = (ask: PageAskRef, { editing = false, pages = true } = {}) =>
     render(
       withQueries(
-        <LivePagesContext.Provider value={pages ? { userId: "u", conversationId: "c", versions: VERSIONS, open } : null}>
+        <LivePagesContext.Provider value={pages ? { userId: "u", conversationId: "c", versions: VERSIONS, open, onStop: null } : null}>
           <MessageContent
             message={{ id: "m", sender: "user", content: "Smaller", pageAsk: ask } as unknown as MessageOut}
             isEditing={editing}

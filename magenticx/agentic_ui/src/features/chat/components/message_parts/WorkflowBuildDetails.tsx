@@ -11,9 +11,9 @@
 import { formatTime } from "@/shared/lib/i18n/format";
 import { useTranslation } from "react-i18next";
 import type { CSSProperties } from "react";
-import { X } from "lucide-react";
+import { Check, LoaderCircle, TriangleAlert, X, type LucideIcon } from "lucide-react";
 
-import type { Workflow, WorkflowBuildBlock } from "@/shared/lib/types";
+import type { Workflow, WorkflowBuildBlock, WorkflowStepTestStatus } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
 import { humanizeKind, kindMeta, WORKFLOW_KIND_TILE } from "@/shared/lib/workflowKinds";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/shared/ui/sheet";
@@ -21,6 +21,13 @@ import { stageLabel } from "@/features/chat/lib/workflowBuildView";
 import { WorkflowDraftChanges } from "@/features/workflows/components/WorkflowDraftChanges";
 
 const SECTION_TITLE = "mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground";
+
+/** How the agent's own test of a step went, beside its name. */
+const TEST_LOOK: Record<WorkflowStepTestStatus, { icon: LucideIcon; tone: string }> = {
+  running: { icon: LoaderCircle, tone: "text-muted-foreground" },
+  passed: { icon: Check, tone: "text-success" },
+  failed: { icon: TriangleAlert, tone: "text-destructive" },
+};
 
 const timeOf = (ts: number): string => formatTime(ts, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
@@ -82,7 +89,7 @@ export function WorkflowBuildDetails({
                 liveVersionNo={workflow.liveVersionNo}
               />
             </section>
-          ) : block.draft?.existing && !workflow ? (
+          ) : draft?.existing && !draft.approval && !workflow ? (
             <section>
               <p className={SECTION_TITLE}>{t("wfCard.changes")}</p>
               <p className="text-[12.5px] text-muted-foreground">{t("wfCard.changesLoading")}</p>
@@ -124,6 +131,8 @@ export function WorkflowBuildDetails({
                 {nodes.map((node) => {
                   const meta = kindMeta(node.kind);
                   const Icon = meta.icon;
+                  const test = block.tests?.[node.id];
+                  const Mark = test ? TEST_LOOK[test].icon : null;
                   return (
                     <li key={node.id} className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2 py-0.5 text-[12px] text-foreground">
                       <span
@@ -133,6 +142,12 @@ export function WorkflowBuildDetails({
                         <Icon aria-hidden />
                       </span>
                       {node.label || humanizeKind(node.kind)}
+                      {test && Mark ? (
+                        <span className="inline-flex items-center gap-1 text-muted-foreground">
+                          <Mark className={cn("h-3 w-3", TEST_LOOK[test].tone)} aria-hidden />
+                          {t(`workCard.test.${test}`)}
+                        </span>
+                      ) : null}
                     </li>
                   );
                 })}

@@ -1366,22 +1366,14 @@
     "ariaWaiting": "In attesa sul workflow {{title}}",
     "ariaUpdating": "Aggiornamento del workflow {{title}}",
     "ariaBuilding": "Creazione del workflow {{title}}",
-    "placeholder": "I passaggi compaiono qui man mano che vengono aggiunti.",
     "buildProgress": "Avanzamento della creazione",
     "draft": "Bozza di workflow",
-    "draftWith": "Bozza di workflow · {{detail}}",
     "stopBuilding": "Ferma la creazione",
     "stop": "Ferma",
     "activity": "Attività",
     "noteWaiting": "Rispondi alle domande qui sotto per avviare la creazione.",
-    "noteReview": "Nulla viene eseguito finché non lo rivedi e salvi.",
     "openDetails": "Apri dettagli",
-    "stoppedKept": "Fermato. La bozza conserva ciò che è stato creato finora.",
-    "stoppedNothing": "Fermato. Non è stato creato nulla.",
-    "failedKept": "La creazione non è riuscita. La bozza conserva ciò che è stato creato finora.",
-    "failedNothing": "La creazione non è riuscita. Non è stato creato nulla.",
     "endedAria": "Workflow {{title}}: {{phase}}",
-    "openDraft": "Apri bozza",
     "details": "Dettagli",
     "newWorkflow": "Nuovo workflow",
     "discardFailed": "Impossibile scartare la bozza",
@@ -1398,7 +1390,6 @@
     "assumptions": "Ipotesi",
     "summary": "Riepilogo",
     "workflow": "Workflow",
-    "captionVersion": "{{kind}} v{{version}} · {{steps}}",
     "caption": "{{kind}} · {{steps}}",
     "stoppedEarly": "Fermato in anticipo",
     "warnings_one": "{{count}} avviso",
@@ -1412,7 +1403,6 @@
     "buildDetails": "Dettagli della creazione",
     "discardDraft": "Scarta bozza",
     "tileAria": "{{kind}} {{name}}",
-    "more": "+{{count}} altri",
     "noteSave": "Nulla viene eseguito finché non lo salvi.",
     "discard": "Scarta",
     "discardTitle": "Scartare questa bozza?",
@@ -1434,6 +1424,44 @@
     "changedSinceBody": "Guarda le ultime modifiche e riprova.",
     "changes": "Modifiche",
     "changesLoading": "Caricamento delle modifiche…"
+  },
+  "workCard": {
+    "showPlan": "Mostra il piano",
+    "showSteps": "Mostra i passaggi",
+    "nOf": "{{n}} di {{count}}",
+    "stage": {
+      "choose": "Scelta",
+      "add": "Aggiunta",
+      "check": "Verifica"
+    },
+    "assumptions_one": "{{count}} ipotesi",
+    "assumptions_many": "{{count}} ipotesi",
+    "assumptions_other": "{{count}} ipotesi",
+    "reviewDraft": "Rivedi bozza",
+    "approving": "In attesa della tua approvazione",
+    "approvingChange": "In attesa che approvi le modifiche",
+    "testing": "Prova di {{step}}…",
+    "test": {
+      "running": "In prova",
+      "passed": "Prova riuscita",
+      "failed": "Prova non riuscita"
+    },
+    "noteApprove": "Non viene eseguito nulla finché non lo approvi.",
+    "noteApproveChange": "Funziona come prima finché non approvi le modifiche.",
+    "on": "Attivo",
+    "onChanged": "Attivo, con le modifiche",
+    "needs": "Non ancora attivo",
+    "needsChange": "Modifiche non ancora attive",
+    "moreNeeds_one": "E {{count}} altro.",
+    "moreNeeds_many": "E altri {{count}}.",
+    "moreNeeds_other": "E altri {{count}}.",
+    "runsManual": "Viene eseguito quando lo avvii.",
+    "runsAfter": "Viene eseguito dopo un altro workflow.",
+    "unfinished": "Non completato.",
+    "declined": "Non approvato.",
+    "nothingSaved": "Non è stato salvato nulla.",
+    "staysAsWas": "Il workflow resta com’era.",
+    "deleted": "Questo workflow è stato eliminato: “{{name}}”."
   },
   "planUi": {
     "plan": "Piano",
@@ -1561,28 +1589,13 @@
       "failed": "Non riuscita prima di scrivere un report",
       "answered": "Risposta in chat, nessun report"
     },
-    "reportKind": {
-      "research": "Report di ricerca",
-      "deep": "Report di ricerca approfondita"
-    },
     "openReport": "Apri report",
-    "sourcesSoFar_one": "{{count}} fonte finora",
-    "sourcesSoFar_other": "{{count}} fonti finora",
-    "sourcesSoFar_many": "{{count}} fonti finora",
     "questionCount_one": "{{count}} domanda",
     "questionCount_other": "{{count}} domande",
     "questionCount_many": "{{count}} domande",
     "stillOpen_one": "{{count}} ancora aperta",
     "stillOpen_other": "{{count}} ancora aperte",
     "stillOpen_many": "{{count}} ancora aperte",
-    "elapsed": {
-      "s": "{{s}} s",
-      "ms": "{{m}} min {{s}} s"
-    },
-    "page": {
-      "summary": "Sintesi",
-      "findings": "Risultati"
-    },
     "openReportAria": "Apri report: {{title}}",
     "openDraftAria": "Apri bozza: {{title}}",
     "detailsAria": "Dettagli di «{{title}}»",
@@ -1807,6 +1820,7 @@
       "browser": "Browser",
       "plan": "Piano",
       "files": "File",
+      "pages": "Pagine interattive",
       "used": "Usati qui"
     },
     "runningCount_one": "{{count}} in corso",
@@ -1827,6 +1841,10 @@
     "outputs": "Risultati",
     "yourFiles": "I tuoi file",
     "openFile": "Apri {{name}}",
+    "earlierVersions_one": "{{count}} versione precedente",
+    "earlierVersions_many": "{{count}} versioni precedenti",
+    "earlierVersions_other": "{{count}} versioni precedenti",
+    "earlierOf": "Versioni precedenti di {{title}}",
     "web": "Ricerca web",
     "showAll": "Mostra tutti e {{total}}",
     "connectors": "Connettori",
@@ -1851,6 +1869,10 @@
       "files": {
         "title": "Ancora nessun file",
         "text": "Ciò che l'agente crea e ciò che alleghi apparirà qui."
+      },
+      "pages": {
+        "title": "Ancora nessuna pagina interattiva",
+        "text": "I piccoli siti web che l'agente crea per te appariranno qui."
       },
       "used": {
         "title": "Ancora niente",

@@ -26,7 +26,7 @@ You can use both: an **Agent** step puts an agent inside a workflow.
 Open **Automations**, then **Workflows**, and choose **New workflow**. You have three ways.
 
 - **Blank workflow**: an empty canvas.
-- **Build it with the agent**: say what should happen, and get a draft.
+- **Build it with the agent**: say what should happen. It builds the workflow and asks you once.
 - A template.
 
 | Template | What it does |
@@ -48,7 +48,7 @@ Every weekday at 8, read https://example.com/status.
 If it says that something is down, write me two lines about it.
 ```
 
-If you did not say what it should do or where the result goes, it asks you. While it builds, it can test single steps, to see that they bring back what it expects. If a test would send or change something, it asks you first and shows you everything it will send.
+A card shows the steps as they are added, and which one is being tested. If you did not say what it should do or where the result goes, it asks you. While it builds, it can test single steps, to see that they bring back what it expects. If a test would send or change something, it asks you first and shows you everything it will send.
 
 At the end it asks you once, in every approval mode. The card says when the workflow runs, its steps, and what it sends or changes.
 

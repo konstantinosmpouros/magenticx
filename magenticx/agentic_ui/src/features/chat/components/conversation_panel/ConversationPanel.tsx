@@ -20,11 +20,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { CalendarClock, Files, Globe, ListTodo, Plug, Plus, SquareTerminal, X } from "lucide-react";
+import { CalendarClock, Files, Globe, ListTodo, PanelsTopLeft, Plug, Plus, SquareTerminal, X } from "lucide-react";
 
 import { useBackgroundTasksContext } from "@/features/inference";
 import type { AgentMap } from "@/features/chat/lib/agentMap";
-import { branchFiles, branchTimelines, splitAgents, taskAgent, usedHere } from "@/features/chat/lib/conversationPanel";
+import { branchFiles, branchPages, branchTimelines, splitAgents, taskAgent, usedHere } from "@/features/chat/lib/conversationPanel";
 import type { ConversationPlans } from "@/features/chat/lib/conversationPlans";
 import { useMcpToolOriginOf } from "@/features/chat/lib/mcpToolOriginContext";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
@@ -40,12 +40,13 @@ import { PlanPanel } from "../plan/PlanPanel";
 import { AgentsTab, AgentTab } from "./AgentsTab";
 import { FilesTab, type FileActions } from "./FilesTab";
 import { EmptyTab, SMALL_BUTTON } from "./PanelParts";
+import { PagesTab, type PageActions } from "./PagesTab";
 import { PlanTab } from "./PlanTab";
 import { ScheduleTab, type PanelSchedule } from "./ScheduleTab";
 import { UsedTab } from "./UsedTab";
 
 /** Schedule is there only in a schedule's chat. */
-const TAB_IDS = ["schedule", "agents", "tasks", "browser", "plan", "files", "used"] as const;
+const TAB_IDS = ["schedule", "agents", "tasks", "browser", "plan", "files", "pages", "used"] as const;
 type TabId = (typeof TAB_IDS)[number];
 
 const TAB_ICONS: Record<TabId, ComponentType<{ className?: string; strokeWidth?: string | number }>> = {
@@ -55,6 +56,7 @@ const TAB_ICONS: Record<TabId, ComponentType<{ className?: string; strokeWidth?:
   browser: Globe,
   plan: ListTodo,
   files: Files,
+  pages: PanelsTopLeft,
   used: Plug,
 };
 
@@ -90,6 +92,8 @@ type ConversationPanelProps = {
   liveMessageId: string | null;
   liveTimeline: RunTimeline | null;
   fileActions: FileActions;
+  /** Opens and downloads the live pages; null while the conversation is not loaded. */
+  pageActions: PageActions | null;
 };
 
 export function ConversationPanel({
@@ -234,6 +238,7 @@ function PanelTabs({
   liveMessageId,
   liveTimeline,
   fileActions,
+  pageActions,
   tabs,
   onTabs,
   onCentre,
@@ -250,6 +255,10 @@ function PanelTabs({
 
   const { waiting, running, finished } = useMemo(() => splitAgents(agentMap), [agentMap]);
   const files = useMemo(() => branchFiles(messages), [messages]);
+  const pages = useMemo(
+    () => branchPages(messages, { messageId: liveMessageId, timeline: liveTimeline }),
+    [messages, liveMessageId, liveTimeline],
+  );
   const used = useMemo(
     () =>
       usedHere(
@@ -314,6 +323,7 @@ function PanelTabs({
       ? t("panel.planCount", { completed: plans.current.completed, total: plans.current.total })
       : null,
     files: fileCount || null,
+    pages: pages.length || null,
     used: usedCount || null,
   };
   const nameOf = (id: TabId) => (id === "agents" && agent ? agent.node.title : t(`panel.tab.${id}`));
@@ -355,6 +365,7 @@ function PanelTabs({
     files: () => (
       <FilesTab outputs={files.outputs} uploads={files.uploads} actions={fileActions} onLeave={onLeave} />
     ),
+    pages: () => <PagesTab pages={pages} actions={pageActions} onLeave={onLeave} />,
     used: () => <UsedTab used={used} />,
   };
 

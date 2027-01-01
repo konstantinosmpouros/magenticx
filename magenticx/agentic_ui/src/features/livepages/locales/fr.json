@@ -8,9 +8,13 @@
     "ariaBuilding": "Page interactive : {{title}}, en préparation",
     "ariaLine": "Page interactive : {{title}}. {{line}}",
     "openAria": "Ouvrir la page : {{title}}",
-    "openEarlierAria": "Ouvrir la version précédente : {{title}}"
+    "openEarlierAria": "Ouvrir la version précédente : {{title}}",
+    "stopAria": "Arrêter la page : {{title}}"
   },
   "count": {
+    "files_one": "{{count}} fichier",
+    "files_many": "{{count}} fichiers",
+    "files_other": "{{count}} fichiers",
     "photos_one": "{{count}} photo",
     "photos_many": "{{count}} photos",
     "photos_other": "{{count}} photos",
@@ -50,7 +54,8 @@
   "live": {
     "starting": "Démarrage",
     "reading": "Choix de ce dont la page a besoin",
-    "check": "Vérification que tout est en place"
+    "check": "Vérification que tout est en place",
+    "writing": "Rédaction de {{name}}…"
   },
   "panel": {
     "section": "page",
@@ -64,6 +69,7 @@
     "versionLatest": "Version {{version}} (la plus récente)",
     "fullscreen": "Plein écran",
     "exitFullscreen": "Quitter le plein écran",
+    "back": "Retour au panneau latéral",
     "close": "Fermer la page",
     "loading": "Chargement de la page",
     "errorTitle": "La page n’a pas pu s’ouvrir",

@@ -8,9 +8,12 @@
     "ariaBuilding": "Live page: {{title}}, being made",
     "ariaLine": "Live page: {{title}}. {{line}}",
     "openAria": "Open the page: {{title}}",
-    "openEarlierAria": "Open the earlier version: {{title}}"
+    "openEarlierAria": "Open the earlier version: {{title}}",
+    "stopAria": "Stop making the page: {{title}}"
   },
   "count": {
+    "files_one": "{{count}} file",
+    "files_other": "{{count}} files",
     "photos_one": "{{count}} photo",
     "photos_other": "{{count}} photos",
     "excel_one": "{{count}} Excel",
@@ -42,7 +45,8 @@
   "live": {
     "starting": "Getting started",
     "reading": "Taking what the page needs",
-    "check": "Making sure everything is in place"
+    "check": "Making sure everything is in place",
+    "writing": "Writing {{name}}…"
   },
   "panel": {
     "section": "page",
@@ -56,6 +60,7 @@
     "versionLatest": "Version {{version}} (latest)",
     "fullscreen": "Full screen",
     "exitFullscreen": "Leave full screen",
+    "back": "Back to the side panel",
     "close": "Close the page",
     "loading": "Loading the page",
     "errorTitle": "The page could not open",

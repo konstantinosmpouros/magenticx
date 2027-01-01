@@ -8,9 +8,13 @@
     "ariaBuilding": "Página interativa: {{title}}, em preparação",
     "ariaLine": "Página interativa: {{title}}. {{line}}",
     "openAria": "Abrir a página: {{title}}",
-    "openEarlierAria": "Abrir a versão anterior: {{title}}"
+    "openEarlierAria": "Abrir a versão anterior: {{title}}",
+    "stopAria": "Parar a página: {{title}}"
   },
   "count": {
+    "files_one": "{{count}} arquivo",
+    "files_many": "{{count}} arquivos",
+    "files_other": "{{count}} arquivos",
     "photos_one": "{{count}} foto",
     "photos_many": "{{count}} fotos",
     "photos_other": "{{count}} fotos",
@@ -50,7 +54,8 @@
   "live": {
     "starting": "Começando",
     "reading": "Escolhendo o que a página precisa",
-    "check": "Verificando se tudo está no lugar"
+    "check": "Verificando se tudo está no lugar",
+    "writing": "Escrevendo {{name}}…"
   },
   "panel": {
     "section": "página",
@@ -64,6 +69,7 @@
     "versionLatest": "Versão {{version}} (a mais recente)",
     "fullscreen": "Tela cheia",
     "exitFullscreen": "Sair da tela cheia",
+    "back": "Voltar ao painel lateral",
     "close": "Fechar a página",
     "loading": "Carregando a página",
     "errorTitle": "Não foi possível abrir a página",

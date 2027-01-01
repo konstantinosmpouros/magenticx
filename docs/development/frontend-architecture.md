@@ -30,6 +30,7 @@ src/
     avatar.css                            #   the avatar's space (§ The avatar)
     answer.css                            #   the one gap between the parts of an answer, whatever they are
     agent-map.css  plan.css  subagent.css #   the agent map's tree; the plan checklist; the live border of running work
+    cards.css                             #   what moves by itself in the work cards' scenes (command_card/scenes)
     login.css  welcome.css  brand-mark.css  #   the sign-in sky; the first-visit welcome; the soft-node mark
     motion.css                            #   Radix panels' open / close, mirrors shared/lib/motion/panels.ts
     pickers.css  premium-surface.css      #   the pickers' surface tokens; menus opened from the Settings panel
@@ -447,29 +448,34 @@ src/
   builder once the Plugins page's `mcp.json` view used them too (plan 46).
 - **Workflow mini graph** (`shared/ui/workflow-mini-graph.tsx`: `WorkflowMiniGraph`,
   layout `shared/lib/workflowMiniGraph.ts`, step-kind icons and tile
-  `shared/lib/workflowKinds.ts`) moved out of `features/workflows` once the chat's
-  Workflow builder card and draft tile drew it too (plan 50 R10). `grow` adds the
-  tiles one at a time while a build runs.
-- **Agent-command cards and modes** (plan 06 P0). The shell of a command's card
-  (`features/chat/components/message_parts/command_card/CommandCard.tsx`:
-  `CommandCardSurface`, `CommandCardHeading`, `CommandCardStatusBadge`,
-  `CommandCardFooter`, `CommandCardButton`, `COMMAND_CARD_WIDTH`) was promoted out
-  of the Workflow builder's card once Deep Research's card needed it; Workflow keeps
-  its graph strip. Its composer mode is one hook for every agent command
+  `shared/lib/workflowKinds.ts`) moved out of `features/workflows` once the chat
+  drew workflows too (plan 50 R10). The start page's template cards show it; the chat's
+  card takes only the order of the steps from its layout (`features/chat/lib/workflowBoard.ts`).
+- **Work cards and agent-command modes** (plan 06 P0). Live page, Research, Deep
+  research and Workflow are one card in the chat
+  (`features/chat/components/message_parts/command_card/`), 440 px wide, that changes in
+  place from the work to its result. `CommandCard.tsx` is the surface and the band on
+  top; `CommandCardParts.tsx` what is under it (`CommandCardHead`, `CommandCardWork`: the
+  row that says how far it is and opens the steps, `CommandCardActions`, `CommandCardSteps`,
+  `CommandCardSwap`); `OpenSurface.tsx` a card clicked whole. Each card's own character is
+  only its **scene** in the band (`scenes/`: `PageScene`, `ResearchScene`,
+  `DeepResearchScene`, `WorkflowScene`), which gets the band's measured width and is
+  decoration: everything it shows is also said in words. The mark is one gold symbol on a
+  dark tile for all four. **Motion:** the surface watches whether it is on screen
+  (`cardMotion.ts`); off screen, or with reduced motion, `useCardTransition` lands every
+  change at once, `.card-loop` animations (`styles/cards.css`) and Orbi stop, and the clock
+  does not tick. Only transform and opacity move, each loop on an element of its own, so a
+  ten-minute research costs about 1% of the main thread. Its composer mode is one hook for every agent command
   (`features/chat/hooks/useAgentCommandMode.ts` over the turn rules in
   `features/chat/lib/agentCommandTurns.ts`;
   `useResearchMode` (Research, Deep research) is its config; `useComposerCommandModes` keeps one mode on at a
   time and feeds `ChatInputBar`'s `commandModes`). It stays in `features/chat`:
   only the chat uses it. Deep Research's card (plan 06 P2) is
-  `message_parts/ResearchCard.tsx` with `ResearchReportTile`, `ResearchDetails` and
-  `ResearchParts` on that shell; its view rules are `features/chat/lib/researchView.ts`,
-  its ticking time `features/chat/hooks/useResearchElapsed.ts`. What a card that shows
-  steps and then a result is made of is in `command_card/CommandCardParts.tsx`
-  (`CommandCardPreview`, `CommandCardHead`, `CommandCardIcon`, `CommandCardProgress`,
-  `CommandCardSteps`, `CommandCardLiveLine`, `CommandCardChip`, `CommandCardIconButton`), with `OpenSurface.tsx`
-  for a card clicked whole; the Workflow card does not use them. A live page's card
-  (`message_parts/LivePageCard.tsx`, its steps in `features/chat/lib/livePageSteps.ts`) is
-  made of the same parts. The research card reads
+  `message_parts/ResearchCard.tsx` with `ResearchDetails` and
+  `ResearchParts`; its view rules are `features/chat/lib/researchView.ts`,
+  its ticking time `features/chat/hooks/useResearchElapsed.ts`. A live page's card is
+  `message_parts/LivePageCard.tsx` (its steps in `features/chat/lib/livePageSteps.ts`, the
+  drawing of the page in `features/chat/lib/pageSketch.ts`). The research card reads
   its place in the conversation through `ResearchRunsContext`
   (`features/chat/lib/researchContext.ts`, provided by `useChatWorkspace` like
   `WorkflowBuildsContext`). Its plan rows use AI Elements `Task`, adapted in

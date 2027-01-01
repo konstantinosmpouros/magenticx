@@ -183,6 +183,7 @@ describe("the Schedule tab", () => {
                 liveMessageId={null}
                 liveTimeline={null}
                 fileActions={{ onPreview: vi.fn(), onDownload: vi.fn(), onLoad: vi.fn(async () => new Blob()) }}
+                pageActions={null}
               />
             </SideDockContext.Provider>
             <div ref={setHost} />

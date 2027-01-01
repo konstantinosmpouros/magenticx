@@ -1,8 +1,12 @@
 // @vitest-environment happy-dom
 import { useState } from "react";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+const api = vi.hoisted(() => ({ downloadLivePage: vi.fn(async () => ({ blob: new Blob(), filename: "naxos.zip" })) }));
+vi.mock("@/shared/lib/api", async (original) => ({ ...(await original<object>()), ...api }));
+vi.mock("@/shared/lib/download", () => ({ triggerBrowserDownload: vi.fn() }));
 
 // The markdown renderer pulls in KaTeX's stylesheet, which Node cannot import.
 vi.mock("@/shared/ui/ai-elements/response", () => ({
@@ -15,22 +19,24 @@ vi.mock("@/shared/hooks/use-mobile", () => ({ useIsMobile: () => mobile.value })
 import { ConversationPanel, type AgentReview } from "@/features/chat/components/conversation_panel/ConversationPanel";
 import { buildAgentMap, collectAgentMapAnswers, taskAgentNodes, type AgentMap } from "@/features/chat/lib/agentMap";
 import { CanvasOpenerContext } from "@/features/chat/lib/canvasOpener";
-import { branchFiles, branchTimelines, splitAgents, usedHere } from "@/features/chat/lib/conversationPanel";
+import { usePanelPage } from "@/features/chat/hooks/usePanelPage";
+import { branchFiles, branchPages, branchTimelines, splitAgents, usedHere } from "@/features/chat/lib/conversationPanel";
 import { buildConversationPlans, collectPlanAnswers } from "@/features/chat/lib/conversationPlans";
 import type { McpToolOriginOf } from "@/features/chat/lib/mcpToolDirectory";
 import { buildTaskCardTree } from "@/features/chat/lib/taskTreeAdapter";
 import { BackgroundTasksContext, type BackgroundTasksContextValue } from "@/features/inference";
+import { createTimeline, reduceTimelineEvents } from "@/features/inference/timeline";
 import { applyTaskFrame, createTaskTree } from "@/features/inference/taskTree";
 import { AsyncTaskSchema } from "@/shared/lib/schemas";
 import { CitationSourcesContext } from "@/shared/lib/citations-context";
 import { SideDockContext, type SideDock } from "@/shared/lib/sideDock";
-import type { AttachmentOut, CitationSource, CitationSourceMap, MessageOut } from "@/shared/lib/types";
+import type { AttachmentOut, CitationSource, CitationSourceMap, MessageOut, RunTimeline } from "@/shared/lib/types";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 
 /**
  * The conversation's side panel: a menu that opens tabs, the agents at work
  * apart from the ones that ended (a click opens one's work), the plan, the
- * files of the branch and what its answers used. Background tasks and the
+ * files and the live pages of the branch and what its answers used. Background tasks and the
  * browser say they are empty until the app has them.
  */
 
@@ -120,10 +126,39 @@ const tasksValue = () =>
 
 const actions = () => ({ onPreview: vi.fn(), onDownload: vi.fn(), onLoad: vi.fn(async () => new Blob()) });
 
-function setup({ docked = true, map = agentMap(), messages = MESSAGES, sources = new Map() as CitationSourceMap } = {}) {
+const V = (n: number) => `${n}${n}${n}${n}${n}${n}${n}${n}-aaaa-4aaa-8aaa-aaaaaaaaaaaa`;
+const pageStarted = (folder: string, title: string) => event("PAGE_STARTED", { folder, title });
+const pageReady = (folder: string, title: string, version: number, id: number) =>
+  event("PAGE_READY", {
+    folder,
+    title,
+    versionId: V(id),
+    version,
+    files: ["index.html", "style.css"].map((name) => ({ path: `output/${folder}/${name}`, size: 1, kind: "other" })),
+    inputs: [],
+    totalBytes: 2,
+  });
+const pageAnswer = (id: string, at: Date, ...events: object[]) =>
+  message(id, "ai", { created_at: at, streamingStatus: "completed", rawEvents: events as MessageOut["rawEvents"] });
+/** Two pages, the first changed again after the second was made. */
+const PAGE_MESSAGES = [
+  pageAnswer("p1", new Date(2026, 4, 2, 9, 0), pageReady("naxos", "A week on Naxos", 1, 1)),
+  pageAnswer("p2", new Date(2026, 4, 3, 9, 0), pageReady("quiz", "Greek islands quiz", 1, 2)),
+  pageAnswer("p3", new Date(2026, 4, 4, 9, 0), pageReady("naxos", "Naxos, seven days", 2, 3)),
+];
+
+function setup({
+  docked = true,
+  map = agentMap(),
+  messages = MESSAGES,
+  sources = new Map() as CitationSourceMap,
+  live = { messageId: null, timeline: null } as { messageId: string | null; timeline: RunTimeline | null },
+  ownPages = true,
+} = {}) {
   const tasks = tasksValue();
   const fileActions = actions();
   const openCanvas = vi.fn();
+  const openPage = vi.fn();
   const onClose = vi.fn();
   const plans = buildConversationPlans(collectPlanAnswers(messages, { messageId: null, timeline: null }));
   function Harness() {
@@ -144,9 +179,10 @@ function setup({ docked = true, map = agentMap(), messages = MESSAGES, sources =
                 plans={plans}
                 agentName="Omni"
                 messages={messages}
-                liveMessageId={null}
-                liveTimeline={null}
+                liveMessageId={live.messageId}
+                liveTimeline={live.timeline}
                 fileActions={fileActions}
+                pageActions={ownPages ? { userId: "u", conversationId: "c", open: openPage } : null}
               />
             </SideDockContext.Provider>
             </CitationSourcesContext.Provider>
@@ -157,7 +193,7 @@ function setup({ docked = true, map = agentMap(), messages = MESSAGES, sources =
     );
   }
   render(<Harness />);
-  return { user: userEvent.setup(), tasks, fileActions, openCanvas, onClose };
+  return { user: userEvent.setup(), tasks, fileActions, openCanvas, openPage, onClose };
 }
 
 const panel = () => screen.getByTestId("conversation-panel");
@@ -236,6 +272,7 @@ describe("agents that wait for an approval", () => {
               liveMessageId={null}
               liveTimeline={null}
               fileActions={actions()}
+              pageActions={null}
             />
           </BackgroundTasksContext.Provider>
         </TooltipProvider>
@@ -295,6 +332,7 @@ describe("the conversation panel", () => {
       "Browser",
       "Plan1 of 2",
       "Files3",
+      "Live pages",
       "Used here1",
     ]);
   });
@@ -420,11 +458,136 @@ describe("the conversation panel", () => {
       ["Background tasks", "No background tasks"],
       ["Plan", "No plan yet"],
       ["Files", "No files yet"],
+      ["Live pages", "No live pages yet"],
       ["Used here", "Nothing used yet"],
     ]) {
       await user.click(button(tab));
       expect(within(panel()).getByText(title)).toBeInTheDocument();
       await user.click(button("Open another tab"));
     }
+  });
+});
+
+describe("the live pages", () => {
+  const live = (...events: object[]) => ({
+    messageId: "p4",
+    timeline: reduceTimelineEvents(createTimeline(), events as Parameters<typeof reduceTimelineEvents>[1]),
+  });
+  const none = { messageId: null, timeline: null };
+
+  it("are one entry per page, the one changed last first, with its earlier versions", () => {
+    expect(
+      branchPages(PAGE_MESSAGES, none).map((page) => [
+        page.title,
+        page.latest?.version.version,
+        page.latest?.madeAt.getDate(),
+        page.earlier.map((one) => one.version.version),
+        page.building,
+      ]),
+    ).toEqual([
+      ["Naxos, seven days", 2, 4, [1], null],
+      ["Greek islands quiz", 1, 3, [], null],
+    ]);
+    expect(branchPages(MESSAGES, none)).toEqual([]);
+  });
+
+  it("have the one being made first, with what is there of it", () => {
+    const messages = [...PAGE_MESSAGES, message("p4", "ai")];
+    const again = branchPages(messages, live(pageStarted("quiz", "Greek islands quiz")));
+    expect(again.map((page) => [page.folder, page.latest?.version.version, page.building])).toEqual([
+      ["quiz", 1, "Getting started"],
+      ["naxos", 2, null],
+    ]);
+    const first = branchPages(messages, live(pageStarted("trips", "Trips")));
+    expect(first[0]).toMatchObject({ folder: "trips", title: "Trips", latest: null, earlier: [] });
+    const made = branchPages(messages, live(pageStarted("trips", "Trips"), pageReady("trips", "Trips", 1, 4)));
+    expect(made[0]).toMatchObject({ folder: "trips", building: null, latest: { version: { version: 1 } } });
+  });
+
+  it("open from their rows, an earlier version too, and download from there", async () => {
+    const { user, openPage, onClose } = setup({ messages: PAGE_MESSAGES });
+    await user.click(button(/^Live pages/));
+    const row = button(/^Naxos, seven days/);
+    expect(row).toHaveTextContent("Naxos, seven days · 2 files · Version 2May 4");
+    await user.click(row);
+    expect(openPage).toHaveBeenLastCalledWith(V(3));
+    // Beside the chat the panel is not closed from here: the page takes its place.
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Only a page with more than one version has them.
+    expect(within(panel()).getAllByRole("button", { name: /earlier version/ })).toHaveLength(1);
+    expect(within(panel()).queryByRole("list", { name: /^Earlier versions/ })).toBeNull();
+    await user.click(button("1 earlier version"));
+    const earlier = within(panel()).getByRole("list", { name: "Earlier versions of Naxos, seven days" });
+    await user.click(within(earlier).getByRole("button", { name: /^Version 1/ }));
+    expect(openPage).toHaveBeenLastCalledWith(V(1));
+
+    await user.click(button("Download Naxos, seven days (ZIP)"));
+    expect(api.downloadLivePage).toHaveBeenCalledWith({ userId: "u", conversationId: "c", versionId: V(3) }, "naxos.zip");
+  });
+
+  it("say what the agent does on the one being made; there is nothing to open yet", async () => {
+    const { user } = setup({ messages: [message("p4", "ai")], live: live(pageStarted("trips", "Trips")) });
+    await user.click(button(/^Live pages/));
+    expect(within(panel()).getByRole("listitem")).toHaveTextContent("Trips · Getting started");
+    expect(within(panel()).queryByRole("button", { name: /^Trips/ })).toBeNull();
+  });
+
+  it("step aside for the page on a phone, and only inform while the conversation loads", async () => {
+    mobile.value = true;
+    const { user, openPage, onClose } = setup({ docked: false, messages: PAGE_MESSAGES });
+    await user.click(button(/^Live pages/));
+    await user.click(button(/^Greek islands quiz/));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(openPage).toHaveBeenCalledWith(V(2));
+  });
+
+  it("only inform while the conversation is not at hand", async () => {
+    const { user } = setup({ messages: PAGE_MESSAGES, ownPages: false });
+    await user.click(button(/^Live pages/));
+    expect(within(panel()).queryByRole("button", { name: /^Greek islands quiz/ })).toBeNull();
+    expect(within(panel()).queryByRole("button", { name: /^Download/ })).toBeNull();
+  });
+});
+
+describe("the way back from a page", () => {
+  type Props = { conversationId: string; pageOpen: boolean; slotTaken: boolean };
+  const start = () => {
+    const openPanel = vi.fn();
+    const closePage = vi.fn();
+    const closed: Props = { conversationId: "c", pageOpen: false, slotTaken: false };
+    const hook = renderHook((props: Props) => usePanelPage({ ...props, openPanel, closePage }), { initialProps: closed });
+    const open = (byPanel: boolean) => {
+      act(() => hook.result.current.opening(byPanel));
+      hook.rerender({ ...closed, pageOpen: true });
+    };
+    return { ...hook, openPanel, closePage, closed, open };
+  };
+
+  it("is there for a page the panel opened, and the browser's Back takes it", () => {
+    const { result, rerender, openPanel, closed, open } = start();
+    open(true);
+    expect(result.current.back).toBe(openPanel);
+    rerender(closed);
+    expect(openPanel).toHaveBeenCalledTimes(1);
+    // Once: the page opened next from its card has none.
+    open(false);
+    expect(result.current.back).toBeNull();
+    rerender(closed);
+    expect(openPanel).toHaveBeenCalledTimes(1);
+  });
+
+  it("is not taken by the X, another conversation, or what stands there instead", () => {
+    const { result, rerender, openPanel, closePage, closed, open } = start();
+    open(true);
+    act(() => result.current.close());
+    expect(closePage).toHaveBeenCalledTimes(1);
+    rerender(closed);
+    open(true);
+    rerender({ ...closed, conversationId: "other" });
+    rerender(closed);
+    open(true);
+    rerender({ ...closed, slotTaken: true });
+    expect(openPanel).not.toHaveBeenCalled();
   });
 });

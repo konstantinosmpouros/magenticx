@@ -27,8 +27,6 @@
     --primary: 262 94% 70%;
     --primary-foreground: var(--obsidian-1);
     --primary-glow: var(--obsidian-4);
-    /* The end of a primary gradient (light.css): from the violet to the pink. */
-    --primary-end: var(--obsidian-4);
 
     --secondary: 0 0% 12%;
     --secondary-foreground: 0 0% 98%;
@@ -93,6 +91,19 @@
     --orb-glow-1: var(--obsidian-2);
     --orb-glow-2: var(--obsidian-3);
     --orb-glow-3: var(--obsidian-4);
+
+    /* The chat's four work cards (light.css explains them): the night a step
+       darker, and Research's daylight dimmed for black. */
+    --night-sky: 231 48% 8%;
+    --night-sky-end: 250 40% 22%;
+    --night-cover: 236 42% 24%;
+    --night-ink: 226 50% 94%;
+    --night-star: 43 88% 74%;
+    --research: 194 78% 62%;
+    --research-ground: 200 52% 21%;
+    --research-ground-end: 188 34% 15%;
+    --research-sheet: 198 34% 91%;
+    --research-ink: 205 50% 13%;
 
     /* The scrim behind dialogs, sheets and modal cards (`bg-scrim`): near
        black, deeper than the light one, so the page's cards and text recede

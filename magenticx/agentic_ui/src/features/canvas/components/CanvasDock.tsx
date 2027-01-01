@@ -34,7 +34,9 @@
  * slot closes or the user drags its edge), so the chat neither reflows nor
  * scrolls, and only the content changes — the leaving one lifted out of the
  * flow and fading, the arriving one fading in with a small shift (opacity
- * only under reduced motion).
+ * only under reduced motion). A live page changes hands the same way but at its
+ * own width, and leaves the panel its own: it is made to be looked at, and a
+ * panel's width would show its phone layout.
  */
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -122,8 +124,8 @@ const LIFTED = {
   document: "group-data-[slot=aside]/dock:absolute group-data-[slot=aside]/dock:inset-y-0 group-data-[slot=aside]/dock:right-0",
 } as const;
 
-/** What holds the docked slot beside the chat. */
-type Slot = "document" | "aside" | null;
+/** What holds the docked slot beside the chat; a page and a document are one place (`data-slot`). */
+type Slot = "document" | "page" | "aside" | null;
 
 /**
  * The slot changing hands (canvas ⇄ side panel): the arriving content fades in
@@ -164,6 +166,8 @@ export function CanvasDock({
   const isPhone = useIsMobile();
   // The width the slot keeps when it changes hands (px), until it closes or is dragged.
   const [held, setHeld] = useState<number | null>(null);
+  // It changed hands between a side panel and what stands in the canvas's place.
+  const [handover, setHandover] = useState(false);
   const panel = useResizablePanel({
     ...CANVAS_PANEL,
     label: t("dock.resize"),
@@ -193,17 +197,19 @@ export function CanvasDock({
   // Who holds the slot, and the width it had the moment it changes hands.
   // Set during render (React's "adjust state on a prop change"), so the
   // newcomer's very first frame already has the old width: no reflow at all.
-  const slot: Slot = docked ? "document" : asideOpen ? "aside" : null;
+  const slot: Slot = docked ? (document ? "document" : "page") : asideOpen ? "aside" : null;
   const [lastSlot, setLastSlot] = useState<Slot>(slot);
   const asideRef = useRef<HTMLElement>(null);
   const documentRef = useRef<HTMLDivElement>(null);
   if (slot !== lastSlot) {
-    const leaving = lastSlot === "aside" ? asideRef.current : lastSlot === "document" ? documentRef.current : null;
     setLastSlot(slot);
-    const width = lastSlot !== null && slot !== null ? (leaving?.getBoundingClientRect().width ?? 0) : 0;
+    const swaps = slot !== null && lastSlot !== null;
+    const ownWidth = slot === "page" || lastSlot === "page";
+    const leaving = lastSlot === "aside" ? asideRef.current : documentRef.current;
+    const width = swaps && !ownWidth ? (leaving?.getBoundingClientRect().width ?? 0) : 0;
     setHeld(width > 0 ? Math.round(width) : null);
+    setHandover(swaps && (slot === "aside" || lastSlot === "aside"));
   }
-  const handover = held !== null;
 
   const sideDock = useMemo<SideDock | null>(
     () =>
@@ -233,7 +239,7 @@ export function CanvasDock({
       : `min(${ASIDE_WIDTH}px, calc(100% - ${CANVAS_PANEL.siblingMin}px))`;
 
   return (
-    <div ref={panel.areaRef} data-slot={slot ?? undefined} className="group/dock relative flex min-h-0 flex-1 overflow-x-clip">
+    <div ref={panel.areaRef} data-slot={slot === "page" ? "document" : (slot ?? undefined)} className="group/dock relative flex min-h-0 flex-1 overflow-x-clip">
       {/* `isolate`: the chat's own layers (its sticky composer, z-40) stay
           inside it, so a canvas covering the chat paints over all of them. */}
       <div ref={chatRef} data-chat-column className="relative isolate flex min-w-0 flex-1 flex-col">

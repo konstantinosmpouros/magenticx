@@ -8,9 +8,12 @@
     "ariaBuilding": "Live-Seite: {{title}}, wird erstellt",
     "ariaLine": "Live-Seite: {{title}}. {{line}}",
     "openAria": "Seite öffnen: {{title}}",
-    "openEarlierAria": "Frühere Version öffnen: {{title}}"
+    "openEarlierAria": "Frühere Version öffnen: {{title}}",
+    "stopAria": "Erstellen der Seite stoppen: {{title}}"
   },
   "count": {
+    "files_one": "{{count}} Datei",
+    "files_other": "{{count}} Dateien",
     "photos_one": "{{count}} Foto",
     "photos_other": "{{count}} Fotos",
     "excel_one": "{{count}} Excel",
@@ -42,7 +45,8 @@
   "live": {
     "starting": "Es geht los",
     "reading": "Auswählen, was die Seite braucht",
-    "check": "Prüfen, ob alles an seinem Platz ist"
+    "check": "Prüfen, ob alles an seinem Platz ist",
+    "writing": "Schreibt {{name}}…"
   },
   "panel": {
     "section": "Seite",
@@ -56,6 +60,7 @@
     "versionLatest": "Version {{version}} (neueste)",
     "fullscreen": "Vollbild",
     "exitFullscreen": "Vollbild verlassen",
+    "back": "Zurück zur Seitenleiste",
     "close": "Seite schließen",
     "loading": "Seite wird geladen",
     "errorTitle": "Die Seite konnte nicht geöffnet werden",

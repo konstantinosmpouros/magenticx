@@ -1366,22 +1366,14 @@
     "ariaWaiting": "En attente sur le workflow {{title}}",
     "ariaUpdating": "Mise à jour du workflow {{title}}",
     "ariaBuilding": "Création du workflow {{title}}",
-    "placeholder": "Les étapes apparaissent ici au fur et à mesure de leur ajout.",
     "buildProgress": "Progression de la création",
     "draft": "Brouillon de workflow",
-    "draftWith": "Brouillon de workflow · {{detail}}",
     "stopBuilding": "Arrêter la création",
     "stop": "Arrêter",
     "activity": "Activité",
     "noteWaiting": "Répondez aux questions ci-dessous pour lancer la création.",
-    "noteReview": "Rien ne s’exécute tant que vous ne l’avez pas examiné et enregistré.",
     "openDetails": "Ouvrir les détails",
-    "stoppedKept": "Arrêté. Le brouillon conserve ce qui a été créé jusqu’ici.",
-    "stoppedNothing": "Arrêté. Rien n’a été créé.",
-    "failedKept": "La création a échoué. Le brouillon conserve ce qui a été créé jusqu’ici.",
-    "failedNothing": "La création a échoué. Rien n’a été créé.",
     "endedAria": "Workflow {{title}} : {{phase}}",
-    "openDraft": "Ouvrir le brouillon",
     "details": "Détails",
     "newWorkflow": "Nouveau workflow",
     "discardFailed": "Le brouillon n’a pas pu être abandonné",
@@ -1398,7 +1390,6 @@
     "assumptions": "Hypothèses",
     "summary": "Résumé",
     "workflow": "Workflow",
-    "captionVersion": "{{kind}} v{{version}} · {{steps}}",
     "caption": "{{kind}} · {{steps}}",
     "stoppedEarly": "Arrêté prématurément",
     "warnings_one": "{{count}} avertissement",
@@ -1412,7 +1403,6 @@
     "buildDetails": "Détails de la création",
     "discardDraft": "Abandonner le brouillon",
     "tileAria": "{{kind}} {{name}}",
-    "more": "+{{count}} de plus",
     "noteSave": "Rien ne s’exécute tant que vous ne l’avez pas enregistré.",
     "discard": "Abandonner",
     "discardTitle": "Abandonner ce brouillon ?",
@@ -1434,6 +1424,44 @@
     "changedSinceBody": "Regardez les dernières modifications, puis réessayez.",
     "changes": "Modifications",
     "changesLoading": "Chargement des modifications…"
+  },
+  "workCard": {
+    "showPlan": "Afficher le plan",
+    "showSteps": "Afficher les étapes",
+    "nOf": "{{n}} sur {{count}}",
+    "stage": {
+      "choose": "Choix",
+      "add": "Ajout",
+      "check": "Vérification"
+    },
+    "assumptions_one": "{{count}} hypothèse",
+    "assumptions_many": "{{count}} hypothèses",
+    "assumptions_other": "{{count}} hypothèses",
+    "reviewDraft": "Examiner le brouillon",
+    "approving": "En attente de votre approbation",
+    "approvingChange": "En attente de votre accord sur les modifications",
+    "testing": "Test de {{step}}…",
+    "test": {
+      "running": "En cours de test",
+      "passed": "Test réussi",
+      "failed": "Test échoué"
+    },
+    "noteApprove": "Rien ne s’exécute avant votre approbation.",
+    "noteApproveChange": "Il s’exécute comme avant jusqu’à votre accord.",
+    "on": "Actif",
+    "onChanged": "Actif, avec les modifications",
+    "needs": "Pas encore actif",
+    "needsChange": "Modifications pas encore actives",
+    "moreNeeds_one": "Et {{count}} autre.",
+    "moreNeeds_many": "Et {{count}} autres.",
+    "moreNeeds_other": "Et {{count}} autres.",
+    "runsManual": "S’exécute quand vous le lancez.",
+    "runsAfter": "S’exécute après un autre workflow.",
+    "unfinished": "Non terminé.",
+    "declined": "Non approuvé.",
+    "nothingSaved": "Rien n’a été enregistré.",
+    "staysAsWas": "Le workflow reste comme il était.",
+    "deleted": "Ce workflow a été supprimé : « {{name}} »."
   },
   "planUi": {
     "plan": "Plan",
@@ -1561,28 +1589,13 @@
       "failed": "Échec avant la rédaction d'un rapport",
       "answered": "Réponse dans le chat, sans rapport"
     },
-    "reportKind": {
-      "research": "Rapport de recherche",
-      "deep": "Rapport de recherche approfondie"
-    },
     "openReport": "Ouvrir le rapport",
-    "sourcesSoFar_one": "{{count}} source pour l'instant",
-    "sourcesSoFar_other": "{{count}} sources pour l'instant",
-    "sourcesSoFar_many": "{{count}} sources pour l'instant",
     "questionCount_one": "{{count}} question",
     "questionCount_other": "{{count}} questions",
     "questionCount_many": "{{count}} questions",
     "stillOpen_one": "{{count}} encore ouverte",
     "stillOpen_other": "{{count}} encore ouvertes",
     "stillOpen_many": "{{count}} encore ouvertes",
-    "elapsed": {
-      "s": "{{s}} s",
-      "ms": "{{m}} min {{s}} s"
-    },
-    "page": {
-      "summary": "Résumé",
-      "findings": "Résultats"
-    },
     "openReportAria": "Ouvrir le rapport : {{title}}",
     "openDraftAria": "Ouvrir le brouillon : {{title}}",
     "detailsAria": "Détails de « {{title}} »",
@@ -1807,6 +1820,7 @@
       "browser": "Navigateur",
       "plan": "Plan",
       "files": "Fichiers",
+      "pages": "Pages interactives",
       "used": "Utilisés ici"
     },
     "runningCount_one": "{{count}} en cours",
@@ -1827,6 +1841,10 @@
     "outputs": "Résultats",
     "yourFiles": "Vos fichiers",
     "openFile": "Ouvrir {{name}}",
+    "earlierVersions_one": "{{count}} version précédente",
+    "earlierVersions_many": "{{count}} versions précédentes",
+    "earlierVersions_other": "{{count}} versions précédentes",
+    "earlierOf": "Versions précédentes de {{title}}",
     "web": "Recherche web",
     "showAll": "Afficher les {{total}}",
     "connectors": "Connecteurs",
@@ -1851,6 +1869,10 @@
       "files": {
         "title": "Aucun fichier pour l'instant",
         "text": "Ce que l'agent crée et ce que vous joignez apparaîtra ici."
+      },
+      "pages": {
+        "title": "Aucune page interactive pour l'instant",
+        "text": "Les petits sites web que l'agent crée pour vous apparaîtront ici."
       },
       "used": {
         "title": "Rien d'utilisé pour l'instant",

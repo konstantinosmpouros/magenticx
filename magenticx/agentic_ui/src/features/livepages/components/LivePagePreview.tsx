@@ -25,6 +25,7 @@ export function LivePagePreview({
   versionId,
   title,
   scrollRoot,
+  skeleton = true,
 }: {
   userId: string;
   conversationId: string;
@@ -32,6 +33,8 @@ export function LivePagePreview({
   title: string;
   /** The scroller the card is in (a selector for `closest`). */
   scrollRoot: string;
+  /** What stands there until the page has loaded (a skeleton) or when it cannot open (an icon); off where the card already shows a drawing of it. */
+  skeleton?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const running = usePreviewSlot(box, scrollRoot);
@@ -63,11 +66,11 @@ export function LivePagePreview({
   const loaded = url !== null && loadedUrl === url;
   return (
     <div ref={box} className="pointer-events-none absolute inset-0" data-testid="live-page-preview">
-      {failed ? (
+      {loaded || !skeleton ? null : failed ? (
         <span className="absolute inset-0 grid place-items-center text-muted-foreground">
           <PanelsTopLeft className="h-7 w-7" strokeWidth={1.5} />
         </span>
-      ) : loaded ? null : (
+      ) : (
         <span className="loading-skeleton absolute inset-0" data-testid="live-page-skeleton" />
       )}
       {url && size ? (

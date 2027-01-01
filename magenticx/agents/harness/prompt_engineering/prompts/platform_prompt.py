@@ -50,7 +50,9 @@ _MAP = """\
   top, opens Rename, Pin, Archive and Delete; Share, beside it, makes a link
   anyone can read. A Private chat stays out of the list, search and memory.
   A document or a live page (a small page an agent makes, to look at or use)
-  opens beside the chat from its card, which also downloads it.
+  opens beside the chat from its card, which also downloads it. The Live pages
+  tab of the side panel (the button at the top right) lists every page of the
+  conversation with its earlier versions.
 - **Agents**: the platform's agents and the user's own. New agent builds one,
   with its instructions, model, tools, skills and sub-agents. An agent's page
   has its model, Tools, Skills, Approvals (which tools ask first), Memory (what

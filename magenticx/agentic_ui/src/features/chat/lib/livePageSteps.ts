@@ -12,6 +12,7 @@ import { partialToolArgs } from "@/shared/lib/partialToolArgs";
 import type { LivePageBlock, RunTimeline, TimelineToolExecution } from "@/shared/lib/types";
 
 import { countLines, newestLines } from "./liveText";
+import { pageSketch, type PageSketch } from "./pageSketch";
 import { stepFailed } from "./toolOutcome";
 import { basename, parseToolArgs } from "./toolPresentation";
 
@@ -39,10 +40,16 @@ export type LivePageProgress = {
   steps: LivePageStep[];
   /** What is happening now, in one line. */
   live: string;
-  /** While the page is written: its newest files, in place of that line. */
+  /** While the page is written and checked: its newest files. */
   files: LivePageFile[];
+  /** The lines of all its files together. */
+  lineCount: number;
   /** The newest code of the page; "" until its first characters. */
   code: string;
+  /** Which line of its file the last line of `code` is; null where it is not known (a change inside a file). */
+  codeLine: number | null;
+  /** When the agent began the page (ms); null when its calls carry no time. */
+  startedAt: number | null;
 };
 
 const READ_TOOLS = new Set(["read_file", "view_image"]);
@@ -58,7 +65,7 @@ const UPLOAD_PATH = /^\/?(?:conversation\/)?input\/(.+)$/;
 /** An upload a command opens: in quotes (its name may have spaces), or up to the next space. */
 const UPLOAD_IN_COMMAND = /\binput\/(?:([^'"`\n]+?\.\w{1,8})(?=['"`])|([^\s'"`;|&()<>]+\.\w{1,8}))/g;
 
-/** The files shown under the step that writes them, and the lines of code over it. */
+/** The files named on the card, and the lines of code over them. */
 const MAX_FILES = 3;
 const CODE_LINES = 14;
 
@@ -109,13 +116,45 @@ const uploadName = (path: string): string | null => {
   return match ? basename(match[1]) : null;
 };
 
+const ownToolCalls = (timeline: RunTimeline): TimelineToolExecution[] =>
+  timeline.blocks.flatMap((one) =>
+    one.kind === "thinking" ? one.items.filter((item): item is TimelineToolExecution => item.kind === "tool") : [],
+  );
+
 /** The answer's own tool calls between the page's two events. */
-function pageTools(block: LivePageBlock, timeline: RunTimeline): TimelineToolExecution[] {
-  return timeline.blocks
-    .flatMap((one) =>
-      one.kind === "thinking" ? one.items.filter((item): item is TimelineToolExecution => item.kind === "tool") : [],
-    )
-    .slice(block.toolsBefore, block.toolsUntil ?? undefined);
+const pageTools = (block: LivePageBlock, timeline: RunTimeline): TimelineToolExecution[] =>
+  ownToolCalls(timeline).slice(block.toolsBefore, block.toolsUntil ?? undefined);
+
+/** What each file of the page holds, from the calls that wrote it whole: the last one counts. */
+function filesWritten(tools: readonly TimelineToolExecution[], folder: string): Map<string, TimelineToolExecution> {
+  const files = new Map<string, TimelineToolExecution>();
+  for (const tool of tools) {
+    if (tool.name !== "write_file" || !isTold(tool, folder)) continue;
+    files.set(pathOf(tool), tool);
+  }
+  return files;
+}
+
+/** The last picture of a page, by the call that wrote its index.html, and the style it was made with. */
+const sketches = new WeakMap<TimelineToolExecution, { styles: TimelineToolExecution[]; sketch: PageSketch | null }>();
+
+/**
+ * What the page looks like so far (`pageSketch`), from the files the agent
+ * wrote in this answer; null when none of it can be drawn: no index.html yet,
+ * a page changed by small edits, one its script builds.
+ */
+export function livePageSketch(block: LivePageBlock, timeline: RunTimeline | null): PageSketch | null {
+  if (!timeline) return null;
+  const files = [...filesWritten(pageTools(block, timeline), block.folder)];
+  const index = files.find(([path]) => basename(path) === "index.html")?.[1];
+  if (!index) return null;
+  const styles = files.flatMap(([path, tool]) => (path.endsWith(".css") ? [tool] : []));
+  const last = sketches.get(index);
+  if (last && last.styles.length === styles.length && styles.every((tool, at) => tool === last.styles[at])) return last.sketch;
+  const textOf = (tool: TimelineToolExecution) => partialToolArgs(tool.argsText).values.content ?? "";
+  const sketch = pageSketch(textOf(index), styles.map(textOf).join("\n"));
+  sketches.set(index, { styles, sketch });
+  return sketch;
 }
 
 /** A call the card tells: it reads an upload or works in the page's folder, and was not refused. */
@@ -215,24 +254,25 @@ export function livePageProgress(block: LivePageBlock, timeline: RunTimeline | n
   let live = i18n.t("livepages:live.starting");
   let pageFiles: LivePageFile[] = [];
   if (writes.length) {
+    // Each file once, as its latest write left it, in the order they began.
+    const latest = new Map<string, LivePageFile>();
+    for (const tool of writes) {
+      const path = pathOf(tool);
+      const { lines } = writtenBy(tool);
+      latest.set(path, {
+        name: basename(path),
+        lines: lines ?? latest.get(path)?.lines ?? null,
+        writing: tool.state === "input-streaming",
+      });
+    }
+    pageFiles = [...latest.values()];
     if (isWritten(writes, block.folder)) {
       active = "check";
       live = i18n.t("livepages:live.check");
     } else {
       active = "write";
-      // Each file once, as its latest write left it, in the order they began.
-      const latest = new Map<string, LivePageFile>();
-      for (const tool of writes) {
-        const path = pathOf(tool);
-        const { lines } = writtenBy(tool);
-        latest.set(path, {
-          name: basename(path),
-          lines: lines ?? latest.get(path)?.lines ?? null,
-          writing: tool.state === "input-streaming",
-        });
-      }
-      pageFiles = [...latest.values()].slice(-MAX_FILES);
-      live = pageFiles.map((file) => file.name).join(", ");
+      const now = pageFiles.filter((file) => file.writing).at(-1) ?? pageFiles[pageFiles.length - 1];
+      live = i18n.t("livepages:live.writing", { name: now.name });
     }
   } else if (last) {
     active = last.photo ? "photos" : files.length > MAX_FILE_STEPS ? "files" : `read:${last.name}`;
@@ -253,10 +293,17 @@ export function livePageProgress(block: LivePageBlock, timeline: RunTimeline | n
   // The one being written, else the last one that was: the picture never goes back to a sketch.
   const coded = [...writes].reverse().filter((tool) => writtenBy(tool).code.trim());
   const newest = coded.find((tool) => tool.state === "input-streaming") ?? coded[0];
+  const shown = newest ? writtenBy(newest) : null;
+  const own = timeline ? ownToolCalls(timeline) : [];
+  const before = own[block.toolsBefore - 1];
+  const began = before?.name === "start_page" ? before : own[block.toolsBefore];
   return {
     steps: order.map((step) => ({ ...step, state: stateOf(step.id) })),
     live,
-    files: pageFiles,
-    code: newest ? writtenBy(newest).code : "",
+    files: pageFiles.slice(-MAX_FILES),
+    lineCount: pageFiles.reduce((sum, file) => sum + (file.lines ?? 0), 0),
+    code: shown?.code ?? "",
+    codeLine: shown?.lines ?? null,
+    startedAt: began?.startedAt ?? null,
   };
 }

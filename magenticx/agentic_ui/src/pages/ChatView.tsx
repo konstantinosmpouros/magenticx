@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -19,6 +19,8 @@ import { useRecap } from "@/features/chat/hooks/useRecap";
 import { AskUserTakeover } from "@/features/chat/components/AskUserTakeover";
 import { isAskUserInterrupt, useBackgroundTasksContext, waitingTasks } from "@/features/inference";
 import { ConversationPanel, type AgentReview } from "@/features/chat/components/conversation_panel/ConversationPanel";
+import type { PageActions } from "@/features/chat/components/conversation_panel/PagesTab";
+import { usePanelPage } from "@/features/chat/hooks/usePanelPage";
 import { SchedulePanelEntry } from "@/features/chat/components/conversation_panel/SchedulePanelEntry";
 import { RunSettingsPicker } from "@/features/chat/components/RunSettingsPicker";
 import { createCommandActions } from "@/features/chat/handlers/commandActions";
@@ -36,7 +38,7 @@ import { findCanvasFile } from "@/features/canvas/lib/canvasFile";
 import { approvalResumeFields } from "@/features/chat/lib/approvalActions";
 import { CanvasOpenerContext, type CanvasOpener } from "@/features/chat/lib/canvasOpener";
 import { splitAgents } from "@/features/chat/lib/conversationPanel";
-import { keepInView } from "@/features/chat/lib/keepInView";
+import { keepInView, readingAnchor } from "@/features/chat/lib/keepInView";
 import { notificationNews } from "@/features/chat/lib/notifyUser";
 import { researchBlockOf } from "@/features/chat/lib/researchRuns";
 import { useCanvasRunSync } from "@/features/canvas/hooks/useCanvasRunSync";
@@ -352,6 +354,18 @@ export default function ChatView() {
     runTimeline,
   );
   const { open: openPageVersion } = pageRoute;
+  // Opened from the side panel's tab, a page leads back to it.
+  const panelPage = usePanelPage({
+    conversationId: canvasConversationId,
+    pageOpen: Boolean(pageRoute.versionId),
+    slotTaken: Boolean(canvas.path || sideDock.aside.openId),
+    openPanel: sideDock.openPanel,
+    closePage: sideDock.closeCanvasInPlace,
+  });
+  const { opening: openingPage } = panelPage;
+  // Stop on a page's card: through a ref, as the handler is new with every render and each card reads this.
+  const stopAnswer = useRef(handleStopStreaming);
+  stopAnswer.current = handleStopStreaming;
   const livePages = useMemo<LivePages | null>(
     () =>
       userId && canvasConversationId
@@ -361,12 +375,30 @@ export default function ChatView() {
             versions: pageVersions,
             open: (versionId, anchor) =>
               keepInView(anchor, () => {
+                openingPage(false);
+                yieldToCanvas();
+                openPageVersion(versionId);
+              }),
+            onStop: isCurrentConversationBusy ? () => stopAnswer.current() : null,
+          }
+        : null,
+    [userId, canvasConversationId, pageVersions, yieldToCanvas, openPageVersion, openingPage, isCurrentConversationBusy],
+  );
+  const panelPages = useMemo<PageActions | null>(
+    () =>
+      userId && canvasConversationId && conversationLoaded
+        ? {
+            userId,
+            conversationId: canvasConversationId,
+            open: (versionId) =>
+              keepInView(readingAnchor(document.querySelector<HTMLElement>("[data-chat-column]")), () => {
+                openingPage(true);
                 yieldToCanvas();
                 openPageVersion(versionId);
               }),
           }
         : null,
-    [userId, canvasConversationId, pageVersions, yieldToCanvas, openPageVersion],
+    [userId, canvasConversationId, conversationLoaded, yieldToCanvas, openPageVersion, openingPage],
   );
   const { setCurrentMessage, focusComposer } = composer;
   // Text a page sends goes after what is already written; the person sends it.
@@ -520,6 +552,7 @@ export default function ChatView() {
                     slot={slot}
                     onSelectVersion={pageRoute.switchTo}
                     onText={addToMessage}
+                    onBack={panelPage.back}
                     ask={
                       conversationLoaded
                         ? {
@@ -534,7 +567,7 @@ export default function ChatView() {
                     }
                   />
                 ),
-                onClose: sideDock.closeCanvasInPlace,
+                onClose: panelPage.close,
               }
             : null
         }
@@ -602,6 +635,7 @@ export default function ChatView() {
             liveMessageId={activeConversationRun?.assistantMessageId ?? null}
             liveTimeline={liveTimeline}
             fileActions={panelFiles}
+            pageActions={panelPages}
           />
         ) : null}
 
