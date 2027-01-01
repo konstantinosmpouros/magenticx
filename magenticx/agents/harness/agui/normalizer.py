@@ -28,11 +28,13 @@ from typing import Any
 from pydantic import ValidationError
 
 from core.logging import get_logger
-from harness.agui.cards import is_card_tool, read_card_event
+from harness.agui.cards import card_value, is_card_tool, read_card_event
 from harness.agui.emitter import AGUIEmitter, Event, encode
+from harness.agui.events import PAGE_STARTED_EVENT_TYPE
 from harness.agui.previews import image_previews
 from harness.async_tasks.mail import mail_data_of
 from harness.async_tasks.notification import report_of
+from harness.conversation_files.page_cards import PageCards
 from harness.conversation_files.paths import (
     InvalidPath,
     image_link_filename,
@@ -88,6 +90,11 @@ _ARGS_FLUSH_CHARS = 2048
 # Only its chunks open tool cards: a model called inside a tool streams on
 # ``messages`` too, and its tool calls are never the agent's.
 _MODEL_NODE = "model"
+
+# The path in a file tool's streamed arguments, before they parse, and how much
+# text may pass without one before its card opens anyway.
+_STREAMED_PATH_RE = re.compile(r'"file_path"\s*:\s*("(?:[^"\\]|\\.)*")')
+_PATH_WITHIN_CHARS = 1000
 
 # The result a streamed card gets when its call never settled as a tool call
 # (the model's arguments could not be read): its card must not stay open.
@@ -316,6 +323,9 @@ class AGUIStreamNormalizer:
     def __init__(self, thread_id: str) -> None:
         self.emitter = AGUIEmitter()
         self.thread_id = thread_id  # the run id: every AG-UI message_id
+        # The live pages this run's answer shows; None where they have no cards
+        # (a background task, a run without a conversation).
+        self.page_cards: PageCards | None = None
         self._run = _RUNS.setdefault(thread_id, _RunMemory()) if thread_id else _RunMemory()
 
         self._reply = _Reply()  # the current model call's reply text
@@ -505,6 +515,8 @@ class AGUIStreamNormalizer:
             self._usage(out, msg)
             self._settle_streamed_calls(out, msg)
         for tc in tool_calls(msg):
+            if not reemitted:
+                self._open_page_card(out, tc["name"], tc["args"].get("file_path") if isinstance(tc["args"], dict) else None)
             self._on_tool_call(out, tc, meta)
 
     # ----------------------------------------------------------- reply text
@@ -608,6 +620,13 @@ class AGUIStreamNormalizer:
                 if call.name in self._special_tools or is_card_tool(call.name) or call.id in self._started_tools:
                     call.skipped = True
                     continue
+                if self.page_cards is not None and self.page_cards.watches(call.name):
+                    # A change of a live page belongs to the page's card, which
+                    # must be there first: wait for the path, the first argument.
+                    path = _STREAMED_PATH_RE.search(call.text[:_PATH_WITHIN_CHARS])
+                    if path is None and len(call.text) < _PATH_WITHIN_CHARS:
+                        continue
+                    self._open_page_card(out, call.name, _parsed(path.group(1)) if path else None)
                 self._open_streamed_card(out, call)
             now = time.monotonic()
             if call.wrapped:
@@ -615,12 +634,29 @@ class AGUIStreamNormalizer:
             elif call.pending and (len(call.pending) >= _ARGS_FLUSH_CHARS or now - call.flushed_at >= _ARGS_FLUSH_SECONDS):
                 self._flush_streamed_args(out, call, now)
 
-    def _open_streamed_card(self, out: list[Event], call: _StreamedCall) -> None:
-        """TOOL_CALL_START for a streaming call; the reasoning part and any reply text before it end first."""
+    def _end_text(self, out: list[Event]) -> None:
+        """A call begins: the reasoning part and any reply text before it end."""
         self._flush_thought(out)
         if self._reply.started and not self._reply.ended:
             self._add(out, self.emitter.response_end(message_id=self.thread_id))
             self._reply.ended = True
+
+    def _open_page_card(self, out: list[Event], tool: str, path: Any) -> None:
+        """PAGE_STARTED when a call changes a live page the user has and its card is not open.
+
+        Sent here and not when the tool runs: a page's file can take a minute to
+        write out. A call that is then refused leaves the card to the end of the
+        run, which shows the page as it is (``harness.tools.live_pages.ending``).
+        """
+        started = self.page_cards.change(tool, path) if self.page_cards is not None else None
+        value = card_value(PAGE_STARTED_EVENT_TYPE, started) if started else None
+        if value is not None:
+            self._end_text(out)
+            self._add(out, self.emitter.custom(PAGE_STARTED_EVENT_TYPE, value))
+
+    def _open_streamed_card(self, out: list[Event], call: _StreamedCall) -> None:
+        """TOOL_CALL_START for a streaming call."""
+        self._end_text(out)
         self._add(out, self.emitter.tool_call_start(tool_call_id=call.id, name=call.name))
         self._started_tools.add(call.id)
         self._open_tools.add(call.id)

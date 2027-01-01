@@ -14,7 +14,7 @@ from deepagents.backends import CompositeBackend
 
 from harness.conversation_files import ConversationFiles, ConversationFileStore
 from harness.filesystem import build_workspace_backend, layout, resolve_branch_thread_id
-from harness.memory import get_memory_pool
+from harness.memory import get_memory_pool, has_memory_pool
 
 
 class MountsMixin:
@@ -62,6 +62,19 @@ class MountsMixin:
                 branch_message_id=str(answer_id) if answer_id else None,
             )
         return self._conversation_files
+
+
+    async def _watch_live_pages(self) -> None:
+        """Let the stream open a live page's card when the model starts to change the page.
+
+        The pages are read once per stream, a resumed one included. Not for a
+        background task: its stream is not the chat's.
+        """
+        ctx = self.context or {}
+        if not (ctx.get("user_id") and ctx.get("conversation_id") and self.async_task_id is None and has_memory_pool()):
+            return
+        await self.conversation_files.load_pages()
+        self.agui_normalizer.page_cards = self.conversation_files.page_cards
 
 
     def _build_composite_backend(self) -> CompositeBackend:

@@ -82,7 +82,7 @@ def test_each_mode_asks_for_what_it_says(ap):
 
 
 def test_ux_tools_never_ask_in_any_mode_even_when_gated(ap):
-    ux = ("ask_user", "present_artifact", "write_todos", "render_chart",
+    ux = ("ask_user", "present_artifact", "start_page", "present_page", "write_todos", "render_chart",
           "list_comments", "reply_to_comment", "add_comment", "review_suggestions")
     policy = _policy(ap, approvals={name: True for name in ux}, author={"write_todos": True})
     for mode in MODES:

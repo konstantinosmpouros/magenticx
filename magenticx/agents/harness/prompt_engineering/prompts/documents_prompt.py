@@ -7,6 +7,10 @@ a canvas document — a markdown file the user opens and edits beside the chat;
 anything else is a reply in the chat, however long. Neither a file nor a
 document on the agent's own initiative.
 
+Something to look at or use rather than to read is a **live page**
+(``harness.tools.live_pages``). Only that it exists is said here: its writing
+rules are the result of ``start_page``.
+
 The second half is how to *edit* a canvas document (Phase 4.3): the user edits
 it too, so a local request is a targeted ``edit_file`` on the exact text,
 never a rewrite that would throw their changes away. The turn tells the agent
@@ -54,6 +58,10 @@ _RULES = """\
   document and names no format: make a canvas document, a markdown file (`.md`)
   in `/conversation/output/`, and present it with `present_artifact`. The user
   opens it beside the chat and edits it there.
+- **Something to look at or use** — a page with their photos, a small
+  dashboard, a calculator, a questionnaire: make a live page. Call `start_page`
+  first; it tells you how one is written. To change or redesign one, change
+  the files in its own folder; the user is shown the new version by itself.
 - **Anything else**, however long — an answer, an explanation, a report
   written in the reply: answer in the chat. No file and no document.
 - **Editing a canvas document** — the user edits it too, and the file always

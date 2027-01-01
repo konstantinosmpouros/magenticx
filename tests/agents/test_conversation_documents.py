@@ -270,7 +270,7 @@ async def test_a_purge_takes_every_version_of_that_user_only(docs):
 
     assert counts == {"conversation_files": 1, "conversation_file_writes": 1, "conversation_file_branches": 1,
                       "conversation_file_versions": 1, "conversation_file_seen": 0,
-                      "conversation_file_comments": 0, "conversation_file_suggestions": 0,
+                      "conversation_file_comments": 0, "conversation_file_suggestions": 0, "conversation_page_versions": 0,
                       "conversation_file_blobs": 1}
     assert (await docs.latest("u2", "c2", BRIEF)).content == "theirs"
 

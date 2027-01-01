@@ -128,6 +128,15 @@ def is_storable(path: str) -> bool:
     return not is_input(path) and any(path.startswith(f"{root}/") for root in MOUNT_ROOTS)
 
 
+def output_folder(path: str) -> str | None:
+    """The first folder of a file under output/ (``/conversation/output/naxos/js/a.js`` → ``naxos``),
+    or None for a file that lies directly in it, or elsewhere."""
+    if not path.startswith(OUTPUT_PREFIX):
+        return None
+    folder, nested, _ = path[len(OUTPUT_PREFIX):].partition("/")
+    return folder if nested else None
+
+
 def ancestors(path: str) -> list[str]:
     """Every proper ancestor of ``path`` (``/a/b/c`` → ``/a``, ``/a/b``)."""
     segments = path.strip("/").split("/")

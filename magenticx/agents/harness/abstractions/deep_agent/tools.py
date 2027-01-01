@@ -83,6 +83,8 @@ class ToolsMixin:
           user-facing deliverable) is attached whenever there's a
           ``conversation_id`` — it has no preference gate but needs a
           conversation whose output/ mount it can point into.
+        * ``start_page`` / ``present_page`` (a live page: a folder of files shown
+          as one page beside the chat) have the same gate.
         * ``ask_user`` (clarifying questions, a HITL pause) additionally needs
           an interactive run — ``interactive`` in the context, false for a
           scheduled task's run, where nobody would ever answer.

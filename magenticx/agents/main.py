@@ -46,6 +46,7 @@ from router.embeddings import router as embeddings_router
 from router.export import router as export_router
 from router.generation import router as generation_router
 from router.inference import router as inference_router
+from router.live_pages import router as live_pages_router
 from router.mcp import router as mcp_router
 from router.memories import router as memories_router
 from router.providers import router as providers_router
@@ -196,6 +197,7 @@ app.include_router(embeddings_router)
 app.include_router(export_router)
 app.include_router(generation_router)
 app.include_router(inference_router)
+app.include_router(live_pages_router)
 app.include_router(mcp_router)
 app.include_router(memories_router)
 app.include_router(providers_router)

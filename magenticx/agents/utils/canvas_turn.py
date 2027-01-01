@@ -90,13 +90,15 @@ async def _turn_state(user_id: str, conversation_id: str, branch: str) -> TurnSt
 
 
 async def prepare_canvas_turn(
-    messages: list[Any], context: Mapping[str, Any] | None, *, deep_agent: bool, branch: str | None
+    messages: list[Any], context: Mapping[str, Any] | None, *, deep_agent: bool, branch: str | None,
+    page_note: str = "",
 ) -> list[Any]:
     """``messages`` with this turn's canvas note and scoped instruction added.
 
     ``branch`` is the run's branch thread: the documents, comments and
     suggestions the note reads are that branch's. A run without one gets no
-    note.
+    note. ``page_note`` is what a message from a live page's ask bar says of
+    the page (``utils/page_turn.py``); it goes last, next to the user's words.
 
     Raises :class:`CanvasEditRefused` for an invalid ``canvas_edit``, or one
     sent to an agent that has no canvas documents (not a deep agent).
@@ -115,7 +117,8 @@ async def prepare_canvas_turn(
         state, comments, suggestions = await asyncio.gather(_turn_state(user_id, conversation_id, branch),
                                                             _open_comments(user_id, conversation_id, branch),
                                                             _pending_suggestions(user_id, conversation_id, branch))
-    notes = render_edit_notes(state.edits if state is not None else [], comments, suggestions)
+    canvas_notes = render_edit_notes(state.edits if state is not None else [], comments, suggestions)
+    notes = "\n\n".join(note for note in (canvas_notes, page_note) if note)
     rewritten, users_turn = apply_canvas_turn(messages, notes=notes, edit=edit)
     if edit is not None and not users_turn:
         raise CanvasEditRefused("The canvas edit has no user message to go with.")
@@ -130,7 +133,7 @@ async def prepare_canvas_turn(
                         documents=len(state.marks), edited=len(state.edits), marked=marked,
                         commented=len(comments),
                         suggested=suggestions.total if suggestions is not None else 0,
-                        has_note=bool(notes), has_edit=edit is not None)
+                        has_note=bool(canvas_notes), has_edit=edit is not None)
     elif state is not None and state.marks:
         logger.info("canvas_turn_skipped", "Left the canvas markers for the next user turn",
                     documents=len(state.marks))

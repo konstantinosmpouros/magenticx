@@ -51,6 +51,12 @@ from harness.tools.conversations import (
 from harness.tools.conversations.client import ConversationCaller
 from harness.tools.create_skill import build_create_skill_tool
 from harness.tools.forget import build_forget_tool
+from harness.tools.live_pages import (
+    PRESENT_PAGE_TOOL_NAME,
+    START_PAGE_TOOL_NAME,
+    build_present_page_tool,
+    build_start_page_tool,
+)
 from harness.tools.look_back import LOOK_BACK_TOOL_NAME, build_look_back_tool
 from harness.tools.memory_search import build_memory_search_tool
 from harness.tools.notify_user import NOTIFY_USER_TOOL_NAME, build_notify_user_tool
@@ -174,6 +180,8 @@ def register_native_tool(defn: NativeToolDef) -> NativeToolDef:
 #   forget                 → same gate; HITL-gated (a delete has no undo)
 #   search_past_conversations → attached when the user opted into search_past_convs
 #   present_artifact       → attached whenever there is a conversation to point into
+#   start_page, present_page
+#                          → same gate; a live page and its card
 #   view_image             → same gate; reads from input/ and output/
 #   create_skill           → always attached (HITL-gated; writes to the user's pool)
 #   render_chart           → attached whenever there is a conversation to draw into
@@ -286,6 +294,26 @@ register_native_tool(
         description="Hand a finished output/ file to the user as a document card in the reply.",
         auto_attach=True,
         builder=lambda ctx: build_present_artifact_tool(files=ctx.files) if ctx.files else None,
+    )
+)
+
+# A live page (``harness.tools.live_pages``). Not HITL-gated, like
+# ``present_artifact``: they show what the agent already wrote.
+register_native_tool(
+    NativeToolDef(
+        name=START_PAGE_TOOL_NAME,
+        description="Start a live page: a small web page that opens beside the chat, to look at or use.",
+        auto_attach=True,
+        builder=lambda ctx: build_start_page_tool(files=ctx.files) if ctx.files else None,
+    )
+)
+
+register_native_tool(
+    NativeToolDef(
+        name=PRESENT_PAGE_TOOL_NAME,
+        description="Check a live page and show it to the user as a card in the reply.",
+        auto_attach=True,
+        builder=lambda ctx: build_present_page_tool(files=ctx.files) if ctx.files else None,
     )
 )
 

@@ -3,7 +3,7 @@
 An agent command's agent (the Workflow builder and Deep Research; ``/plan``
 later) shows its work as a **card** rather than as tool cards: a
 stage, a log, a small picture of what it is making, then a tile to open the
-result. Its tools and middleware write a card event to LangGraph's stream
+result. So does any agent that makes a live page (``harness.tools.live_pages``). Its tools and middleware write a card event to LangGraph's stream
 writer as ``{CARD_EVENT_KEY: {"name", "value"}}``; the normalizer
 (``custom`` mode) validates it against the model registered for its name and
 sends it on as a CUSTOM event. The bridge stores CUSTOM events in the
@@ -23,10 +23,14 @@ from pydantic import BaseModel, ValidationError
 
 from core.logging import get_logger
 from harness.agui.events import (
+    PAGE_READY_EVENT_TYPE,
+    PAGE_STARTED_EVENT_TYPE,
     RESEARCH_PROGRESS_EVENT_TYPE,
     RESEARCH_REPORT_EVENT_TYPE,
     WORKFLOW_BUILD_EVENT_TYPE,
     WORKFLOW_DRAFT_EVENT_TYPE,
+    PageReadyEvent,
+    PageStartedEvent,
     ResearchProgressEvent,
     ResearchReportEvent,
     WorkflowBuildEvent,
@@ -102,6 +106,8 @@ register_card_event(WORKFLOW_BUILD_EVENT_TYPE, WorkflowBuildEvent)
 register_card_event(WORKFLOW_DRAFT_EVENT_TYPE, WorkflowDraftEvent)
 register_card_event(RESEARCH_PROGRESS_EVENT_TYPE, ResearchProgressEvent)
 register_card_event(RESEARCH_REPORT_EVENT_TYPE, ResearchReportEvent)
+register_card_event(PAGE_STARTED_EVENT_TYPE, PageStartedEvent)
+register_card_event(PAGE_READY_EVENT_TYPE, PageReadyEvent)
 
 
 __all__ = [

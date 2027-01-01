@@ -238,6 +238,18 @@ class ConversationFilesBackend(BackendProtocol):
             self._log_refused(path, refusal[0])
             return WriteResult(error=refusal[1])
         outcome = await self._files.create(path, data)
+        if outcome == "exists":
+            # A page the user has already seen may be written anew: its
+            # versions keep every file they name.
+            page = await self._files.page_state(path)
+            if page == "shown":
+                outcome = await self._files.replace(path, data)
+            elif page == "started":
+                self._log_refused(path, outcome)
+                return WriteResult(error=(
+                    f"Cannot write to {path} because it already exists. Change it with edit_file. Once "
+                    "present_page has shown the page, write_file can replace its files."
+                ))
         if outcome != "ok":
             self._log_refused(path, outcome)
             return WriteResult(error=self._outcome_message(path, outcome))

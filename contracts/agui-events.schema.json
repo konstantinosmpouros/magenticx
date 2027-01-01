@@ -314,6 +314,128 @@
       "title": "HITLInterruptEvent",
       "type": "object"
     },
+    "PageFileEntry": {
+      "additionalProperties": false,
+      "description": "One file of a live page, by its path in the page's tree.",
+      "properties": {
+        "path": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "size": {
+          "minimum": 0,
+          "title": "Size",
+          "type": "integer"
+        },
+        "kind": {
+          "enum": [
+            "page",
+            "style",
+            "script",
+            "image",
+            "video",
+            "audio",
+            "sheet",
+            "document",
+            "other"
+          ],
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "size",
+        "kind"
+      ],
+      "title": "PageFileEntry",
+      "type": "object"
+    },
+    "PageReadyEvent": {
+      "additionalProperties": false,
+      "description": "A version of a live page the user can open (``PAGE_READY``).\n\n``files`` are the page's own (``output/<folder>/…``, the page itself first)\nand ``inputs`` the user's uploads it uses (``input/<name>``). The same\nfolder presented again after a change is the next ``version``, with a\n``versionId`` of its own: the card always opens the version it was made for.",
+      "properties": {
+        "folder": {
+          "maxLength": 63,
+          "minLength": 1,
+          "title": "Folder",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "versionId": {
+          "maxLength": 64,
+          "title": "Versionid",
+          "type": "string"
+        },
+        "version": {
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "files": {
+          "items": {
+            "$ref": "#/$defs/PageFileEntry"
+          },
+          "maxItems": 200,
+          "title": "Files",
+          "type": "array"
+        },
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/PageFileEntry"
+          },
+          "maxItems": 200,
+          "title": "Inputs",
+          "type": "array"
+        },
+        "totalBytes": {
+          "minimum": 0,
+          "title": "Totalbytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "folder",
+        "title",
+        "versionId",
+        "version",
+        "files",
+        "totalBytes"
+      ],
+      "title": "PageReadyEvent",
+      "type": "object"
+    },
+    "PageStartedEvent": {
+      "additionalProperties": false,
+      "description": "A live page the agent began to write or to change (``PAGE_STARTED``): its card before there is a page.\n\n``folder`` is the page's name in the conversation (``/conversation/output/<folder>/``);\nthe ``PAGE_READY`` of the same folder completes the card.",
+      "properties": {
+        "folder": {
+          "maxLength": 63,
+          "minLength": 1,
+          "title": "Folder",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "folder",
+        "title"
+      ],
+      "title": "PageStartedEvent",
+      "type": "object"
+    },
     "PlanItem": {
       "description": "Single planning step in a snapshot.",
       "properties": {

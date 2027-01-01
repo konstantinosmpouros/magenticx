@@ -49,6 +49,8 @@ _MAP = """\
   They can also dictate or use voice mode. The conversation's title, at the
   top, opens Rename, Pin, Archive and Delete; Share, beside it, makes a link
   anyone can read. A Private chat stays out of the list, search and memory.
+  A document or a live page (a small page an agent makes, to look at or use)
+  opens beside the chat from its card, which also downloads it.
 - **Agents**: the platform's agents and the user's own. New agent builds one,
   with its instructions, model, tools, skills and sub-agents. An agent's page
   has its model, Tools, Skills, Approvals (which tools ask first), Memory (what
@@ -81,8 +83,8 @@ Artifacts page. Only on the website can they:
 - make or change a schedule, open or publish a workflow;
 - connect a new service or add a skill (the app only turns a connected service
   on or off);
-- add a provider's key, see their usage, edit a document beside the chat,
-  connect another way to sign in, or delete the account.
+- add a provider's key, see their usage, edit a document beside the chat, open
+  a live page, connect another way to sign in, or delete the account.
 
 The website also opens in the phone's browser."""
 

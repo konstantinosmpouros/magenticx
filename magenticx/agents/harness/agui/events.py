@@ -36,6 +36,9 @@ WORKFLOW_DRAFT_EVENT_TYPE = "WORKFLOW_DRAFT"
 #: Deep Research's card (plan 06 §3.6): its progress, and the report it closed.
 RESEARCH_PROGRESS_EVENT_TYPE = "RESEARCH_PROGRESS"
 RESEARCH_REPORT_EVENT_TYPE = "RESEARCH_REPORT"
+#: A live page's card: the agent started one, and one of its versions is ready.
+PAGE_STARTED_EVENT_TYPE = "PAGE_STARTED"
+PAGE_READY_EVENT_TYPE = "PAGE_READY"
 
 
 # ------------------------------------------------------------------
@@ -540,3 +543,42 @@ class ResearchReportEvent(_CardModel):
     status: Literal["done", "partial", "stopped"]
     exhausted_by: Optional[ResearchExhaustedBy] = Field(default=None, alias="exhaustedBy")
 
+
+# ------------------------------------------------------------------
+# Card events: a live page
+# ------------------------------------------------------------------
+class PageStartedEvent(_CardModel):
+    """A live page the agent began to write or to change (``PAGE_STARTED``): its card before there is a page.
+
+    ``folder`` is the page's name in the conversation (``/conversation/output/<folder>/``);
+    the ``PAGE_READY`` of the same folder completes the card.
+    """
+
+    folder: str = Field(min_length=1, max_length=63)
+    title: str = Field(min_length=1, max_length=120)
+
+
+class PageFileEntry(_CardModel):
+    """One file of a live page, by its path in the page's tree."""
+
+    path: str = Field(min_length=1, max_length=1024)
+    size: int = Field(ge=0)
+    kind: Literal["page", "style", "script", "image", "video", "audio", "sheet", "document", "other"]
+
+
+class PageReadyEvent(_CardModel):
+    """A version of a live page the user can open (``PAGE_READY``).
+
+    ``files`` are the page's own (``output/<folder>/…``, the page itself first)
+    and ``inputs`` the user's uploads it uses (``input/<name>``). The same
+    folder presented again after a change is the next ``version``, with a
+    ``versionId`` of its own: the card always opens the version it was made for.
+    """
+
+    folder: str = Field(min_length=1, max_length=63)
+    title: str = Field(min_length=1, max_length=120)
+    version_id: str = Field(alias="versionId", max_length=64)
+    version: int = Field(ge=1)
+    files: List[PageFileEntry] = Field(max_length=200)
+    inputs: List[PageFileEntry] = Field(default_factory=list, max_length=200)
+    total_bytes: int = Field(alias="totalBytes", ge=0)

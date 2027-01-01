@@ -2829,6 +2829,158 @@
         }
       }
     },
+    "/users/{user_id}/conversations/{conversation_id}/pages/{version_id}": {
+      "get": {
+        "summary": "Read Version Of Page",
+        "description": "One version of a live page: its files by hash, and the uploads it uses.",
+        "operationId": "read_version_of_page_users__user_id__conversations__conversation_id__pages__version_id__get",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "User Id"
+            }
+          },
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Conversation Id"
+            }
+          },
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageVersionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/{user_id}/conversations/{conversation_id}/pages/{version_id}/files/{sha256}": {
+      "get": {
+        "summary": "Read File Of Page",
+        "description": "The bytes of one of the version's own files, or ``length`` of them from ``offset``.",
+        "operationId": "read_file_of_page_users__user_id__conversations__conversation_id__pages__version_id__files__sha256__get",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "User Id"
+            }
+          },
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Conversation Id"
+            }
+          },
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          },
+          {
+            "name": "sha256",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Sha256"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "length",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Length"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/mcp/warm": {
       "post": {
         "summary": "Warm Sessions",
@@ -9133,6 +9285,110 @@
         "title": "OutputFileOut",
         "description": "One agent-generated deliverable read back from ``/conversation/output/``.\n\nReturned to the bridge (base64) so it can store the file as a generated\nattachment — a snapshot of the version presented. ``path`` is the virtual\npath the agent presented, echoed back so the bridge can rejoin it with the\n``present_artifact`` event metadata."
       },
+      "PageFileOut": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "sha256": {
+            "type": "string",
+            "title": "Sha256"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "sha256",
+          "size"
+        ],
+        "title": "PageFileOut",
+        "description": "One of the agent's files, by its path in the page's tree (``output/<folder>/…``)."
+      },
+      "PageInputOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "attachment_id": {
+            "type": "string",
+            "title": "Attachment Id"
+          },
+          "sha256": {
+            "type": "string",
+            "title": "Sha256"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "attachment_id",
+          "sha256",
+          "size"
+        ],
+        "title": "PageInputOut",
+        "description": "One upload the page uses, shown as ``input/<name>``: the bridge has the file itself."
+      },
+      "PageVersionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "folder": {
+            "type": "string",
+            "title": "Folder"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/PageFileOut"
+            },
+            "type": "array",
+            "title": "Files"
+          },
+          "inputs": {
+            "items": {
+              "$ref": "#/components/schemas/PageInputOut"
+            },
+            "type": "array",
+            "title": "Inputs"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "folder",
+          "version",
+          "title",
+          "files",
+          "inputs",
+          "created_at"
+        ],
+        "title": "PageVersionOut",
+        "description": "Everything one version is made of. The page is ``output/<folder>/index.html``."
+      },
       "PlatformSkill": {
         "properties": {
           "name": {
@@ -9405,6 +9661,11 @@
           "conversation_file_suggestions": {
             "type": "integer",
             "title": "Conversation File Suggestions",
+            "default": 0
+          },
+          "conversation_page_versions": {
+            "type": "integer",
+            "title": "Conversation Page Versions",
             "default": 0
           },
           "conversation_sources": {

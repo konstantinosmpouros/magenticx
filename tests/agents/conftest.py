@@ -14,6 +14,7 @@ from types import SimpleNamespace
 
 import fakeredis
 import fakeredis.aioredis
+import psycopg
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
@@ -296,6 +297,13 @@ def agents_service(_agents_service_loader):
         _reset_service_caches()
 
 
+class _NoDatabase:
+    """A pool whose database is down: what reads it and fails open goes on, as in production."""
+
+    def connection(self):
+        raise psycopg.OperationalError("no database in this test")
+
+
 @pytest.fixture(autouse=True)
 def _memory_pool(agents_service):
     """Wire a stub pool so building the workspace backend works offline.
@@ -304,11 +312,11 @@ def _memory_pool(agents_service):
     resolves the pool at mount time. Without one the mount raises — which is the
     correct production behaviour (a mount that silently lost memory would be
     worse than a loud failure), but it means every test that builds the composite
-    backend needs a pool present. Nothing here executes SQL; the tests that do
+    backend needs a pool present. It reaches no database; the tests that do
     exercise the store drive it with their own fake.
     """
     pool_mod = importlib.import_module("harness.memory.pool")
-    pool_mod.set_memory_pool(object())
+    pool_mod.set_memory_pool(_NoDatabase())
     try:
         yield
     finally:
@@ -965,7 +973,8 @@ class MemoryFileStore:
                 "conversation_file_branches": len({conversation for conversation, _ in files}),
                 "conversation_file_versions": 0,
                 "conversation_file_seen": 0, "conversation_file_comments": 0,
-                "conversation_file_suggestions": 0, "conversation_file_blobs": len(blobs)}
+                "conversation_file_suggestions": 0, "conversation_page_versions": 0,
+                "conversation_file_blobs": len(blobs)}
 
 
 @pytest.fixture

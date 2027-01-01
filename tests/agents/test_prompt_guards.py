@@ -77,7 +77,7 @@ def _tools_for(context) -> set[str]:
     if context.search_past_convs:
         tools.add("search_past_conversations")
     if context.has_conversation:
-        tools |= {"view_image", "present_artifact", "render_chart"}
+        tools |= {"view_image", "present_artifact", "start_page", "present_page", "render_chart"}
     if context.has_ask_user:
         tools.add("ask_user")
     if context.has_subagents:

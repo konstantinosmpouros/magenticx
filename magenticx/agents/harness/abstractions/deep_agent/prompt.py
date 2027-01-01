@@ -64,6 +64,7 @@ class PromptMixin:
                         client=self.message_client(),
                     ),
                 }
+        await self._watch_live_pages()
         async for frame in super().astream(payload, command=command):
             yield frame
 

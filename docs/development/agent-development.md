@@ -547,7 +547,7 @@ Nothing a run writes lands on the container's disk; `FilesystemBackend` is used 
 | `prompt_context(...)` | every flag read from what the run really has | Suppress or alter a prompt section for one agent |
 | `reference_dir` / `default_skills_dir` (properties) | `None` | Mount a read-only image folder at `/reference/` / `/default_skills/` |
 
-Whatever the stack, `build_deep_agent` guarantees `ToolErrorMiddleware`, `ToolMetricsMiddleware`, `RetryOnRateLimitMiddleware`, `ExecuteStreamMiddleware`, `UsageMetricsMiddleware`, `SourcesMiddleware`, `ToolImagesMiddleware` and `StaleThinkingMiddleware` (plus `EffortMiddleware` when the user picked an effort, `SteeringMiddleware` on an interactive run, and `ApprovalModeMiddleware`).
+Whatever the stack, `build_deep_agent` guarantees `ToolErrorMiddleware`, `ToolMetricsMiddleware`, `RetryOnRateLimitMiddleware`, `ExecuteStreamMiddleware`, `UsageMetricsMiddleware`, `SourcesMiddleware`, `ToolImagesMiddleware` and `StaleThinkingMiddleware` (plus `EffortMiddleware` when the user picked an effort, `SteeringMiddleware` on an interactive run, `LivePagesMiddleware` on the main agent, and `ApprovalModeMiddleware`).
 
 #### 7b. Customize the middleware stack
 
@@ -559,6 +559,7 @@ Deep-agent middleware lives in [`magenticx/agents/harness/middlewares/`](../../m
 - `sources.py` — `SourcesMiddleware`: keeps the sources a web search tool returned, for citations (plan 42).
 - `tool_images.py` — `ToolImagesMiddleware`: a tool result shows the model at most `TOOL_RESULT_INLINE_IMAGES` images; the rest are saved to the conversation's files for `view_image`.
 - `steering.py` — `SteeringMiddleware`: reads a message the user sends while the main agent works (interactive runs only).
+- `live_pages.py` — `LivePagesMiddleware`: a changed live page is shown again without a tool call ([live-pages](../flows/live-pages.md)). The main agent only, guaranteed; import it from its own module (the package cannot export it: an import cycle).
 - `execute_stream.py` — `ExecuteStreamMiddleware`: binds an `execute` call to the stream writer, so its output streams live.
 - `stale_thinking.py` — `StaleThinkingMiddleware`: Claude's thinking blocks are signed over what came before them, so a chat whose tools or instructions changed can be refused with a 400. The refused call is repeated once without the thinking that no longer fits (`ProviderAdapter.stale_thinking_settings` says which error it is and what to send), and the run's later calls ask for it at once. Innermost, so the repeat keeps the run's effort; nothing streamed before the refusal, so nothing repeats in the chat.
 - `build_budget.py` — `BuildBudgetMiddleware`: a budget (tool calls, questions, time, output tokens) for an agent that builds one result; the Workflow builder and Deep Research add it themselves.
@@ -582,7 +583,7 @@ def default_middleware(self, model, backend):
 
 #### 8. Reserved tool names
 
-An MCP tool may never take the name of a prebuilt tool — every entry of `BUILTIN_TOOLS` (`harness/tools/builtins.py`): the filesystem tools, `write_todos`, the five async-task tools, `remember`/`forget`/`search_past_conversations`, `view_image`, `render_chart`, `present_artifact`, `create_skill`, `ask_user` and the canvas tools. Otherwise it would shadow the framework's tool and every approval gate keyed on that name would guard the wrong one. Two places enforce it, both case-insensitive:
+An MCP tool may never take the name of a prebuilt tool — every entry of `BUILTIN_TOOLS` (`harness/tools/builtins.py`): the filesystem tools, `write_todos`, the five async-task tools, `remember`/`forget`/`search_past_conversations`, `view_image`, `render_chart`, `present_artifact`, `start_page`/`present_page`, `create_skill`, `ask_user` and the canvas tools. Otherwise it would shadow the framework's tool and every approval gate keyed on that name would guard the wrong one. Two places enforce it, both case-insensitive:
 
 | Where | Rule |
 | --- | --- |
@@ -1138,7 +1139,7 @@ Each lifecycle hook runs once per build. Exceptions in `register_agent()` propag
 | Conversation files | [magenticx/agents/harness/conversation_files/](../../magenticx/agents/harness/conversation_files/) | `ConversationFilesBackend` behind `/conversation/`, `/large_tool_results/`, `/conversation_history/`; `/conversation/input/` read from the bridge. Files live as long as their conversation — no TTL (plan 36) |
 | Memory store (rows + the `/memories/` view) | [magenticx/agents/harness/memory/store.py](../../magenticx/agents/harness/memory/store.py), [index.py](../../magenticx/agents/harness/memory/index.py) | `AgentMemoryStore` (`upsert()`, `list_pair()`, `read_entry()`, `delete_entry()`), `build_index()`, `index_line()` |
 | Memory inspector endpoints | [magenticx/agents/router/memories.py](../../magenticx/agents/router/memories.py) → bridge [magenticx/dialogue_bridge/router/agents/memories.py](../../magenticx/dialogue_bridge/router/agents/memories.py) (`/v1/memories`) → UI [AgentMemory.tsx](../../magenticx/agentic_ui/src/features/agents/components/detail/AgentMemory.tsx) + [useMemories.ts](../../magenticx/agentic_ui/src/features/agents/hooks/useMemories.ts) | list / preview / delete a (user, agent)'s memories |
-| Agent middleware | [magenticx/agents/harness/middlewares/](../../magenticx/agents/harness/middlewares/) | `tool_error.py`, `tool_metrics.py`, `rate_limit.py`, `sources.py`, `tool_images.py`, `steering.py`, `first_token.py`, `usage_metrics.py`, `execute_stream.py`, `stale_thinking.py`, `build_budget.py`, `summarization.py` (`ConfigurableSummarizationMiddleware`, `build_summarization_middleware()`, `exclude_stock_summarization()`) |
+| Agent middleware | [magenticx/agents/harness/middlewares/](../../magenticx/agents/harness/middlewares/) | `tool_error.py`, `tool_metrics.py`, `rate_limit.py`, `sources.py`, `tool_images.py`, `steering.py`, `first_token.py`, `usage_metrics.py`, `execute_stream.py`, `live_pages.py`, `stale_thinking.py`, `build_budget.py`, `summarization.py` (`ConfigurableSummarizationMiddleware`, `build_summarization_middleware()`, `exclude_stock_summarization()`) |
 | Native tools | [magenticx/agents/harness/tools/](../../magenticx/agents/harness/tools/) | `registry.py` (`build_auto_attach_tools()`, the always-on builtins), one folder per tool: `remember/`, `forget/`, `memory_search/` (`search_past_conversations`), `ask_user/`, `view_image/`, … |
 | Summarization settings | [magenticx/agents/core/settings.py](../../magenticx/agents/core/settings.py) | `SummarizationSettings` — `SUMMARIZATION_TRIGGER_FRACTION`, `SUMMARIZATION_KEEP_FRACTION`, `SUMMARIZATION_TRIGGER_TOKENS`, `SUMMARIZATION_KEEP_MESSAGES`, `SUMMARIZATION_MANUAL_MIN_FRACTION` |
 | Durable checkpointer accessor | [magenticx/agents/harness/checkpointer/store.py](../../magenticx/agents/harness/checkpointer/store.py) | `set_checkpointer()`, `get_checkpointer()`, `has_checkpointer_initialized()` |

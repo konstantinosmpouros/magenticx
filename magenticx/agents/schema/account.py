@@ -46,6 +46,8 @@ class PurgeUserResponse(BaseModel):
     conversation_file_comments: int = 0
     # The user's pending suggestions on canvas documents (plan 44 4.6), deleted with them.
     conversation_file_suggestions: int = 0
+    # The live pages' versions, deleted with the files they name.
+    conversation_page_versions: int = 0
     conversation_sources: int = 0
     workflows: int = 0
     workflow_versions: int = 0

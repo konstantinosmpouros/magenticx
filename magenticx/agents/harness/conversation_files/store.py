@@ -53,8 +53,18 @@ canvas documents' history (plan 44) that names the same blobs:
   the proposed full text on the version it was made on, encrypted with the
   blobs' cipher; the logic lives in :mod:`.suggestions`. Copied on fork,
   deleted by a reap and a purge, like the comments.
+* ``conversation_page_versions`` — the versions of a live page (a folder under
+  ``/conversation/output/`` the agent presented as one page): its manifest,
+  which names every file and upload it is made of. The logic lives in
+  :mod:`.pages`. Copied on fork (the same id, since the copied answers' cards
+  name it), deleted by a reap and a purge.
+* ``conversation_page_blobs`` — the blobs a page version's manifest names, one
+  row each, only for the foreign key: a manifest is JSON, which the database
+  cannot hold a blob by. The write log is not enough: a fork copies just the
+  latest write of each path, so an older page version there would lose its
+  files with the conversation it was forked from.
 
-A blob lives while any row (a file, a write or a version) names it. The foreign key from rows to blobs is the
+A blob lives while any row (a file, a write, a version or a page) names it. The foreign key from rows to blobs is the
 guard: a blob still referenced cannot be deleted, so garbage collection can be
 optimistic — delete what *looks* unreferenced, and let the constraint refuse
 the one a concurrent write just picked up (:meth:`_collect_garbage`).
@@ -285,6 +295,47 @@ _DDL = (
     "ALTER TABLE conversation_file_suggestions ALTER COLUMN content SET STORAGE EXTERNAL",
     # The account purge.
     "CREATE INDEX IF NOT EXISTS conversation_file_suggestions_user_idx ON conversation_file_suggestions (user_id)",
+    # A live page's versions. Append-only. The id is unique per branch, not
+    # overall: a fork copies the row with its id, because the copied answers'
+    # cards name the version by it.
+    """
+    CREATE TABLE IF NOT EXISTS conversation_page_versions (
+        conversation_id  text NOT NULL,
+        branch_thread_id text NOT NULL DEFAULT '',
+        id               uuid NOT NULL,
+        user_id          text NOT NULL,
+        folder           text COLLATE "C" NOT NULL,
+        version          integer NOT NULL,
+        title            text NOT NULL,
+        manifest         jsonb NOT NULL,
+        source_run_id    text,
+        message_id       text,
+        created_at       timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (conversation_id, branch_thread_id, id),
+        CONSTRAINT conversation_page_versions_unique UNIQUE (conversation_id, branch_thread_id, folder, version),
+        CONSTRAINT conversation_page_versions_version_ck CHECK (version >= 1),
+        CONSTRAINT conversation_page_versions_folder_ck CHECK (folder ~ '^[a-z0-9][a-z0-9-]{0,62}$')
+    )
+    """,
+    # The account purge and the data export's paging.
+    "CREATE INDEX IF NOT EXISTS conversation_page_versions_user_idx "
+    "ON conversation_page_versions (user_id, conversation_id, id)",
+    """
+    CREATE TABLE IF NOT EXISTS conversation_page_blobs (
+        conversation_id  text NOT NULL,
+        branch_thread_id text NOT NULL,
+        page_id          uuid NOT NULL,
+        user_id          text NOT NULL,
+        sha256           text NOT NULL,
+        PRIMARY KEY (conversation_id, branch_thread_id, page_id, sha256),
+        CONSTRAINT conversation_page_blobs_page_fk FOREIGN KEY (conversation_id, branch_thread_id, page_id)
+            REFERENCES conversation_page_versions (conversation_id, branch_thread_id, id) ON DELETE CASCADE,
+        CONSTRAINT conversation_page_blobs_blob_fk FOREIGN KEY (user_id, sha256)
+            REFERENCES conversation_file_blobs (user_id, sha256)
+    )
+    """,
+    # The GC probe, the purge and the foreign key's check, as for the files.
+    "CREATE INDEX IF NOT EXISTS conversation_page_blobs_blob_idx ON conversation_page_blobs (user_id, sha256)",
 )
 
 _COMMENTS = (
@@ -314,6 +365,11 @@ _COMMENTS = (
     "COMMENT ON TABLE conversation_file_suggestions IS "
     "'The user''s pending suggestions on a canvas document (plan 44 4.6): the proposed full text on "
     "base_version, not applied until accepted. content is encrypted (cipher).'",
+    "COMMENT ON TABLE conversation_page_versions IS "
+    "'Append-only versions of a live page: a folder under /conversation/output/ and the uploads it uses. "
+    "The manifest names them; the bytes stay where they are.'",
+    "COMMENT ON TABLE conversation_page_blobs IS "
+    "'The blobs a page version names, so the foreign key keeps them as long as the version lives.'",
 )
 
 _ENTRY_COLUMNS = "path, size_bytes, sha256, agent_slug, updated_at"
@@ -665,8 +721,10 @@ class ConversationFileStore:
             )
             if await cur.fetchone() is None:
                 # What hangs off a version first, then the versions and files.
+                # (a page version takes its blob rows with it).
                 for table in ("conversation_file_suggestions", "conversation_file_comments",
                               "conversation_file_seen", "conversation_file_versions",
+                              "conversation_page_versions",
                               "conversation_file_writes", "conversation_files"):
                     await conn.execute(f"DELETE FROM {table} WHERE {_SCOPE}",  # nosec B608
                                        _scope(user_id, conversation_id))
@@ -676,7 +734,7 @@ class ConversationFileStore:
         self, conn: _BranchConnection, user_id: str, *,
         source: tuple[str, str], target: tuple[str, str], messages: list[str] | None,
     ) -> int:
-        """Copy one branch's files, versions, comments, suggestions and seen markers to another.
+        """Copy one branch's files, versions, comments, suggestions, seen markers and pages to another.
 
         ``messages`` None copies every current file and version (the legacy
         rows, or a whole branch); a list keeps only what those answers (or no
@@ -782,6 +840,30 @@ class ConversationFileStore:
             "ON CONFLICT (conversation_id, branch_thread_id, path) DO NOTHING",
             params,
         )
+        # The live pages those answers presented, ids and numbers kept, and the
+        # blobs they name. A whole copy starts a branch whose answers have new
+        # ids, so there a version belongs to none of them (like the files): a
+        # fork of that branch then takes it along instead of leaving it behind.
+        await conn.execute(
+            "INSERT INTO conversation_page_versions (conversation_id, branch_thread_id, id, user_id, folder, "
+            "version, title, manifest, source_run_id, message_id, created_at) "
+            "SELECT %(dst_conv)s, %(dst_branch)s, id, user_id, folder, version, title, manifest, source_run_id, "
+            "CASE WHEN %(messages)s::text[] IS NULL THEN NULL ELSE message_id END, created_at "
+            "FROM conversation_page_versions "
+            "WHERE conversation_id = %(src_conv)s AND branch_thread_id = %(src_branch)s AND user_id = %(user_id)s "
+            "AND (%(messages)s::text[] IS NULL OR message_id IS NULL OR message_id = ANY(%(messages)s)) "
+            "ON CONFLICT DO NOTHING",
+            params,
+        )
+        await conn.execute(
+            "INSERT INTO conversation_page_blobs (conversation_id, branch_thread_id, page_id, user_id, sha256) "
+            "SELECT v.conversation_id, v.branch_thread_id, v.id, b.user_id, b.sha256 "
+            "FROM conversation_page_blobs b JOIN conversation_page_versions v "
+            "ON v.conversation_id = %(dst_conv)s AND v.branch_thread_id = %(dst_branch)s AND v.id = b.page_id "
+            "WHERE b.conversation_id = %(src_conv)s AND b.branch_thread_id = %(src_branch)s "
+            "AND b.user_id = %(user_id)s ON CONFLICT DO NOTHING",
+            params,
+        )
         return copied
 
     # -- whole conversations -------------------------------------------------
@@ -809,7 +891,7 @@ class ConversationFileStore:
         return copied
 
     async def delete_conversation(self, user_id: str, conversation_id: str) -> tuple[int, int]:
-        """Delete every file, write, document version, seen marker, comment and suggestion of one
+        """Delete every file, write, document version, seen marker, comment, suggestion and page of one
         conversation, on every branch.
 
         Returns ``(files, bytes)`` for the files. The rest goes in the same
@@ -835,8 +917,12 @@ class ConversationFileStore:
             version_rows = await versions.fetchall()
             await conn.execute(f"DELETE FROM conversation_file_seen WHERE {every_branch}", scope)  # nosec B608
             await conn.execute(f"DELETE FROM conversation_file_branches WHERE {every_branch}", scope)  # nosec B608
+            pages = await conn.execute(
+                f"DELETE FROM conversation_page_blobs WHERE {every_branch} RETURNING sha256", scope)  # nosec B608
+            page_rows = await pages.fetchall()
+            await conn.execute(f"DELETE FROM conversation_page_versions WHERE {every_branch}", scope)  # nosec B608
             named = ({row["sha256"] for row in rows} | {row["sha256"] for row in write_rows}
-                     | {row["sha256"] for row in version_rows})
+                     | {row["sha256"] for row in version_rows} | {row["sha256"] for row in page_rows})
             await self._collect_garbage(conn, user_id, sorted(named))
         removed = sum(int(row["size_bytes"]) for row in rows)
         logger.info("conversation_files_reaped", "Deleted a conversation's files",
@@ -844,8 +930,8 @@ class ConversationFileStore:
         return len(rows), removed
 
     async def purge_user(self, user_id: str) -> dict[str, int]:
-        """Account deletion: every file, write, branch record, version, seen marker, comment, suggestion
-        and blob the user has, in one transaction."""
+        """Account deletion: every file, write, branch record, version, seen marker, comment, suggestion,
+        page and blob the user has, in one transaction."""
         async with self._pool.connection() as conn, conn.transaction():
             files = await conn.execute("DELETE FROM conversation_files WHERE user_id = %s", (user_id,))
             writes = await conn.execute("DELETE FROM conversation_file_writes WHERE user_id = %s", (user_id,))
@@ -855,6 +941,8 @@ class ConversationFileStore:
                 "DELETE FROM conversation_file_suggestions WHERE user_id = %s", (user_id,))
             versions = await conn.execute("DELETE FROM conversation_file_versions WHERE user_id = %s", (user_id,))
             seen = await conn.execute("DELETE FROM conversation_file_seen WHERE user_id = %s", (user_id,))
+            # Their blob rows go with them (ON DELETE CASCADE), before the blobs.
+            pages = await conn.execute("DELETE FROM conversation_page_versions WHERE user_id = %s", (user_id,))
             blobs = await conn.execute("DELETE FROM conversation_file_blobs WHERE user_id = %s", (user_id,))
         counts = {
             "conversation_files": files.rowcount or 0,
@@ -864,6 +952,7 @@ class ConversationFileStore:
             "conversation_file_seen": seen.rowcount or 0,
             "conversation_file_comments": comments.rowcount or 0,
             "conversation_file_suggestions": suggestions.rowcount or 0,
+            "conversation_page_versions": pages.rowcount or 0,
             "conversation_file_blobs": blobs.rowcount or 0,
         }
         logger.info("conversation_files_purged", "Deleted a user's conversation files", **counts)
@@ -926,7 +1015,7 @@ class ConversationFileStore:
         return sha256
 
     async def _collect_garbage(self, conn: Any, user_id: str, sha256s: list[str]) -> None:
-        """Delete the blobs among ``sha256s`` that no file, no write and no version names any more.
+        """Delete the blobs among ``sha256s`` that no file, write, version or page names any more.
 
         Runs in a savepoint inside the caller's transaction, so it sees the
         caller's own deletes. When a concurrent write picks a blob up between
@@ -947,7 +1036,9 @@ class ConversationFileStore:
                         "SELECT 1 FROM conversation_file_writes w WHERE w.user_id = b.user_id AND w.sha256 = b.sha256"
                         ") AND NOT EXISTS ("
                         "SELECT 1 FROM conversation_file_versions v "
-                        "WHERE v.user_id = b.user_id AND v.sha256 = b.sha256)",
+                        "WHERE v.user_id = b.user_id AND v.sha256 = b.sha256"
+                        ") AND NOT EXISTS ("
+                        "SELECT 1 FROM conversation_page_blobs p WHERE p.user_id = b.user_id AND p.sha256 = b.sha256)",
                         (user_id, sha256s),
                     )
                 return

@@ -34,6 +34,7 @@ from utils.compaction import compact_agent_thread, undo_agent_compaction
 from utils.hitl_resume import build_resume_command
 from utils.mcp_access import McpAccessInvalid, take_mcp_access
 from utils.mcp_sessions import open_mcp_sessions
+from utils.page_turn import PageAskRefused, page_ask_note
 
 logger = get_logger(__name__)
 
@@ -180,12 +181,14 @@ async def stream_agent(
         # note, and an Ask agent request as this turn's scoped instruction —
         # both into the turn's message only, never the chat. The bridge checked
         # the request; it is validated again here, fail-closed.
+        # A message from a live page's ask bar brings a note of its own.
+        deep_agent = definition.manifest.get("type") == "deep agent"
         try:
+            page_note = await page_ask_note(context_data, deep_agent=deep_agent, branch=branch)
             messages = await prepare_canvas_turn(
-                messages, context_data, deep_agent=definition.manifest.get("type") == "deep agent",
-                branch=branch,
+                messages, context_data, deep_agent=deep_agent, branch=branch, page_note=page_note,
             )
-        except CanvasEditRefused as exc:
+        except (CanvasEditRefused, PageAskRefused) as exc:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
         # A persisted task-notification row (plan 41) replays as the notification
         # HumanMessage it was, metadata included, so the async sub-agent

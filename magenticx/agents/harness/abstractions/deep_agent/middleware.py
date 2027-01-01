@@ -16,6 +16,7 @@ from langchain.agents.middleware import TodoListMiddleware
 
 from core.settings import settings
 from harness.filesystem import filesystem_middleware
+from harness.memory import has_memory_pool
 from harness.middlewares import (
     ConfigurableSummarizationMiddleware,
     ExecuteStreamMiddleware,
@@ -29,6 +30,7 @@ from harness.middlewares import (
     build_summarization_middleware,
 )
 from harness.middlewares.context_breakdown import PromptLayout
+from harness.middlewares.live_pages import LivePagesMiddleware
 from harness.models import EffortMiddleware
 from utils.mcp_tools import get_tool_cache_key
 
@@ -175,6 +177,17 @@ class MiddlewareStackMixin:
         index = next((i for i, m in enumerate(items) if isinstance(m, ToolErrorMiddleware)), 0)
         items.insert(index, ToolImagesMiddleware(files=lambda: self.conversation_files if has_files else None))
         return items
+
+
+    def live_pages_middleware(self) -> LivePagesMiddleware:
+        """The main agent's guarantee that a changed live page is shown again.
+
+        In every main agent's stack, so the state it keeps exists in every chat's
+        graph; outside a conversation it has no files and does nothing."""
+        ctx = self.context or {}
+        has_files = bool(ctx.get("user_id") and ctx.get("conversation_id"))
+        return LivePagesMiddleware(
+            files=lambda: self.conversation_files if has_files and has_memory_pool() else None)
 
 
     @classmethod

@@ -77,7 +77,8 @@ _ORCHESTRATOR = """\
 - **A sub-agent's document is yours to present.** Its result names the file it
   wrote to `/conversation/output/`: in the turn you report that result, review
   the file and call `present_artifact` yourself. A sub-agent's own
-  `present_artifact` call never reaches the user."""
+  `present_artifact` call never reaches the user. A live page is the same: its
+  files can be a sub-agent's work, `start_page` and `present_page` are yours."""
 
 #: What a sub-agent must be told, at every level that delegates. A sub-agent
 #: starts with nothing but its description, and vague briefs are what cause

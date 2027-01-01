@@ -3,11 +3,12 @@
 The bridge builds the export archive, but a user's custom agents, skills and
 workflow definitions (each workflow with its draft, live pointer and notify
 preference, every published version, its test snapshots and its pinned
-outputs) live here, in ``agent_runtime``. This module streams them to the bridge as a
-framed NDJSON sequence the bridge copies straight into the zip — so the agents
-service decides the layout under ``agents/``, ``skills/`` and
-``workflows/definitions/``, and neither side ever holds more than one small
-piece of it.
+outputs) live here, in ``agent_runtime``, and so do the live pages their agents
+made (each version's title and list of files, not the files). This module
+streams them to the bridge as a framed NDJSON sequence the bridge copies
+straight into the zip — so the agents service decides the layout under
+``agents/``, ``skills/``, ``workflows/definitions/`` and ``pages/``, and neither
+side ever holds more than one small piece of it.
 
 Frames, one JSON object per line:
 
@@ -31,11 +32,14 @@ download again, so a remote skill appears as a reference with its provenance.
 from __future__ import annotations
 
 import json
+import uuid
+from dataclasses import asdict
 from datetime import date, datetime
 from typing import Any, AsyncIterator, Awaitable, Callable
 
 from core.logging import get_logger
 from harness.agent_registry.store import AgentDefinitionStore
+from harness.conversation_files import PageVersionStore
 from harness.memory.pool import get_memory_pool
 from harness.skill_registry.remote import get_source, upstream_url
 from harness.skill_registry.store import SkillStore
@@ -120,7 +124,7 @@ async def stream_user_export(user_id: str) -> AsyncIterator[bytes]:
         "agents": 0, "agent_files": 0, "agent_versions": 0,
         "skills": 0, "skill_files": 0, "assignments": 0,
         "workflows": 0, "workflow_versions": 0,
-        "workflow_test_snapshots": 0, "workflow_pins": 0,
+        "workflow_test_snapshots": 0, "workflow_pins": 0, "live_pages": 0,
     }
 
     # agents/agents.ndjson — the specs.
@@ -284,6 +288,24 @@ async def stream_user_export(user_id: str) -> AsyncIterator[bytes]:
         if len(page) < PAGE_ROWS:
             break
         after_pin = (page[-1]["workflow_id"], page[-1]["node_id"])
+    yield _frame({"op": "close"})
+
+    # pages/pages.ndjson — every version of every live page: what it is made of.
+    yield _frame({"op": "open", "path": "pages/pages.ndjson", "encoding": "utf-8"})
+    pages = PageVersionStore(pool)
+    after_page: tuple[str, uuid.UUID] = ("", uuid.UUID(int=0))
+    while True:
+        batch = await pages.page_of_versions(user_id, after_page, PAGE_ROWS)
+        for row in batch:
+            counts["live_pages"] += 1
+            yield _record({
+                "conversation_id": row.conversation_id, "id": row.id, "folder": row.folder, "version": row.version,
+                "title": row.title, "created_at": row.created_at,
+                "files": [asdict(entry) for entry in row.files], "uploads": [asdict(entry) for entry in row.inputs],
+            })
+        if len(batch) < PAGE_ROWS:
+            break
+        after_page = (batch[-1].conversation_id, uuid.UUID(batch[-1].id))
     yield _frame({"op": "close"})
 
     yield _frame({"op": "end", "counts": counts})

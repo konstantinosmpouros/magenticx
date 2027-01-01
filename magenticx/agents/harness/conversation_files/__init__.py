@@ -14,6 +14,9 @@ is now rows, and lives exactly as long as the conversation:
   the same blobs; ``seen`` — what the agent last saw of each; ``comments`` —
   the user's comment threads on a document (Phase 4.4); ``suggestions`` —
   the user's pending suggestion set on a document (Phase 4.6).
+* ``pages`` — a live page's append-only versions: a folder of files and the
+  uploads it uses, over the same blobs; ``page_cards`` — which of them one
+  answer shows as being built, and which as ready.
 * ``paths`` — the one normaliser every path goes through; ``cipher`` — the
   checkpointer's AES key and cipher, reused for the bytes.
 """
@@ -21,6 +24,7 @@ from harness.conversation_files.backend import ConversationFilesBackend
 from harness.conversation_files.comments import DocumentCommentStore
 from harness.conversation_files.files import ConversationFiles
 from harness.conversation_files.inputs import InputsUnavailable
+from harness.conversation_files.pages import PageVersionStore
 from harness.conversation_files.store import ConversationFileStore
 from harness.conversation_files.suggestions import DocumentSuggestionStore
 from harness.conversation_files.versions import DocumentVersionStore
@@ -33,4 +37,5 @@ __all__ = [
     "DocumentSuggestionStore",
     "DocumentVersionStore",
     "InputsUnavailable",
+    "PageVersionStore",
 ]

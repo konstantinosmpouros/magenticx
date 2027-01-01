@@ -7,7 +7,7 @@ tools are ours (``harness/tools/registry.py`` owns their builders), but the
 Agents tab is not where their presence is decided either.
 
 That is why a builtin's approval is configurable and its enablement never is —
-with one exception: the **UX tools** (``ask_user``, ``present_artifact``,
+with one exception: the **UX tools** (``ask_user``, ``present_artifact``, the live page tools,
 ``write_todos``, ``render_chart``, ``notify_user`` and the canvas tools) never ask, in any mode:
 they only help the person follow the run, and ``ask_user`` *is* the human step,
 so an approval in front of it would ask twice.
@@ -165,6 +165,8 @@ BUILTIN_TOOLS: tuple[BuiltinTool, ...] = (
     BuiltinTool("view_image", "Filesystem", availability=Availability.CONVERSATION),
     BuiltinTool("render_chart", "Output", category=ToolCategory.UX),
     BuiltinTool("present_artifact", "Output", availability=Availability.CONVERSATION, category=ToolCategory.UX),
+    BuiltinTool("start_page", "Output", availability=Availability.CONVERSATION, category=ToolCategory.UX),
+    BuiltinTool("present_page", "Output", availability=Availability.CONVERSATION, category=ToolCategory.UX),
     BuiltinTool("create_skill", "Skills", hitl_default=True, category=ToolCategory.CHANGE),
     BuiltinTool("ask_user", "Interaction", availability=Availability.CONVERSATION, category=ToolCategory.UX),
     # A notification on the user's own phone: a chat or a scheduled run, when the

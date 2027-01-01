@@ -13,7 +13,9 @@ here is exactly what ends up in the archive under ``agents/`` and ``skills/``:
 from __future__ import annotations
 
 import base64
+import importlib
 import json
+import uuid
 from datetime import datetime, timezone
 
 import pytest
@@ -110,6 +112,25 @@ class FakeTests:
         return sorted(rows, key=lambda r: (r["workflow_id"], r["node_id"]))[:limit]
 
 
+class FakePages:
+    """Versions of one live page, each in the data the store gives."""
+
+    def __init__(self, user_id, versions):
+        pages = importlib.import_module("harness.conversation_files.pages")
+        self.user_id = user_id
+        self.rows = [
+            pages.PageVersion(
+                id=str(uuid.UUID(int=number)), conversation_id="c1", folder="naxos", version=number, title="Naxos",
+                files=(pages.PageFile("output/naxos/index.html", "a" * 64, 10),),
+                inputs=(pages.PageInput("Παραλία 1.jpg", "att-1", "b" * 64, 20),), created_at=NOW)
+            for number in range(1, versions + 1)
+        ]
+
+    async def page_of_versions(self, user_id, after, limit):
+        rows = [r for r in self.rows if user_id == self.user_id and (r.conversation_id, uuid.UUID(r.id)) > after]
+        return rows[:limit]
+
+
 PNG = b"\x89PNG\r\n\x1a\n" + bytes(range(60))
 
 
@@ -162,6 +183,7 @@ def export(agents_service, monkeypatch):
           "updated_at": NOW} for node in ("fetch", "llm", "set")],
     )
     monkeypatch.setattr(mod, "WorkflowTestStore", lambda pool: tests)
+    monkeypatch.setattr(mod, "PageVersionStore", lambda pool: FakePages("u1", 3))
     monkeypatch.setattr(mod, "PAGE_ROWS", 2)            # force real paging
     monkeypatch.setattr(mod, "SLICE_CHARS", 8)          # force real slicing (multiple of 4)
     return mod
@@ -247,7 +269,7 @@ async def test_the_stream_ends_with_an_end_frame_and_counts(export):
         "agents": 5, "agent_files": 2, "agent_versions": 5,
         "skills": 2, "skill_files": 1, "assignments": 1,
         "workflows": 3, "workflow_versions": 3,
-        "workflow_test_snapshots": 3, "workflow_pins": 3,
+        "workflow_test_snapshots": 3, "workflow_pins": 3, "live_pages": 3,
     }
     # Every open is closed before the next opens.
     depth = 0
@@ -266,6 +288,7 @@ async def test_another_user_gets_an_empty_but_complete_stream(export):
     assert files["workflows/definitions/versions.ndjson"] == b""
     assert files["workflows/definitions/test_snapshots.ndjson"] == b""
     assert files["workflows/definitions/pins.ndjson"] == b""
+    assert files["pages/pages.ndjson"] == b""
     assert not [p for p in files if p.count("/") > 1 and not p.startswith("workflows/definitions/")]
 
 
@@ -312,3 +335,12 @@ async def test_workflow_test_snapshots_and_pins_are_exported(export):
         ("fetch", {"pinned": "fetch"}), ("llm", {"pinned": "llm"}), ("set", {"pinned": "set"}),
     ]
     assert pins[0]["source_run_id"] is None
+
+
+@pytest.mark.asyncio
+async def test_live_pages_are_exported_by_what_they_are_made_of(export):
+    files = _files(await _frames(export))
+    pages = [json.loads(line) for line in files["pages/pages.ndjson"].decode().splitlines()]
+    assert [(p["folder"], p["version"], p["conversation_id"]) for p in pages] == [("naxos", n, "c1") for n in (1, 2, 3)]
+    assert pages[0]["files"] == [{"path": "output/naxos/index.html", "sha256": "a" * 64, "size": 10}]
+    assert pages[0]["uploads"][0]["name"] == "Παραλία 1.jpg"

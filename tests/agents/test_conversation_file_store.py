@@ -194,7 +194,8 @@ async def test_an_account_purge_takes_every_file_of_that_user_only(store):
     assert await store.purge_user("u1") == {
         "conversation_files": 2, "conversation_file_writes": 2, "conversation_file_branches": 2,
         "conversation_file_versions": 0, "conversation_file_seen": 0,
-        "conversation_file_comments": 0, "conversation_file_suggestions": 0, "conversation_file_blobs": 2,
+        "conversation_file_comments": 0, "conversation_file_suggestions": 0, "conversation_page_versions": 0,
+        "conversation_file_blobs": 2,
     }
     assert await store.read("u2", "c3", "/conversation/c.md") == b"c"
 
