@@ -94,6 +94,7 @@ from router import (
     internal_conversations_router,
     internal_credentials_router,
     internal_memory_router,
+    internal_schedules_router,
 )
 
 configure_logging()
@@ -544,6 +545,11 @@ app.include_router(
 )
 app.include_router(
     internal_conversations_router,
+    prefix="/v1/internal",
+    tags=["Internal"],
+)
+app.include_router(
+    internal_schedules_router,
     prefix="/v1/internal",
     tags=["Internal"],
 )

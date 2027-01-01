@@ -73,6 +73,9 @@ export type ScheduledTaskCreatePayload = {
   expiresAt?: string; // ISO-8601 UTC
 };
 
+/** What the schedule form gives; `clearEnd` only when one is edited. */
+export type ScheduleFormPayload = ScheduledTaskCreatePayload & Pick<ScheduledTaskUpdatePayload, "clearEnd">;
+
 export type ScheduledTaskUpdatePayload = {
   title?: string;
   prompt?: string;
@@ -81,6 +84,8 @@ export type ScheduledTaskUpdatePayload = {
   targetMode?: TaskTargetMode;
   approvalMode?: ApprovalMode;
   notify?: boolean;
+  /** Take its end away. */
+  clearEnd?: boolean;
   maxRuns?: number;
   expiresAt?: string; // ISO-8601 UTC
   scheduleKind?: ScheduleKind;

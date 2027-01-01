@@ -6,16 +6,15 @@ that opt in. For a ``prompt`` command the body is the instruction the model
 receives; an ``action`` runs in the app and has no body.
 
 An ``agent`` command (plan 50 §3.8) hands that one turn to another agent,
-named in ``agent:`` (``/workflow`` → ``workflow-builder-v1``); its body is the
+named in ``agent:`` (``/research`` → ``deep-research-v1``); its body is the
 turn's instruction, exactly as for a prompt command. It is the one kind that
 changes who answers, and only to the agent its own file names — the turn still
 cannot gain a capability that agent does not have. It may also say how often
-one user may start it (``runs-per-hour``, the bridge's limit; 10 when absent),
+one user may start it (``runs-per-hour``, the bridge's limit; none when absent),
 how long its run may wait on the user (``pause-minutes``: past it the bridge
 cancels the paused run; no limit when absent), when a run counts against that
-limit (``counts-on``: ``turn`` — every turn on the agent, the default — or
-``start``: only when the agent reports its work really started, plan 06's
-research) and require a web search server
+limit (``counts-on: start``: when the agent reports its work really started,
+plan 06's research; ``turn``, the default, is counted by nothing) and require a web search server
 (``requires: [web_search]``, the only requirement an agent command takes —
 plan 06: ``/research``).
 
@@ -94,11 +93,11 @@ class CommandSpec:
     read_only: bool = False
     source: str = "builtin"
     agent: str = ""
-    #: Runs one user may start per hour (``agent`` commands; ``None`` = the bridge's default).
+    #: Runs one user may start per hour (``agent`` commands; ``None`` = no limit).
     runs_per_hour: int | None = None
     #: Longest wait on the user before the bridge cancels the run (``agent`` commands; ``None`` = none).
     pause_minutes: int | None = None
-    #: When a run counts against ``runs_per_hour``: every turn, or only the start the agent reports.
+    #: When a run counts against ``runs_per_hour``: only ``start``, which the agent reports, is counted.
     counts_on: CountsOn = "turn"
 
 

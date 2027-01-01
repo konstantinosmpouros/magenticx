@@ -220,7 +220,7 @@ magenticx/agents/langgraph_agents/   ← LangGraphAgent subclasses
 magenticx/agents/deep_agents/        ← DeepAgent subclasses
 ```
 
-Each discovered agent class is registered by its `name` slug (`langgraph_agents/` holds none today; `deep_agents/` holds `omni-agent-v1` and two hidden agents that run only through their commands, `deep-research-v1` and `workflow-builder-v1`). The `DISABLED_AGENT_SLUGS` env var (comma-separated list) prevents specific agents from loading. A duplicate slug silently replaces the earlier class.
+Each discovered agent class is registered by its `name` slug (`langgraph_agents/` holds none today; `deep_agents/` holds `omni-agent-v1` and `deep-research-v1`, a hidden agent that runs only through its commands). The `DISABLED_AGENT_SLUGS` env var (comma-separated list) prevents specific agents from loading. A duplicate slug silently replaces the earlier class.
 
 ### Inference Endpoint
 

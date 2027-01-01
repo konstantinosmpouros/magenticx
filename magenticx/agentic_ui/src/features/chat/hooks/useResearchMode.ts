@@ -35,7 +35,7 @@ export function useResearchMode(mode: ResearchMode, args: AgentCommandModeArgs):
       followUpPlaceholder: (target) => (target.resultId ? t("deepResearch.followUp") : ask),
       menuLabel: name,
       menuAriaLabel: mode === "deep" ? t("composer.plus.deepResearchAria") : t("composer.plus.researchAria"),
-      availableAfter: t("workflowBuilder.availableAfter"),
+      availableAfter: t("composer.plus.availableAfter"),
     };
   }, [mode, t]);
   return useAgentCommandMode(config, args);

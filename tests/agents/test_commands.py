@@ -12,6 +12,8 @@ Pinned:
   fenced so the text cannot close the fence; images and earlier messages stay;
 * a command only takes capabilities away: ``read-only`` adds a deny-all-writes
   rule and nothing else does anything;
+* an ``agent`` command names its agent (and nothing else), runs only on it, and
+  is listed with the agent's name, unavailable when the agent is gone;
 * the catalog endpoint is internal-only and 404s an unknown agent.
 """
 from __future__ import annotations
@@ -55,6 +57,69 @@ def test_every_builtin_loads_and_is_named_after_its_folder():
 def test_the_file_format_is_strict(text, error):
     with pytest.raises(commands.CommandFileError, match=error):
         commands.parse_command_md(text)
+
+
+# -- the agent kind --------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "text, error",
+    [
+        ("---\nname: x\ndescription: d\nkind: agent\n---\nDo it.", "names its agent"),
+        ("---\nname: x\ndescription: d\nkind: agent\nagent: Bad Slug\n---\nDo it.", "names its agent"),
+        ("---\nname: x\ndescription: d\nkind: agent\nagent: a-b\nread-only: true\n---\nDo it.", "only require 'web_search'"),
+        ("---\nname: x\ndescription: d\nkind: agent\nagent: a-b\nrequires: [memory]\n---\nDo it.", "only require 'web_search'"),
+        ("---\nname: x\ndescription: d\nkind: agent\nagent: a-b\nruns-per-hour: 0\n---\nDo it.", "'runs-per-hour'"),
+        ("---\nname: x\ndescription: d\nkind: agent\nagent: a-b\npause-minutes: true\n---\nDo it.", "'pause-minutes'"),
+        ("---\nname: x\ndescription: d\nkind: prompt\nruns-per-hour: 3\n---\nDo it.", "Only an agent command sets"),
+        ("---\nname: x\ndescription: d\nkind: agent\nagent: a-b\n---\n", "instruction"),
+        ("---\nname: x\ndescription: d\nkind: prompt\nagent: a-b\n---\nDo it.", "Only an agent command"),
+    ],
+)
+def test_the_agent_kind_is_strict(text, error):
+    with pytest.raises(commands.CommandFileError, match=error):
+        commands.parse_command_md(text)
+
+
+def test_an_agent_command_sets_its_own_limits_and_may_need_web_search():
+    """Plan 06: a command's hourly limit and pause limit live in its file; ``web_search`` is checked."""
+    spec = commands.parse_command_md(
+        "---\nname: x\ndescription: d\nkind: agent\nagent: a-b\nrequires: [web_search]\n"
+        "runs-per-hour: 5\npause-minutes: 30\n---\nDo it."
+    )
+    assert (spec.runs_per_hour, spec.pause_minutes, spec.requires) == (5, 30, frozenset({"web_search"}))
+    without = commands.AgentFacts(deep_agent=True, memory=True, past_conversations=True)
+    with_search = commands.AgentFacts(deep_agent=True, memory=True, past_conversations=True, web_search=True)
+    assert commands.missing_requirement(spec, without) == "web_search"
+    assert "web search" in commands.registry.unavailable_reason(spec, without)
+    assert commands.missing_requirement(spec, with_search) is None
+
+
+def test_an_agent_command_runs_only_on_its_agent():
+    facts = commands.AgentFacts(deep_agent=True, memory=True, past_conversations=True, web_search=True)
+    raw = {"name": "research", "args": "tides"}
+    with pytest.raises(commands.CommandRefused, match="its own agent"):
+        commands.resolve_invocation(raw, facts, agent_slug="omni-agent-v1")
+    with pytest.raises(commands.CommandRefused, match="its own agent"):
+        commands.resolve_invocation(raw, facts)
+    invocation = commands.resolve_invocation(raw, facts, agent_slug="deep-research-v1")
+    assert invocation.args == "tides"
+    assert commands.resolve_invocation({"name": "research"}, facts, agent_slug="deep-research-v1").args == ""
+
+
+def test_the_workflow_command_is_a_prompt_for_the_agent_of_the_conversation():
+    spec = commands.builtin_commands()["workflow"]
+    assert (spec.kind, spec.agent, spec.requires) == ("prompt", "", frozenset({"deep_agent"}))
+    assert "`build_workflow`" in spec.instruction
+    assert commands.resolve_invocation({"name": "workflow"}, DEEP, agent_slug="anyone").args == ""
+    with pytest.raises(commands.CommandRefused):
+        commands.resolve_invocation({"name": "workflow"}, LANGGRAPH, agent_slug="anyone")
+
+
+def test_the_schedule_command_is_one_too():
+    spec = commands.builtin_commands()["schedule"]
+    assert (spec.kind, spec.agent, spec.requires) == ("prompt", "", frozenset({"deep_agent"}))
+    assert "`create_schedule`" in spec.instruction
 
 
 # -- availability -----------------------------------------------------------------
@@ -195,3 +260,22 @@ async def test_the_stream_route_refuses_a_command_before_running(client, interna
               "config": {"context": {"command": {"name": "remember", "args": "x"}}}},
     )
     assert resp.status_code == 422 and "can't run" in resp.json()["detail"]
+
+
+async def test_the_catalog_lists_the_agent_command_with_its_agent(client, internal_headers, agents_service, monkeypatch):
+    router = importlib.import_module("router.commands")
+    definition = agents_service.schemas.AgentDefinition(
+        slug="hr", cls=object, manifest={"slug": "hr", "type": "deep agent"}
+    )
+
+    async def resolve(slug, owner=None):
+        return definition
+
+    monkeypatch.setattr(router, "resolve_agent_definition", resolve)
+    rows = {r["name"]: r for r in (await client.get("/commands/u1/hr", headers=internal_headers)).json()["commands"]}
+    assert rows["research"] == {**rows["research"], "kind": "agent", "agent": "deep-research-v1",
+                                "agentName": "Deep research"}
+
+    monkeypatch.setattr(router, "AGENT_REGISTRY", {})
+    rows = {r["name"]: r for r in (await client.get("/commands/u1/hr", headers=internal_headers)).json()["commands"]}
+    assert rows["research"]["available"] is False and rows["research"]["unavailableReason"]

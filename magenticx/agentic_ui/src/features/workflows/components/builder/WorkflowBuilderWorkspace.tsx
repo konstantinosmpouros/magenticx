@@ -217,7 +217,7 @@ export function WorkflowBuilderWorkspace({
   /** Open with the History panel showing (the workflow view's History link). */
   initialPanel?: "history" | null;
   /**
-   * A Workflow builder draft not saved yet (plan 50 R10: `origin` agent,
+   * An agent's draft not saved yet (plan 50 R10: `origin` agent,
    * `status` draft): the "Draft from chat" banner. `conversationId` is the
    * chat it was made in, when it was opened from there (`?from=chat`).
    */
@@ -241,7 +241,7 @@ export function WorkflowBuilderWorkspace({
   const [draftNotice, setDraftNotice] = React.useState<WorkflowsKey | null>(
     origin === "template" && liveVersionNo === null ? "banners.fromTemplate" : null,
   );
-  // A Workflow builder draft not saved yet: Save / Discard (plan 50 R10).
+  // An agent's draft not saved yet: Save / Discard (plan 50 R10).
   const [chatDraftState, setChatDraftState] = React.useState(chatDraft);
   const [savingChatDraft, setSavingChatDraft] = React.useState(false);
   const [discardingChanges, setDiscardingChanges] = React.useState(false);
@@ -1063,7 +1063,7 @@ export function WorkflowBuilderWorkspace({
   };
 
   /**
-   * Discard the unpublished changes (the user's and the Workflow builder's):
+   * Discard the unpublished changes (the user's and an agent's):
    * what is on screen is saved first, so the changes thrown away are the ones
    * shown, then the live version becomes the draft again at that revision (a
    * newer save elsewhere is a conflict: the reload prompt). Nothing live changes.

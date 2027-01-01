@@ -1,9 +1,9 @@
 """Card events: one live card in an answer, fed by an agent's own tools (plan 50 §3.8).
 
-An agent command's agent (the Workflow builder and Deep Research; ``/plan``
-later) shows its work as a **card** rather than as tool cards: a
+Deep Research shows its work as a **card** rather than as tool cards: a
 stage, a log, a small picture of what it is making, then a tile to open the
-result. So does any agent that makes a live page (``harness.tools.live_pages``). Its tools and middleware write a card event to LangGraph's stream
+result. So does any agent that builds a workflow (``harness.tools.workflow_builder``)
+or makes a live page (``harness.tools.live_pages``). Its tools and middleware write a card event to LangGraph's stream
 writer as ``{CARD_EVENT_KEY: {"name", "value"}}``; the normalizer
 (``custom`` mode) validates it against the model registered for its name and
 sends it on as a CUSTOM event. The bridge stores CUSTOM events in the

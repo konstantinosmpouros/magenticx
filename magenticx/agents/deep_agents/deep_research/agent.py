@@ -30,8 +30,7 @@ What it has, on purpose, is small:
   :class:`ResearchSession`, whose limits come from the run's mode
   (``presets``), plus the ledger middleware (``harness.middlewares.research``).
 
-Like the Workflow builder it is built with ``create_agent`` directly, keeping
-the platform guarantees (tool errors, metrics, sources, rate-limit retry,
+It is built with ``create_agent`` directly, keeping the platform guarantees (tool errors, metrics, sources, rate-limit retry,
 usage, effort) through ``_run_middleware`` and the conversation's summarizer,
 so it honours and makes compactions on the thread it shares with the other
 agents.
@@ -217,7 +216,7 @@ class DeepResearchAgent(DeepAgent):
         )
         # Outermost first: the file middleware offloads a long result with its markers;
         # the ledger sees the stamped sources (outside SourcesMiddleware, which
-        # _run_middleware puts before ToolErrorMiddleware); the budget is innermost, as for the builder.
+        # _run_middleware puts before ToolErrorMiddleware); the budget is innermost.
         stack = self._run_middleware([
             files, ResearchLedgerMiddleware(session), self.tool_error_middleware(),
             *self.search_fallback(session),

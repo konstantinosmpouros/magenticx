@@ -299,6 +299,38 @@ async def test_the_watchdog_stops_a_run_by_hand_that_a_skipped_slot_followed(
 
 
 # --- the history and the row -----------------------------------------------------
+@pytest.mark.parametrize(("waits", "next_in", "stopped_because"), [
+    # It worked five minutes of the two hours: the rest it waited, or waits now.
+    ((7200 - 300, 0.0), 3600, None),
+    ((7200 - 300, 7000.0), 3600, None),
+    # Its schedule's next run is due; twelve hours went by; it worked too long.
+    ((7200 - 300, 7000.0), 20, "did not come in time"),
+    ((43300.0, 43300.0), None, "did not come in time"),
+    ((60.0, 0.0), 3600, "time limit"),
+])
+async def test_waiting_for_its_user_is_not_work(
+    schedule, chat, ran, session_factory, monkeypatch, waits, next_in, stopped_because
+):
+    now = datetime.now(UTC).replace(tzinfo=None)
+    task_id = await schedule(
+        status="completed" if next_in is None else "active",
+        next_run_at=None if next_in is None else now + timedelta(seconds=next_in),
+    )
+    run_id = await ran(task_id, await chat("Asks", scheduled_task_id=task_id), state="running")
+    async with session_factory() as db:
+        (await db.get(MessageTable, run_id)).streaming_started_at = now - timedelta(seconds=max(7200, waits[0]))
+        (await db.get(ScheduledTaskTable, task_id)).last_run_message_id = run_id
+        await db.commit()
+    stopped: list[str] = []
+    monkeypatch.setattr(inference_run_manager, "request_cancel", stopped.append)
+    monkeypatch.setattr(inference_run_manager, "waits", lambda _run_id: waits)
+
+    await scheduled_tasks.reap_timed_out_fires()
+    assert stopped == ([run_id] if stopped_because else [])
+    error = (await _task(session_factory, task_id)).last_error
+    assert error is None if stopped_because is None else stopped_because in error
+
+
 async def test_the_history_is_paged_and_says_how_each_run_went(api, schedule, chat, ran, session_factory, monkeypatch):
     task_id, other = await schedule(), await schedule()
     one = await chat("One", scheduled_task_id=task_id)

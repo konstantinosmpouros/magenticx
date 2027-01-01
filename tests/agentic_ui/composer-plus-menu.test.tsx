@@ -5,13 +5,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * The composer's "+" menu (Claude-style): Upload (Ctrl/Cmd+U), Research and
- * Deep research (plan 06), Workflow (toggles sharing one state with their
- * mode chips) and Commands (the "/" menu). Pinned:
- * - the five rows, their hints and the toggles' state;
+ * Deep research (plan 06: toggles sharing one state with their mode chips) and
+ * Commands (the "/" menu). Pinned:
+ * - the four rows, their hints and the toggles' state;
  * - Upload opens the file picker; Ctrl/Cmd+U does too, but only while the
  *   composer can take files (else the browser keeps its key);
- * - Workflow switches the chip on and off, the chip's ✕ switches the menu's
- *   check off, and armed mode sends the next message as `/workflow`;
+ * - a mode's row switches the chip on and off, the chip's ✕ switches the menu's
+ *   check off, and armed mode sends the next message as its command;
+ * - `/workflow` has no row: it is typed, like any other command;
  * - Commands opens the same "/" menu typing "/" opens;
  * - arrow keys move through the rows (Radix).
  */
@@ -24,7 +25,7 @@ import { getAgentCommands } from "@/shared/lib/api";
 import { ChatInputBar } from "@/features/chat/components/ChatInputBar";
 import { useKeyboardShortcuts } from "@/features/chat/hooks/useKeyboardShortcuts";
 import { useSlashCommands } from "@/features/chat/hooks/useSlashCommands";
-import { useWorkflowBuilder } from "@/features/chat/hooks/useWorkflowBuilder";
+import { useResearchMode } from "@/features/chat/hooks/useResearchMode";
 import { useComposerCommandModes } from "@/features/chat/hooks/useComposerCommandModes";
 import { createInferenceHandlers } from "@/features/inference";
 import { detectShortcutPlatform } from "@/shared/lib/shortcuts";
@@ -39,25 +40,15 @@ const cmd = (name: string, overrides: Partial<SlashCommand> = {}): SlashCommand 
 });
 const CATALOG = [
   cmd("explain"),
-  cmd("workflow", { kind: "agent", agent: "workflow-builder-v1", agentName: "Workflow builder" }),
+  cmd("workflow"),
   cmd("research", { kind: "agent", agent: "deep-research-v1", agentName: "Deep research", runsPerHour: 5 }),
   cmd("deep-research", { kind: "agent", agent: "deep-research-v1", agentName: "Deep research", runsPerHour: 5 }),
 ];
 
-const TILE_EVENTS = [
-  { type: "CUSTOM", name: "WORKFLOW_BUILD", value: { buildId: "a1", workflowId: "wf_1", stage: "done", progress: 1 } },
-  {
-    type: "CUSTOM",
-    name: "WORKFLOW_DRAFT",
-    value: { buildId: "a1", workflowId: "wf_1", name: "Daily ops digest", steps: 3, issues: [], assumptions: [], summary: "", status: "done" },
-  },
-];
 const msg = (id: string, sender: "user" | "ai", extra: Partial<MessageOut> = {}) =>
   ({ id, sender, content: "", attachments: [], created_at: "2026-12-14T09:00:00Z", ...extra }) as unknown as MessageOut;
-const ASKED = msg("u1", "user", { content: "a digest", command: { name: "workflow" } });
-const ANSWERED = msg("a1", "ai", { agentId: "builder-1", agentName: "Workflow builder", rawEvents: TILE_EVENTS } as never);
 
-/** The chat's wiring, cut down: the builder hook, the slash hook and the composer, and where a send would go. */
+/** The chat's wiring, cut down: the modes, the slash hook and the composer, and where a send would go. */
 function Shell({
   messages = [],
   busy = false,
@@ -121,7 +112,6 @@ const openMenu = async () => {
   fireEvent.pointerDown(plus(), { button: 0, pointerType: "mouse" });
   return screen.findByRole("menu");
 };
-const workflowRow = () => screen.getByRole("menuitemcheckbox", { name: /Workflow builder/ });
 const researchRow = () => screen.getByRole("menuitemcheckbox", { name: /^Research/ });
 const deepRow = () => screen.getByRole("menuitemcheckbox", { name: /^Deep research/ });
 const chip = () => screen.queryByTestId("composer-mode-chip");
@@ -134,7 +124,7 @@ beforeEach(() => {
 });
 
 describe("the + menu", () => {
-  it("shows Upload, Research, Deep research, Workflow and Commands with their hints and the toggles' state", async () => {
+  it("shows Upload, Research, Deep research and Commands with their hints and the toggles' state", async () => {
     render(<Shell />);
     await catalogLoaded();
     await openMenu();
@@ -142,20 +132,19 @@ describe("the + menu", () => {
     const hint = detectShortcutPlatform() === "mac" ? "Cmd+U" : "Ctrl+U";
     expect(upload).toHaveTextContent(hint);
     expect(upload).toHaveAttribute("aria-keyshortcuts");
-    await waitFor(() => expect(workflowRow()).not.toHaveAttribute("aria-disabled"));
-    expect(workflowRow()).toHaveAttribute("aria-checked", "false");
+    await waitFor(() => expect(researchRow()).not.toHaveAttribute("aria-disabled"));
     const commands = screen.getByRole("menuitem", { name: "Slash commands" });
     expect(commands).toHaveTextContent("/");
     expect(researchRow()).toHaveAttribute("aria-checked", "false");
     expect(deepRow()).toHaveAttribute("aria-checked", "false");
-    expect(screen.getAllByRole("menuitem").length + screen.getAllByRole("menuitemcheckbox").length).toBe(5);
-    // In menu order: Upload, Research, Deep research, Workflow, Commands.
+    expect(screen.getAllByRole("menuitem").length + screen.getAllByRole("menuitemcheckbox").length).toBe(4);
+    // In menu order: Upload, Research, Deep research, Commands.
     const rows = [...screen.getAllByRole("menuitem"), ...screen.getAllByRole("menuitemcheckbox")]
       .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
       .map((row) => row.getAttribute("aria-label") ?? row.textContent);
     expect(rows[1]).toMatch(/^Research/);
     expect(rows[2]).toMatch(/^Deep research/);
-    expect(rows[3]).toMatch(/Workflow builder/);
+    expect(rows[3]).toBe("Slash commands");
   });
 
   it("Upload opens the file picker", async () => {
@@ -180,69 +169,9 @@ describe("the + menu", () => {
     fireEvent.keyDown(researchRow(), { key: "ArrowDown" });
     await waitFor(() => expect(document.activeElement).toBe(deepRow()));
     fireEvent.keyDown(deepRow(), { key: "ArrowDown" });
-    await waitFor(() => expect(document.activeElement).toBe(workflowRow()));
-    fireEvent.keyDown(workflowRow(), { key: "ArrowDown" });
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Slash commands" })));
     fireEvent.keyDown(document.activeElement!, { key: "ArrowUp" });
-    await waitFor(() => expect(document.activeElement).toBe(workflowRow()));
-  });
-});
-
-describe("Workflow", () => {
-  it("switches the chip on; the next message runs /workflow on the conversation's agent", async () => {
-    render(<Shell />);
-    await catalogLoaded();
-    await openMenu();
-    await waitFor(() => expect(workflowRow()).not.toHaveAttribute("aria-disabled"));
-    await act(async () => fireEvent.click(workflowRow()));
-    await waitFor(() => expect(chip()).not.toBeNull());
-    expect(chip()).toHaveTextContent("Workflow builder");
-    expect(chip()).toHaveAttribute("data-command", "workflow");
-    expect(screen.getByPlaceholderText("Describe the workflow to build...")).toBeInTheDocument();
-    expect(sendState()).toEqual({ agent: "omni", command: "workflow" });
-
-    await openMenu();
-    expect(workflowRow()).toHaveAttribute("aria-checked", "true");
-  });
-
-  it("the chip's ✕ switches the menu's check off and restores plain sends", async () => {
-    render(<Shell />);
-    await catalogLoaded();
-    await openMenu();
-    await waitFor(() => expect(workflowRow()).not.toHaveAttribute("aria-disabled"));
-    await act(async () => fireEvent.click(workflowRow()));
-    await waitFor(() => expect(chip()).not.toBeNull());
-
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Stop using Workflow builder" })));
-    await waitFor(() => expect(chip()).toBeNull());
-    expect(sendState()).toEqual({ agent: "omni", command: null });
-    await openMenu();
-    expect(workflowRow()).toHaveAttribute("aria-checked", "false");
-  });
-
-  it("after a builder answer it is the follow-up mode: off leaves it, on comes back to it", async () => {
-    render(<Shell messages={[ASKED, ANSWERED]} />);
-    expect(chip()).toHaveAttribute("data-agent-id", "builder-1");
-    expect(sendState()).toEqual({ agent: "builder-1", command: null });
-
-    await openMenu();
-    expect(workflowRow()).toHaveAttribute("aria-checked", "true");
-    await act(async () => fireEvent.click(workflowRow()));
-    await waitFor(() => expect(chip()).toBeNull());
-    expect(sendState()).toEqual({ agent: "omni", command: null });
-
-    await openMenu();
-    await act(async () => fireEvent.click(workflowRow()));
-    await waitFor(() => expect(chip()).toHaveAttribute("data-agent-id", "builder-1"));
-    expect(sendState()).toEqual({ agent: "builder-1", command: null });
-  });
-
-  it("cannot be switched on while a run goes", async () => {
-    render(<Shell busy />);
-    await catalogLoaded();
-    await openMenu();
-    expect(workflowRow()).toHaveAttribute("aria-disabled", "true");
-    expect(workflowRow()).toHaveTextContent("Available when the answer finishes");
+    await waitFor(() => expect(document.activeElement).toBe(deepRow()));
   });
 });
 
@@ -281,30 +210,31 @@ describe("Research and Deep research", () => {
     expect(deepRow()).toHaveAttribute("aria-checked", "true");
   });
 
-  it("one mode at a time: Research on turns the armed Workflow off, and back", async () => {
+  it("the chip's ✕ switches the menu's check off and restores plain sends", async () => {
     render(<Shell />);
     await catalogLoaded();
     await openMenu();
-    await waitFor(() => expect(workflowRow()).not.toHaveAttribute("aria-disabled"));
-    await act(async () => fireEvent.click(workflowRow()));
-    await waitFor(() => expect(chip()).toHaveAttribute("data-command", "workflow"));
-
-    await openMenu();
+    await waitFor(() => expect(researchRow()).not.toHaveAttribute("aria-disabled"));
     await act(async () => fireEvent.click(researchRow()));
-    await waitFor(() => expect(chip()).toHaveAttribute("data-command", "research"));
-    expect(sendState()).toEqual({ agent: "omni", command: "research" });
-    await openMenu();
-    expect(workflowRow()).toHaveAttribute("aria-checked", "false");
-    expect(researchRow()).toHaveAttribute("aria-checked", "true");
+    await waitFor(() => expect(chip()).not.toBeNull());
 
-    await act(async () => fireEvent.click(workflowRow()));
-    await waitFor(() => expect(chip()).toHaveAttribute("data-command", "workflow"));
-    expect(sendState()).toEqual({ agent: "omni", command: "workflow" });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Stop using Research" })));
+    await waitFor(() => expect(chip()).toBeNull());
+    expect(sendState()).toEqual({ agent: "omni", command: null });
+    await openMenu();
+    expect(researchRow()).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("cannot be switched on while a run goes", async () => {
+    render(<Shell busy />);
+    await catalogLoaded();
+    await openMenu();
+    expect(researchRow()).toHaveAttribute("aria-disabled", "true");
+    expect(researchRow()).toHaveTextContent("Available when the answer finishes");
   });
 
   it("is dimmed without a web search connector, saying where to add one", async () => {
     vi.mocked(getAgentCommands).mockResolvedValue([
-      cmd("workflow", { kind: "agent", agent: "workflow-builder-v1" }),
       cmd("research", {
         kind: "agent", agent: "deep-research-v1", available: false,
         unavailableReason: "Needs a web search server.", unavailableCode: "web_search",
@@ -320,12 +250,10 @@ describe("Research and Deep research", () => {
     await waitFor(() => expect(researchRow()).toHaveAttribute("aria-disabled", "true"));
     expect(researchRow()).toHaveTextContent("Add a web search connector in Plugins, or pick a model whose provider offers web search");
     expect(deepRow()).toHaveAttribute("aria-disabled", "true");
-    expect(workflowRow()).not.toHaveAttribute("aria-disabled");
   });
 
   it("leads to Plugins without a web search connector, when the chat can go there", async () => {
     vi.mocked(getAgentCommands).mockResolvedValue([
-      cmd("workflow", { kind: "agent", agent: "workflow-builder-v1" }),
       cmd("research", {
         kind: "agent", agent: "deep-research-v1", available: false,
         unavailableReason: "Needs a web search server.", unavailableCode: "web_search",
@@ -384,29 +312,29 @@ describe("Commands", () => {
   });
 });
 
-describe("builder mode, armed", () => {
+describe("a mode, armed", () => {
   const props = (messages: MessageOut[], busy = false) => ({
     userId: "u", conversationId: "c1", messages, liveTimeline: null, liveMessageId: null, busy, onStop: null,
   });
 
   it("ends once its message is on screen and comes back if that message is taken back", () => {
-    const hook = renderHook((p) => useWorkflowBuilder(p), { initialProps: props([]) });
+    const hook = renderHook((p) => useResearchMode("research", p), { initialProps: props([]) });
     act(() => hook.result.current.toggle.toggle());
-    expect(hook.result.current.command).toEqual({ name: "workflow" });
+    expect(hook.result.current.command).toEqual({ name: "research" });
     hook.rerender(props([msg("temp-u1", "user")], true));
     expect(hook.result.current.command).toBeNull();
     expect(hook.result.current.composerMode).toBeNull();
     // The start failed: the optimistic message is gone, the mode is back.
     hook.rerender(props([]));
-    expect(hook.result.current.command).toEqual({ name: "workflow" });
+    expect(hook.result.current.command).toEqual({ name: "research" });
   });
 
-  it("sends the draft with the /workflow command and never writes it into the draft's command", async () => {
+  it("sends the draft with the mode's command and never writes it into the draft's command", async () => {
     const startResponse = { runId: "r1" } as unknown as InferenceStartResponse;
     const ctx = {
       userId: "u1", selectedAgent: "agent-1", isPrivateMode: false, messages: [] as MessageOut[],
       attachments: [] as File[], agents: [{ id: "agent-1", name: "Omni" }], currentConversation: null,
-      currentMessage: "a daily digest of #ops", pendingCommand: null, modeCommand: { name: "workflow" },
+      currentMessage: "EU AI Act", pendingCommand: null, modeCommand: { name: "research" },
       isSendingMessage: false, setMessages: vi.fn(), setCurrentMessage: vi.fn(), getQuote: () => null, setQuote: vi.fn(), setPendingCommand: vi.fn(),
       setAttachments: vi.fn(), setIsSendingMessage: vi.fn(), setCurrentConversation: vi.fn(), setConversations: vi.fn(),
       toast: vi.fn(), setThinkingState: vi.fn(), setShowAiTransition: vi.fn(), streamAbortRef: { current: null },
@@ -416,7 +344,7 @@ describe("builder mode, armed", () => {
     expect(ctx.beginInferenceRun).toHaveBeenCalledWith(
       expect.objectContaining({
         agentId: "agent-1",
-        message: expect.objectContaining({ content: "a daily digest of #ops", command: { name: "workflow" } }),
+        message: expect.objectContaining({ content: "EU AI Act", command: { name: "research" } }),
       }),
     );
 

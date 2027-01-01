@@ -38,7 +38,6 @@
     "deleteScheduleFailed": "Could not delete the schedule",
     "startWorkflowFailed": "Could not start the workflow",
     "deleteWorkflowFailed": "Could not delete the workflow",
-    "deleteDraftFailed": "Could not delete the draft",
     "runFailed": "Could not start the run",
     "runBusy": "Its last run is still going, or its chat is busy."
   },
@@ -56,12 +55,6 @@
       "body": "<name>{{name}}</name> and its run history are deleted; a run in progress is cancelled first.",
       "fallbackName": "This workflow",
       "confirm": "Delete workflow"
-    },
-    "deleteDraft": {
-      "title": "Delete this draft?",
-      "body": "<name>{{name}}</name> and its test runs are deleted. The chat it came from stays.",
-      "fallbackName": "This draft",
-      "confirm": "Delete draft"
     }
   },
   "filters": {
@@ -102,8 +95,7 @@
     "schedulesTitle": "No schedules yet",
     "schedulesDescription": "Start blank with New schedule, or pick a template below.",
     "workflowsTitle": "No workflows yet",
-    "workflowsDescription": "Build a flow of agents and tools with New workflow, then run it or put it on a schedule.",
-    "draftsOnlyDescription": "Open a draft to review it, or build one with New workflow."
+    "workflowsDescription": "Build a flow of agents and tools with New workflow, then run it or put it on a schedule."
   },
   "row": {
     "more": "More for {{name}}",
@@ -121,9 +113,7 @@
     "schedulePaused": "{{schedule}}, paused",
     "scheduleFinished": "{{schedule}}, finished",
     "updated": "Updated {{when}}",
-    "version": "v{{version}}",
-    "madeInChat": "Made in a chat",
-    "madeByBuilder": "Made by the Workflow builder"
+    "version": "v{{version}}"
   },
   "status": {
     "running": "Running",
@@ -136,7 +126,6 @@
     "cancelled": "Cancelled",
     "notRun": "Not run",
     "notLive": "Not live yet",
-    "draft": "Draft · not live",
     "skipped": "Skipped"
   },
   "runStrip": {
@@ -157,8 +146,6 @@
     "openLatestResult": "Open latest result",
     "resume": "Resume",
     "pause": "Pause",
-    "openChat": "Open the chat",
-    "deleteDraft": "Delete draft",
     "run": "Run",
     "testRun": "Test run",
     "editInBuilder": "Edit in builder",
@@ -178,8 +165,6 @@
   "workflows": {
     "noMatch": "No workflows match.",
     "clearSearch": "Clear search",
-    "drafts": "Drafts",
-    "draftsHint": "Made by the Workflow builder. Nothing runs until you save and publish.",
     "yours": "Your workflows"
   },
   "templates": {
@@ -264,7 +249,9 @@
       "approval": "Choose when a run asks first."
     },
     "notifyMe": "Notify me",
-    "notifyMeHint": "When a run ends or waits for you, on your phone"
+    "notifyMeHint": "When a run ends or waits for you, on your phone",
+    "removeEnd": "Remove the end",
+    "endRemoved": "No end"
   },
   "timing": {
     "repeat": {
@@ -301,6 +288,7 @@
     "errors": {
       "interval": "The minimum interval is 5 minutes.",
       "cron": "Enter a cron expression.",
+      "cronTooOften": "It can run every 5 minutes at most.",
       "timezone": "Unknown timezone — pick one from the list.",
       "runAtMissing": "Pick a date and time.",
       "runAtPast": "Pick a future date and time."
@@ -324,6 +312,13 @@
     "nextToday": "Next run today at {{time}}",
     "nextTomorrow": "Next run tomorrow at {{time}}",
     "nextOn": "Next run {{day}} at {{time}}",
+    "ends": {
+      "line": "Ends {{end}}",
+      "on": "on {{day}}",
+      "after_one": "after {{count}} run",
+      "after_other": "after {{count}} runs",
+      "both": "{{runs}} or {{day}}"
+    },
     "today": "Today, {{time}}",
     "yesterday": "Yesterday, {{time}}",
     "onDay": "{{day}}, {{time}}",

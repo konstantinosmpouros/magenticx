@@ -575,6 +575,7 @@ function foldWorkflowBuild(session: Session, event: RawEvent): void {
   block.progress = data.progress;
   if (data.workflowId) block.workflowId = data.workflowId;
   if (data.existing) block.existing = true;
+  if (data.test) block.tests = { ...block.tests, [data.test.stepId]: data.test.status };
   if (data.log) {
     block.log.push({ ts: data.log.ts, text: data.log.text, stage: data.stage });
     if (block.log.length > MAX_BUILD_LOG) block.log.splice(0, block.log.length - MAX_BUILD_LOG);
@@ -595,14 +596,14 @@ function foldWorkflowBuild(session: Session, event: RawEvent): void {
   }
 }
 
-/** `WORKFLOW_DRAFT`: the build's draft — the card becomes its tile. */
+/** `WORKFLOW_DRAFT`: what the build made, and what the user said to it. The newest one of a build replaces the last. */
 function foldWorkflowDraft(session: Session, event: RawEvent): void {
   const parsed = WorkflowDraftPayloadSchema.safeParse(event.value);
   if (!parsed.success) return;
   const data = parsed.data;
   const block = workflowBuildBlockForWrite(session, data.buildId, eventTimestamp(event));
   block.workflowId = data.workflowId;
-  block.stage = "done";
+  block.stage = data.approval === "waiting" ? "approving" : "done";
   block.progress = 1;
   block.draft = {
     workflowId: data.workflowId,
@@ -618,6 +619,9 @@ function foldWorkflowDraft(session: Session, event: RawEvent): void {
     summary: data.summary ?? "",
     status: data.status,
     ...(data.existing ? { existing: true } : {}),
+    ...(data.approval
+      ? { approval: data.approval, live: data.live ?? false, nextRun: data.nextRun ?? null, needs: data.needs ?? [] }
+      : {}),
   };
   if (data.existing) block.existing = true;
 }
@@ -2169,7 +2173,7 @@ function applyEvent(session: Session, event: RawEvent): void {
       // folds them away (`workedRow`).
       //
       // And so is an approval with nothing open to ride on: a card tool such as
-      // the Workflow builder's `workflow_open` has no tool step, and a reply that
+      // `workflow_finish` has no tool step, and a reply that
       // goes straight to it has no thinking either — without a block the chat
       // sits empty above the takeover, as if the agent had stopped. The block
       // reads "Waiting for approval…" meanwhile, then keeps the decision.

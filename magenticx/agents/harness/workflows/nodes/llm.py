@@ -59,7 +59,6 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, System
 from pydantic import Field, ValidationInfo, field_validator
 
 from core.logging import get_logger
-from harness.abstractions.user_agents import agent_model_options, is_offered_model
 from harness.agui.emitter import send
 from harness.models.credentials import current_credentials
 from harness.models.errors import (
@@ -70,6 +69,7 @@ from harness.models.errors import (
     auth_failure_provider,
 )
 from harness.models.factory import build_chat_model
+from harness.models.offered import agent_model_options, is_offered_model
 from harness.workflows import nodes as node_catalog
 from harness.workflows.context import (
     StepContext,

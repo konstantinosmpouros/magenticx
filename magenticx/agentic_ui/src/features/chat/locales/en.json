@@ -146,8 +146,6 @@
       "menu": "Add to your message",
       "upload": "Upload files",
       "researchAria": "Research",
-      "workflow": "Workflow",
-      "workflowAria": "Workflow builder",
       "commands": "Commands",
       "commandsAria": "Slash commands",
       "notOffered": "Not offered for this agent",
@@ -160,7 +158,8 @@
       "connectors": "Connectors",
       "connectorsAria": "Connectors",
       "connectorAria": "{{name}} on for your agents",
-      "manageConnectors": "Manage connectors"
+      "manageConnectors": "Manage connectors",
+      "availableAfter": "Available when the answer finishes"
     }
   },
   "agent": {
@@ -277,12 +276,6 @@
     "failed": "Dictation failed",
     "micUnavailable": "Microphone unavailable"
   },
-  "workflowBuilder": {
-    "name": "Workflow builder",
-    "askAgent": "Ask the {{agent}} for changes...",
-    "describe": "Describe the workflow to build...",
-    "availableAfter": "Available when the answer finishes"
-  },
   "deepResearch": {
     "ask": "Ask a research question...",
     "followUp": "Ask for changes to the report...",
@@ -363,8 +356,6 @@
     "upToLinks_other": "up to {{count}} links",
     "via": "via {{server}}",
     "letContinue": "Let the agent continue",
-    "editWorkflow": "Change your workflow",
-    "untilPublish": "nothing runs until you publish",
     "messageSubagent": "Send a message to a sub-agent",
     "messageParent": "Send a message to the agent that started it",
     "checkSession": "Look into a sub-agent's session"
@@ -473,7 +464,10 @@
       "messageAgent": "Couldn't send the message",
       "checkSession": "Couldn't look into the session",
       "startConversation": "Couldn't start the conversation",
-      "changeConversations": "Couldn't change the conversations"
+      "changeConversations": "Couldn't change the conversations",
+      "createSchedule": "Couldn't create the schedule",
+      "changeSchedule": "Couldn't change the schedule",
+      "deleteSchedules": "Couldn't delete the schedules"
     },
     "timedOut": "timed out",
     "phrase": {
@@ -1633,7 +1627,9 @@
     "conversation_one": "{{count}} new conversation",
     "conversation_other": "{{count}} new conversations",
     "tidy_one": "{{count}} tidied conversation",
-    "tidy_other": "{{count}} tidied conversations"
+    "tidy_other": "{{count}} tidied conversations",
+    "schedule_one": "{{count}} schedule",
+    "schedule_other": "{{count}} schedules"
   },
   "conversationTools": {
     "start": "New conversation",
@@ -1668,6 +1664,46 @@
       "unarchive_one": "Bring {{count}} conversation back from the archive",
       "unarchive_other": "Bring {{count}} conversations back from the archive"
     }
+  },
+  "scheduleTools": {
+    "create": "Create a schedule",
+    "change": "Change the schedule",
+    "pause": "Pause the schedule",
+    "resume": "Let the schedule run again",
+    "delete": "Delete the schedule",
+    "deleteMany_one": "Delete {{count}} schedule",
+    "deleteMany_other": "Delete {{count}} schedules",
+    "list": "Look at your schedules",
+    "setTimes": "At set times",
+    "perDay_one": "{{count}} run a day",
+    "perDay_other": "{{count}} runs a day",
+    "chatsStay_one": "Its chats stay",
+    "chatsStay_other": "Their chats stay",
+    "newName": "New name",
+    "when": "When",
+    "nextRuns": "Next runs",
+    "state": "State",
+    "hereAgent": "The agent of this chat",
+    "ends": "Ends",
+    "noEnd": "No end",
+    "deleted": "Deleted"
+  },
+  "workflowAsk": {
+    "turnOn": "Save and turn on the workflow",
+    "change": "Change the workflow",
+    "test": "Test the step",
+    "forReal": "This test is real",
+    "does": "What it does",
+    "after": "After {{name}} finishes",
+    "byHand": "When you run it",
+    "steps": "Steps",
+    "changes": "Sends or changes",
+    "agentActs": "The agent can act by itself",
+    "callsServer": "Calls {{server}}",
+    "callsAny": "Calls a web address",
+    "alsoLive": "Also goes live",
+    "ownChanges": "The changes you had not published",
+    "needs": "Needed from you before it runs"
   },
   "panel": {
     "button": "Side panel",
@@ -1745,7 +1781,8 @@
       "canvas": "Canvas",
       "charts": "Charts",
       "skills": "Skills",
-      "notify": "Notifications"
+      "notify": "Notifications",
+      "automations": "Automations"
     }
   }
 }

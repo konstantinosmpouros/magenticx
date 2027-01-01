@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * `/workflow` and the Workflow builder in the chat (plan 50 R10, UI).
+ * Workflows built in the chat (plan 50 R10, UI), by the conversation's own agent.
  *
  * Pinned:
  * - the reducer: one card per build, its stage / progress / every log line /
@@ -13,11 +13,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * - the card's view rules: phase from the draft and the run, the last log
  *   lines, issue counts; a vague request that was asked about and answered
  *   in chat is never a failure (waiting on the questions, then answered);
- * - the conversation rules: a follow-up (no command, the builder's agent),
- *   its target answer `updating` then `updated`, builder mode's target;
- * - the slash command (`kind: "agent"`) and the send shapes: `/workflow
- *   <text>`, `/workflow` alone, a follow-up to the builder, a command again;
- * - the start errors (429 with retry-after, 400 follow-up rule);
+ * - the conversation rules: a later build of the same workflow turns the
+ *   earlier card `updating` then `updated`, whichever answer, agent or card of
+ *   the same answer it is in; another workflow's card stays as it was;
+ * - the slash command, an ordinary prompt one, and the send shapes: `/workflow
+ *   <text>`, `/workflow` alone;
+ * - the start errors (400 for an agent that can't answer);
  * - the card / tile: one bordered surface (graph strip, body, footer) in
  *   every state; building, the tile's name / steps / status badge / issues /
  *   assumptions, Open draft + Discard in the footer, Discard (asks first),
@@ -50,21 +51,15 @@ import {
   issuesLabel,
   recentLog,
 } from "@/features/chat/lib/workflowBuildView";
-import {
-  lastBuildBlock,
-  messageBuild,
-  WORKFLOW_COMMAND_SPEC,
-  workflowTargetOf,
-  workflowTurnOf,
-} from "@/features/chat/lib/workflowBuilds";
-import { agentCommandFollowUpTarget, agentCommandTurns } from "@/features/chat/lib/agentCommandTurns";
+import { messageBuilds, workflowBuildTurns } from "@/features/chat/lib/workflowBuilds";
+import { useWorkflowBuildTurns } from "@/features/chat/hooks/useWorkflowBuildTurns";
 import { WorkflowBuildsContext, type WorkflowBuildsContextValue } from "@/features/chat/lib/workflowBuildContext";
 import { WorkflowBuildCard } from "@/features/chat/components/message_parts/WorkflowBuildCard";
 import { BuilderBanners } from "@/features/workflows/components/builder/builder_parts/BuilderBanners";
 import { workflowFromChatPath, workflowPath } from "@/features/workflows/lib/routes";
 import { composeDraftOf, composeDraftState, WORKFLOW_COMPOSE_DRAFT } from "@/features/chat/lib/composeDraft";
 import { ApiError } from "@/shared/lib/http";
-import type { InferenceStartResponse, MessageOut, WorkflowBuildBlock } from "@/shared/lib/types";
+import type { InferenceStartResponse, MessageOut, RunTimeline, WorkflowBuildBlock } from "@/shared/lib/types";
 
 // ---------------------------------------------------------------------------
 // Events
@@ -104,6 +99,8 @@ const FIRST_BUILD = [
   build({ buildId: "b1", workflowId: "wf_1", stage: "checking", progress: 0.9, log: { ts: 5, text: "No issues" } }),
 ];
 
+const lastBuildBlock = (timeline: RunTimeline) =>
+  timeline.blocks.filter((block): block is WorkflowBuildBlock => block.kind === "workflow_build").at(-1);
 const blockOf = (events: Record<string, unknown>[]) =>
   lastBuildBlock(reduceTimelineEvents(createTimeline(), events))!;
 
@@ -196,7 +193,7 @@ describe("the reducer", () => {
     ]);
     expect(state.blocks.filter((b) => b.kind === "workflow_build")).toHaveLength(2);
     const stored = { id: "a1", sender: "ai", rawEvents: [...FIRST_BUILD, draftEvent(DRAFT)] } as unknown as MessageOut;
-    expect(messageBuild(stored)).toMatchObject({ buildId: "b1", draft: { name: "Daily ops digest" } });
+    expect(messageBuilds(stored)).toMatchObject([{ buildId: "b1", draft: { name: "Daily ops digest" } }]);
   });
 });
 
@@ -260,106 +257,100 @@ describe("the card's view rules", () => {
 });
 
 // ---------------------------------------------------------------------------
-// The conversation: follow-ups and builder mode
+// The conversation: which card of a workflow is the newest
 // ---------------------------------------------------------------------------
 const msg = (id: string, sender: "user" | "ai", extra: Partial<MessageOut> = {}) =>
   ({ id, sender, content: "", attachments: [], created_at: "2026-12-14T09:00:00Z", ...extra }) as unknown as MessageOut;
 
 describe("the conversation rules", () => {
-  // The shared agent-command rules with the builder's spec, in the builder's words.
-  type Builds = (WorkflowBuildBlock | null)[];
-  const workflowBuildTurns = (messages: MessageOut[], builds: Builds, liveId: string | null) =>
-    new Map(
-      [...agentCommandTurns(messages, builds, liveId, WORKFLOW_COMMAND_SPEC)].map(([id, turn]) => [id, workflowTurnOf(turn)]),
-    );
-  const workflowFollowUpTarget = (messages: MessageOut[], builds: Builds, opts: { busy: boolean; leftFor: string | null }) => {
-    const target = agentCommandFollowUpTarget(messages, builds, opts, WORKFLOW_COMMAND_SPEC);
-    return target && workflowTargetOf(target);
-  };
-  const tile = blockOf([...FIRST_BUILD, draftEvent(DRAFT)]);
-  const followUp = blockOf([build({ buildId: "b2", workflowId: "wf_1", stage: "building", progress: 0.5 })]);
-  const messages = [
-    msg("u1", "user", { command: { name: "workflow" } }),
-    msg("a1", "ai", { agentId: "builder-1", agentName: "Workflow builder" }),
-    msg("u2", "user", { content: "also post to #ops" }),
-    msg("a2", "ai", { agentId: "builder-1", agentName: "Workflow builder" }),
-  ];
+  const draftOf = (buildId: string, workflowId: string, name = "Daily ops digest") =>
+    blockOf([draftEvent({ ...DRAFT, buildId, workflowId, name })]);
+  const building = (buildId: string, workflowId?: string) =>
+    blockOf([build({ buildId, workflowId, stage: "building", progress: 0.5 })]);
+  const answer = (...builds: WorkflowBuildBlock[]) => ({ live: false, builds });
+  const live = (...builds: WorkflowBuildBlock[]) => ({ live: true, builds });
 
-  it("marks a follow-up, and its target `updating` while it runs, then `updated`", () => {
-    const builds = [null, tile, null, followUp];
-    const live = workflowBuildTurns(messages, builds, "a2");
-    expect(live.get("a1")).toEqual({ followUp: false, previousDraftName: null, supersededBy: "updating" });
-    expect(live.get("a2")).toEqual({ followUp: true, previousDraftName: "Daily ops digest", supersededBy: null });
-    expect(workflowBuildTurns(messages, builds, null).get("a1")?.supersededBy).toBe("updated");
+  it("marks the earlier card `updating` while a later build changes its workflow, then `updated`", () => {
+    const first = answer(draftOf("b1", "wf_1"));
+    const running = workflowBuildTurns([first, live(building("b2", "wf_1"))]);
+    expect(running.get("b1")).toEqual({ followUp: false, previousDraftName: null, supersededBy: "updating" });
+    expect(running.get("b2")).toEqual({ followUp: true, previousDraftName: "Daily ops digest", supersededBy: null });
+    // Its draft is in: the new card is the current one, though the answer goes on.
+    expect(workflowBuildTurns([first, live(draftOf("b2", "wf_1"))]).get("b1")?.supersededBy).toBe("updated");
+    // One that ended before a draft changed nothing.
+    expect(workflowBuildTurns([first, answer(building("b2", "wf_1"))]).get("b1")?.supersededBy).toBeNull();
   });
 
-  it("is no follow-up when the user sent /workflow again, or another agent answered", () => {
-    const again = messages.map((m) => (m.id === "u2" ? { ...m, command: { name: "workflow" } } : m));
-    expect(workflowBuildTurns(again, [null, tile, null, followUp], null).get("a2")?.followUp).toBe(false);
-    const other = messages.map((m) => (m.id === "a2" ? { ...m, agentId: "omni" } : m));
-    expect(workflowBuildTurns(other, [null, tile, null, null], null).get("a1")?.supersededBy).toBeNull();
+  it("keeps the earlier card until the user approves the change", () => {
+    const asked = (approval: string) =>
+      blockOf([draftEvent({ ...DRAFT, buildId: "b2", workflowId: "wf_1", approval, live: false, nextRun: null, needs: [] })]);
+    const first = answer(draftOf("b1", "wf_1"));
+    const standing = (approval: string) => workflowBuildTurns([first, live(asked(approval))]).get("b1")?.supersededBy;
+    expect(standing("waiting")).toBe("updating");
+    expect(standing("approved")).toBe("updated");
+    expect(standing("declined")).toBeNull();
+    expect(standing("not_asked")).toBeNull();
+    // A change after a refused one is a change of the card that stayed.
+    const turns = workflowBuildTurns([first, answer(asked("declined")), answer(draftOf("b3", "wf_1"))]);
+    expect(turns.get("b1")?.supersededBy).toBe("updated");
   });
 
-  it("lets a later /workflow build of the same workflow supersede the earlier tile", () => {
-    const again = messages.map((m) => (m.id === "u2" ? { ...m, command: { name: "workflow" } } : m));
-    // The bridge targeted the same draft: the new card names wf_1.
-    expect(workflowBuildTurns(again, [null, tile, null, followUp], "a2").get("a1")?.supersededBy).toBe("updating");
-    expect(workflowBuildTurns(again, [null, tile, null, followUp], null).get("a1")?.supersededBy).toBe("updated");
-    // A new workflow built by /workflow leaves the earlier tile as it was.
-    const other = blockOf([build({ buildId: "b3", workflowId: "wf_2", stage: "building", progress: 0.5 })]);
-    expect(workflowBuildTurns(again, [null, tile, null, other], null).get("a1")?.supersededBy).toBeNull();
+  it("reads the approval, what it needs and each tested step from the events", () => {
+    const block = blockOf([
+      build({ buildId: "b9", stage: "checking", progress: 0.8, test: { stepId: "get", status: "running" } }),
+      build({ buildId: "b9", stage: "checking", progress: 0.8, test: { stepId: "get", status: "passed" } }),
+      build({ buildId: "b9", stage: "checking", progress: 0.8, test: { stepId: "send", status: "failed" } }),
+      draftEvent({ ...DRAFT, buildId: "b9", approval: "approved", live: true, nextRun: "2027-01-04T06:00:00Z", needs: ["Turn on Gmail."] }),
+    ]);
+    expect(block.tests).toEqual({ get: "passed", send: "failed" });
+    expect(block.draft).toMatchObject({ approval: "approved", live: true, nextRun: "2027-01-04T06:00:00Z", needs: ["Turn on Gmail."] });
+    expect(draftOf("b8", "wf_1").draft?.approval).toBeUndefined();
   });
 
-  it("follows up the last answer when it is the builder's, until the user leaves", () => {
-    const two = messages.slice(0, 2);
-    const builds = [null, tile];
-    expect(workflowFollowUpTarget(two, builds, { busy: false, leftFor: null })).toEqual({
-      messageId: "a1",
-      agentId: "builder-1",
-      agentName: "Workflow builder",
-      draftName: "Daily ops digest",
-    });
-    // A /workflow build running: the mode holds once its answer's agent is known.
-    expect(workflowFollowUpTarget(two, builds, { busy: true, leftFor: null })?.messageId).toBe("a1");
-    expect(workflowFollowUpTarget(two, builds, { busy: false, leftFor: "a1" })).toBeNull();
-    expect(workflowFollowUpTarget(two, [null, null], { busy: false, leftFor: null })).toBeNull();
-    const withReply = [...two, msg("u3", "user"), msg("a3", "ai", { agentId: "omni" })];
-    expect(workflowFollowUpTarget(withReply, [null, tile, null, null], { busy: false, leftFor: null })).toBeNull();
+  it("counts per workflow, not per answer", () => {
+    // Two workflows in one answer, then a change of the first alone.
+    const turns = workflowBuildTurns([
+      answer(draftOf("a1", "wf_1", "Digest"), draftOf("a1:2", "wf_2", "Report")),
+      answer(),
+      answer(draftOf("a3", "wf_1", "Digest")),
+    ]);
+    expect(turns.get("a1")?.supersededBy).toBe("updated");
+    expect(turns.get("a1:2")).toEqual({ followUp: false, previousDraftName: null, supersededBy: null });
+    expect(turns.get("a3")).toEqual({ followUp: true, previousDraftName: "Digest", supersededBy: null });
+    // The same workflow twice in one answer: the second card is the current one.
+    const twice = workflowBuildTurns([answer(draftOf("a1", "wf_1"), draftOf("a1:2", "wf_1"))]);
+    expect([twice.get("a1")?.supersededBy, twice.get("a1:2")?.supersededBy]).toEqual(["updated", null]);
   });
 
-  it("keeps builder mode through a running follow-up (the chip never drops mid-run)", () => {
-    const sent = messages.slice(0, 3);
-    expect(workflowFollowUpTarget(sent, [null, tile, null], { busy: true, leftFor: null })?.messageId).toBe("a1");
-    expect(workflowFollowUpTarget(messages, [null, tile, null, null], { busy: true, leftFor: null })).toMatchObject({
-      messageId: "a1",
-      agentId: "builder-1",
-      draftName: "Daily ops digest",
-    });
-    expect(workflowFollowUpTarget(messages, [null, tile, null, null], { busy: true, leftFor: "a1" })).toBeNull();
-    const toOmni = [...messages.slice(0, 2).map((m) => m), msg("u2", "user")];
-    expect(workflowFollowUpTarget(toOmni, [null, null, null], { busy: true, leftFor: null })).toBeNull();
+  it("leaves the earlier card alone when a build ends in words, or names no workflow yet", () => {
+    const spoke = blockOf([build({ buildId: "b2", workflowId: "wf_1", stage: "done", progress: 1 })]);
+    expect(workflowBuildTurns([answer(draftOf("b1", "wf_1")), answer(spoke)]).get("b1")?.supersededBy).toBeNull();
+    const fresh = workflowBuildTurns([answer(draftOf("b1", "wf_1")), live(building("b2"))]);
+    expect(fresh.get("b1")?.supersededBy).toBeNull();
+    expect(fresh.get("b2")?.followUp).toBe(false);
   });
 
-  it("a follow-up that changed nothing shows no card and leaves the earlier card as it was", () => {
-    const chatOnly = [null, tile, null, null];
-    const live = workflowBuildTurns(messages, chatOnly, "a2");
-    expect(live.get("a1")?.supersededBy).toBeNull();
-    expect(workflowBuildTurns(messages, chatOnly, null).get("a1")?.supersededBy).toBeNull();
-    expect(workflowBuildTurns(messages, chatOnly, null).get("a2")).toEqual({
-      followUp: true,
-      previousDraftName: "Daily ops digest",
-      supersededBy: null,
-    });
-    // Builder mode stays on after it, still on the same draft.
-    expect(workflowFollowUpTarget(messages, chatOnly, { busy: false, leftFor: null })).toMatchObject({
-      messageId: "a2",
-      draftName: "Daily ops digest",
-    });
-    // A later follow-up that does change it supersedes the card across the chat-only turn.
-    const later = [...messages, msg("u3", "user"), msg("a3", "ai", { agentId: "builder-1" })];
-    const turns = workflowBuildTurns(later, [null, tile, null, null, null, followUp], "a3");
-    expect(turns.get("a1")?.supersededBy).toBe("updating");
-    expect(turns.get("a3")?.previousDraftName).toBe("Daily ops digest");
+  it("reads a stored conversation of the old builder with the live answer on top", () => {
+    const messages = [
+      msg("u1", "user", { command: { name: "workflow" } }),
+      msg("a1", "ai", { agentId: "builder-1", rawEvents: [...FIRST_BUILD, draftEvent(DRAFT)] } as never),
+      msg("u2", "user", { content: "also post to #ops" }),
+      msg("a2", "ai", { agentId: "omni" }),
+    ];
+    const timeline = reduceTimelineEvents(createTimeline(), [
+      build({ buildId: "a2", workflowId: "wf_1", stage: "building", progress: 0.5 }),
+    ]);
+    const args = { userId: "u", messages, liveTimeline: timeline, liveMessageId: "a2", busy: true, onStop: null };
+    const hook = renderHook((p) => useWorkflowBuildTurns(p), { initialProps: args });
+    expect(hook.result.current.turnOf("b1")?.supersededBy).toBe("updating");
+    expect(hook.result.current.turnOf("a2")?.previousDraftName).toBe("Daily ops digest");
+    expect(hook.result.current.turnOf("nobody")).toBeNull();
+    const before = hook.result.current;
+    // A token of text changes no turn: the cards are not drawn again.
+    hook.rerender({ ...args, liveTimeline: reduceTimelineEvents(timeline, [text("Working on it.")]) });
+    expect(hook.result.current).toBe(before);
+    hook.rerender({ ...args, busy: false });
+    expect(hook.result.current.turnOf("b1")?.supersededBy).toBeNull();
   });
 });
 
@@ -368,21 +359,19 @@ describe("the conversation rules", () => {
 // ---------------------------------------------------------------------------
 const WORKFLOW_ROW = {
   name: "workflow",
-  kind: "agent",
+  kind: "prompt",
   description: "Build a workflow from a description",
   argumentHint: "[what the workflow should do]",
   readOnly: false,
   source: "builtin",
   available: true,
   unavailableReason: null,
-  agent: "workflow-builder-v1",
-  agentName: "Workflow builder",
 };
 
 describe("the /workflow command", () => {
-  it("reads kind agent with the agent that answers, and lives in the text like a prompt", () => {
+  it("lives in the text like any other prompt command", () => {
     const [command] = SlashCommandListSchema.parse({ commands: [WORKFLOW_ROW] });
-    expect(command).toMatchObject({ name: "workflow", kind: "agent", agent: "workflow-builder-v1", agentName: "Workflow builder" });
+    expect(command).toMatchObject({ name: "workflow", kind: "prompt", agent: null });
     expect(offeredCommands([command!])).toHaveLength(1);
     expect(takesText(command!)).toBe(true);
     expect(findCommand("/workflow a daily digest of #ops", [command!])?.command.name).toBe("workflow");
@@ -431,32 +420,20 @@ describe("the /workflow command", () => {
     expect(sent(ctx)).toMatchObject({ mode: "new", agentId: "omni", message: { command: { name: "workflow" } } });
   });
 
-  it("sends a follow-up to the builder, under its answer, with no command", async () => {
-    const ctx = makeCtx({ currentMessage: "also post to #ops", pendingCommand: null, followUpAgentId: "builder-1" });
+  it("sends a reply under an old builder's answer to the conversation's agent", async () => {
+    const ctx = makeCtx({ currentMessage: "also post to #ops", pendingCommand: null });
     await createInferenceHandlers(ctx as never).handleSendMessage();
-    expect(sent(ctx)).toMatchObject({ mode: "send", agentId: "builder-1", parentMessageId: "a1" });
+    expect(sent(ctx)).toMatchObject({ mode: "send", agentId: "omni", parentMessageId: "a1" });
     expect(sent(ctx).message.command).toBeUndefined();
   });
 
-  it("runs a command on the conversation's agent even in builder mode", async () => {
-    const ctx = makeCtx({ followUpAgentId: "builder-1" });
-    await createInferenceHandlers(ctx as never).handleSendMessage();
-    expect(sent(ctx).agentId).toBe("omni");
-  });
-
-  it("explains the build limit (with when to retry) and the follow-up rule", () => {
+  it("says when an agent can't answer, and the run limit", () => {
     const fallback = { title: "Error", description: "Failed" };
-    const limited = new ApiError("Too many builds", {
-      status: 429,
-      retryAfterSeconds: 700,
-      detailObject: { code: "build_rate_limited", retryAfter: 600, message: "Too many builds" },
-    });
-    expect(getInferenceStartErrorCopy(limited, fallback)).toEqual({
-      title: "Workflow build limit reached",
-      description: "You can start up to 10 workflow builds an hour. Try again in 10 minutes.",
-    });
     const wrongAgent = new ApiError("Unknown or inactive agent.", { status: 400, detail: "Unknown or inactive agent." });
-    expect(getInferenceStartErrorCopy(wrongAgent, fallback).title).toBe("The Workflow builder can't answer here");
+    expect(getInferenceStartErrorCopy(wrongAgent, fallback)).toEqual({
+      title: "This agent can't answer here",
+      description: "Choose another agent and send again.",
+    });
     const plain429 = new ApiError("slow down", { status: 429 });
     expect(getInferenceStartErrorCopy(plain429, fallback).title).toBe("Agent run limit reached");
   });
@@ -486,7 +463,7 @@ const renderCard = (
     <MemoryRouter initialEntries={["/c/c1"]}>
       <WorkflowBuildsContext.Provider value={value}>
         <Routes>
-          <Route path="*" element={<><WorkflowBuildCard block={block} run={run} messageId="a1" /><Where /></>} />
+          <Route path="*" element={<><WorkflowBuildCard block={block} run={run} /><Where /></>} />
         </Routes>
       </WorkflowBuildsContext.Provider>
     </MemoryRouter>,

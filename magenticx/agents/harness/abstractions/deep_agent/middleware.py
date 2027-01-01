@@ -32,6 +32,7 @@ from harness.middlewares import (
 )
 from harness.middlewares.context_breakdown import PromptLayout
 from harness.middlewares.live_pages import LivePagesMiddleware
+from harness.middlewares.workflow_builds import WorkflowBuildsMiddleware
 from harness.models import EffortMiddleware
 from utils.mcp_tools import get_tool_cache_key
 
@@ -59,7 +60,7 @@ class MiddlewareStackMixin:
     """The stack a deep agent runs, and the guarantees laid over any stack.
 
     Mixed into ``DeepAgent``; reads the run's ``context``, ``effort``,
-    ``conversation_files`` and ``is_web_search_tool`` from the agent.
+    ``conversation_files``, ``workflow_builds`` and ``is_web_search_tool`` from the agent.
     """
 
     # Middleware exposed on the instance so a subclass composes its stack via self
@@ -204,6 +205,14 @@ class MiddlewareStackMixin:
         has_files = bool(ctx.get("user_id") and ctx.get("conversation_id"))
         return LivePagesMiddleware(
             files=lambda: self.conversation_files if has_files and has_memory_pool() else None)
+
+
+    def workflow_builds_middleware(self) -> WorkflowBuildsMiddleware:
+        """The main agent's limits on the workflows it builds, and their end with its answer.
+
+        In every main agent's stack, like the live pages': the state it keeps
+        exists in every chat's graph, and where the run may not build it does nothing."""
+        return WorkflowBuildsMiddleware(self.workflow_builds)
 
 
     @classmethod

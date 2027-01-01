@@ -253,10 +253,8 @@ class WorkflowStore:
         """One page of the owner's workflows, most recently changed first, each
         with ``unpublished_changes`` (its draft differs from its live spec).
 
-        Every row of the owner is listed, an unsaved agent draft
-        (``origin='agent'``, ``status='draft'``) included: the Automations page
-        shows it as a draft row (plan 50); the sidebar leaves it out until it
-        is saved.
+        What an agent is building, or the user declined (``origin='agent'``,
+        ``status='draft'``), is left out: it is a workflow once they approve it.
 
         The flag is the single GET's, kept cheap: a never-published row has
         changes by definition, and a draft equal to its live spec as stored
@@ -272,7 +270,7 @@ class WorkflowStore:
                 "CASE WHEN v.spec IS NULL OR d.draft = v.spec THEN NULL ELSE v.spec END AS diff_spec "
                 "FROM workflow_definitions d "
                 "LEFT JOIN workflow_versions v ON v.workflow_id = d.id AND v.version_no = d.live_version_no "
-                "WHERE d.owner_user_id = %s "
+                "WHERE d.owner_user_id = %s AND NOT (d.origin = 'agent' AND d.status = 'draft') "
                 "ORDER BY d.updated_at DESC, d.id LIMIT %s OFFSET %s",
                 (owner_user_id, min(limit, MAX_LIST_LIMIT), offset),
             )
@@ -297,7 +295,7 @@ class WorkflowStore:
     async def list_for_builder(
         self, owner_user_id: str, conversation_id: str, *, query: str, limit: int, offset: int
     ) -> list[dict[str, Any]]:
-        """The owner's workflows as the Workflow builder may see them (its ``workflow_list``).
+        """The owner's workflows as the agent of ``conversation_id`` may see them (``workflow_read``'s list).
 
         Light rows only — id, name, description, status, origin, live version,
         ``updated_at`` and the draft's step count, never a document — newest
@@ -449,7 +447,7 @@ class WorkflowStore:
 
         Unlike :meth:`restore_to_draft` this is a compare-and-set on
         ``draft_rev``: the owner discards the changes they were shown, so a
-        change made since (an autosave, the Workflow builder agent) is never
+        change made since (an autosave, an agent's patch) is never
         lost unseen — :class:`StaleDraft` instead. Returns the new revision,
         ``None`` when the workflow is not the owner's, and raises
         :class:`NothingLive` when it was never published (there is nothing to

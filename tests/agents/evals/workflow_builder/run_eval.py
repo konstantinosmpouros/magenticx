@@ -1,4 +1,4 @@
-"""Run the Workflow builder eval: build every case with ``workflow-builder-v1``, grade, write the results.
+"""Run the Workflow builder eval: build every case with an ordinary agent, grade, write the results.
 
 Costs model calls on the owner's key: run it only on their go-ahead (plan 50
 D9). See ``README.md`` for the environment and the exact commands. Usable as a
@@ -13,7 +13,7 @@ script (``python tests/agents/evals/workflow_builder/run_eval.py``) or a module
   (the ``X-Provider-Credentials`` JSON, plus the optional ``…_ENDPOINTS`` and
   ``…_OPTIONS``), are held as ``SecretStr`` and never printed or written;
 * ``--dry-run`` swaps the model for a scripted one (``fake_model.py``) and
-  needs no provider: it proves the harness end to end, not the builder;
+  needs no provider: it proves the harness end to end, not the model;
 * ``--judge`` (or ``WORKFLOW_EVAL_JUDGE=1``) adds the 1-5 LLM judge.
 
 Writes ``results.json`` (summary, grades, transcripts) and ``summary.md``
@@ -99,17 +99,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """The command line (see ``--help``)."""
     parser = argparse.ArgumentParser(
         prog="run_eval.py",
-        description="Build the eval cases with workflow-builder-v1, grade them and write results.json + summary.md. "
+        description="Build the eval cases with an ordinary agent, grade them and write results.json + summary.md. "
                     "Costs model calls on the owner's key unless --dry-run.",
     )
     parser.add_argument("--cases", default="", help="Comma-separated case ids (default: all).")
     parser.add_argument("--category", action="append", default=[], help="Only this category (repeatable).")
     parser.add_argument("--model", default=os.environ.get(ENV_MODEL, ""),
-                        help=f"The builder's model spec, provider:model (default ${ENV_MODEL}).")
+                        help=f"The agent's model spec, provider:model (default ${ENV_MODEL}).")
     parser.add_argument("--judge", action="store_true", default=os.environ.get(ENV_JUDGE) == "1",
                         help=f"Also score each draft 1-5 with an LLM judge (or {ENV_JUDGE}=1).")
     parser.add_argument("--judge-model", default=os.environ.get(ENV_JUDGE_MODEL, ""),
-                        help=f"The judge's model spec (default ${ENV_JUDGE_MODEL}, else the builder's).")
+                        help=f"The judge's model spec (default ${ENV_JUDGE_MODEL}, else the agent's).")
     parser.add_argument("--dry-run", action="store_true",
                         help="Scripted model, no provider: exercises the harness on the cases that have a script.")
     parser.add_argument("--concurrency", type=int, default=1, choices=range(1, 5), metavar="1-4",
@@ -260,10 +260,10 @@ async def run(args: argparse.Namespace) -> int:
     cases = _pick_cases(args)
     raw_model = args.model or (DRY_RUN_MODEL if args.dry_run else "")
     if not raw_model:
-        raise ConfigError(f"Name the builder's model with --model or ${ENV_MODEL}.")
+        raise ConfigError(f"Name the agent's model with --model or ${ENV_MODEL}.")
     if args.dry_run and args.judge:
         raise ConfigError("The judge needs a real model: drop --judge for a dry run.")
-    model_spec = _model_spec(raw_model, "builder")
+    model_spec = _model_spec(raw_model, "agent")
     judge_spec = _model_spec(args.judge_model or model_spec, "judge") if args.judge else None
     credentials = _credentials(args.dry_run, model_spec, judge_spec)
     dsn = os.environ.get(ENV_DSN, "")

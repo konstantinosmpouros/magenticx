@@ -4,7 +4,7 @@ import { getPlatformSkillDetail, getPlatformSkills } from "@/shared/lib/api";
 import { i18n } from "@/shared/lib/i18n";
 import type { PlatformSkill, PlatformSkillDetail } from "@/shared/lib/types";
 
-// The platform skills (plan 44): the document skills that ship with the agents
+// The platform skills (plan 44): the document and workflow skills that ship with the agents
 // image and are on for every deep agent. Read-only — there is nothing to add,
 // assign or remove — so the hook only reads. Shared because two features show
 // them: the Plugins page's Skills tab (hub count + the Platform view) and an

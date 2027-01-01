@@ -77,7 +77,7 @@ The sandbox runner and Langfuse are sibling projects in the workspace; mAgenticX
 
 ### Skills and memory
 
-- The image bundles no catalogue skills: a lifespan task syncs a remote catalogue daily into `agent_runtime`, and a skill's files are fetched and verified only when someone adds it ([remote-skills](../../docs/flows/remote-skills.md)). The exception is the four platform document skills (`docx`, `xlsx`, `pptx`, `pdf`, plan 44), shipped in `harness/skill_registry/platform_skills/` and mounted read-only.
+- The image bundles no catalogue skills: a lifespan task syncs a remote catalogue daily into `agent_runtime`, and a skill's files are fetched and verified only when someone adds it ([remote-skills](../../docs/flows/remote-skills.md)). The exception is the platform skills (plan 44: `docx`, `xlsx`, `pptx`, `pdf` and our own `workflows`), shipped in `harness/skill_registry/platform_skills/` and mounted read-only.
 - Memory is per (user, agent), stored in `agent_runtime` and mounted at `/memories/` ([agent-memory](../../docs/flows/agent-memory.md)).
 
 ### Workflow engine
@@ -297,13 +297,12 @@ The registry (`utils/agents.py`) is built from:
 - the imports in `langgraph_agents/__init__.py` and `deep_agents/__init__.py` (Python-class agents, at import)
 - user-authored agent definitions in `agent_runtime` (`harness/agent_registry/`), resolved per user on demand
 
-Platform agents (no LangGraph agent ships today; `langgraph_agents/` is the discovery namespace for one). The two hidden ones are never listed: they answer only their slash command and replies to their answers.
+Platform agents (no LangGraph agent ships today; `langgraph_agents/` is the discovery namespace for one). The hidden one is never listed: it answers only its slash commands and replies to its answers.
 
 | Slug | Runtime | Purpose | Main downstream dependency |
 | --- | --- | --- | --- |
 | `omni-agent-v1` | DeepAgent | General-purpose autonomous research, writing and file agent | Deep-agent harness, the user's MCP tools, sandbox |
 | `deep-research-v1` (hidden) | DeepAgent | `/research`, `/deep-research`: a cited report ([deep-research](../../docs/flows/deep-research.md)) | The user's web search server, or the model provider's own search |
-| `workflow-builder-v1` (hidden) | DeepAgent | `/workflow`: builds a workflow draft ([workflows](../../docs/flows/workflows.md)) | The workflow store |
 
 ## 8. Concrete Agent Workflows
 

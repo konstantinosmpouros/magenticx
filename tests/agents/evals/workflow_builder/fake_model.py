@@ -2,11 +2,11 @@
 
 :class:`ScriptedChatModel` replays a fixed list of assistant turns (tool calls,
 then a closing text), whatever it is sent. :data:`DRY_RUN_SCRIPTS` holds one
-script per case that has one: it asks one round of questions, looks the tools
-up, patches a strict-valid draft, validates and finishes — so a dry run drives
-the real builder tools, the real ``ask_user`` pause and resume, the real store
+script per case that has one: it begins, asks one round of questions, looks the
+tools up, patches a strict-valid workflow and finishes — so a dry run drives
+the real workflow tools, the real ``ask_user`` pause and resume, the real store
 and the grader, and only the model is fake. It proves the plumbing, not the
-model: its grades say nothing about the builder's quality.
+model: its grades say nothing about the agent's quality.
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 from pydantic import Field
 
 #: The closing text once the script is spent.
-SCRIPT_DONE = "I built the draft. Check the Slack channel and the schedule, then publish it."
+SCRIPT_DONE = "It is saved and posts to #eng every day at 9:00. I could not test the steps."
 
 
 class ScriptedChatModel(BaseChatModel):
@@ -56,22 +56,28 @@ class ScriptedChatModel(BaseChatModel):
         return ChatResult(generations=[ChatGeneration(message=self._next())])
 
 
-def _call(name: str, **args: Any) -> AIMessage:
-    return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": f"call_{uuid.uuid4().hex[:12]}"}])
+def _call(tool: str, /, **args: Any) -> AIMessage:
+    return AIMessage(content="", tool_calls=[{"name": tool, "args": args, "id": f"call_{uuid.uuid4().hex[:12]}"}])
+
+
+def _use(tool: str, /, **args: Any) -> AIMessage:
+    """A call through ``use_tool``: how the model reaches every tool that is not always in front of it."""
+    return _call("use_tool", name=tool, arguments=args)
 
 
 def _github_activity_script() -> list[AIMessage]:
-    """``ask-github-activity-slack``: ask, look up, build, validate, finish."""
+    """``ask-github-activity-slack``: begin, ask, look up, build, finish."""
     return [
-        _call("workflow_catalog"),
+        _use("build_workflow", purpose="Summarise the GitHub activity of a repository every day"),
         _call("ask_user", questions=[
             {"question": "Which GitHub repository should it cover?", "options": ["acme/web", "acme/api"]},
             {"question": "Which Slack channel should the summary go to?", "options": ["#eng", "#general"]},
             {"question": "At what time should it run each day?", "options": ["9:00", "17:00"]},
         ]),
-        _call("workflow_node_schema", kind="trigger.schedule"),
-        _call("workflow_tools", query="github pull slack post"),
-        _call("draft_patch", ops=[
+        _use("build_workflow", destination="The Slack channel #eng"),
+        _use("workflow_node_schema", kinds=["trigger.schedule", "tool", "llm", "end"]),
+        _use("workflow_options", what="tools", query="github pull slack post"),
+        _use("draft_patch", ops=[
             {"op": "set_meta", "name": "Daily GitHub activity", "description": "Summarise acme/web each morning."},
             {"op": "add_node", "id": "daily", "kind": "trigger.schedule", "label": "Every day 9:00",
              "config": {"schedule_kind": "cron", "schedule_spec": {"cron_expr": "0 9 * * *"},
@@ -87,9 +93,8 @@ def _github_activity_script() -> list[AIMessage]:
             {"op": "add_node", "id": "done", "kind": "end", "label": "Done", "after": "post",
              "config": {"outputs": {"summary": "{{nodes.summarize.output}}"}}},
         ]),
-        _call("draft_validate", strict=True),
-        _call("draft_finish", summary="Every day at 9:00 it lists acme/web's pull requests, summarises them and posts the summary to #eng.",
-              assumptions=["Runs in the Europe/Athens time zone."]),
+        _use("workflow_finish", name="Daily GitHub activity", summary="Every day at 9:00 it lists acme/web's pull requests, summarises them and posts the summary to #eng.",
+             assumptions=["Runs in the Europe/Athens time zone."]),
     ]
 
 

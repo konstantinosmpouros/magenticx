@@ -69,6 +69,7 @@ from core.settings import settings
 from schema import InferenceRunOut, OutboxItem, queued_items_from_column
 from engine.account.status import open_deletion
 from engine.agents.catalog import get_agent_by_id
+from engine.agents.command_agents import is_retired
 from engine.inference.tasks.tasks import (
     AgentsTaskError,
     agents_get_task,
@@ -162,6 +163,8 @@ async def _wake_once(item: OutboxItem, session_factory: SessionFactory) -> tuple
                            "A non-interactive task's root run has no scheduled task; waking interactively",
                            task_id=item.task_id)
         agent = await get_agent_by_id(leaf.agent_id or conversation.agent_id)
+        if await is_retired(db, user.id, leaf.agent_id, agent):
+            agent = await get_agent_by_id(conversation.agent_id)
         if agent is None:
             logger.warning("task_wake_agent_gone", "The orchestrator's agent is no longer available",
                            task_id=item.task_id, conversation_id=conversation.id)

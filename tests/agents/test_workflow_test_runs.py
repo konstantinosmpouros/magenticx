@@ -262,6 +262,7 @@ def test_test_only_fields_never_reach_a_live_run(wf):
         {"mode": "test", "snapshot_id": snap, "start_at": "after", "fork_from_thread_id": "t0"},  # no source spec
         {"mode": "test", "snapshot_id": snap, "fork_from_version_no": 1},
         {"mode": "test", "snapshot_id": snap, "trigger_kind": "schedule"},
+        {"samples": {}}, {"mode": "test", "snapshot_id": snap, "samples": {}},  # no step to enter at
     ):
         with pytest.raises(ValueError):
             req.model_validate({**base, **bad})
@@ -465,6 +466,26 @@ async def test_execute_step_reports_the_missing_upstream_step(client, internal_h
                                         "updated_at": NOW}
     events = await _stream(wf, {**body, "run_id": "run-x2", "thread_id": "t-x2"})
     assert [e["delta"] for e in events if e["type"] == "STATE_DELTA"] == [[{"op": "add", "path": "/seen", "value": 99}]]
+
+
+@pytest.mark.asyncio
+async def test_an_agents_step_test_runs_the_given_spec_and_its_samples_win(client, internal_headers, wf, stores, monkeypatch):
+    _fake_exchange(wf, monkeypatch)
+    stores.workflows.add(WID, "u1", _flow())
+    given = {**_flow(), "name": "Not saved yet"}
+    made = await client.post(f"/workflows/u1/{WID}/test-snapshots", json={"spec": given}, headers=internal_headers)
+    assert made.status_code == 201 and made.json()["spec"]["name"] == "Not saved yet"
+    bad = await client.post(f"/workflows/u1/{WID}/test-snapshots", json={"spec": {"version": 1}}, headers=internal_headers)
+    assert bad.status_code == 422
+
+    for step, value in (("call", 99), ("after", 98)):  # the owner's pins
+        stores.tests.pins[(WID, step)] = {"node_id": step, "output": {"try": value}, "source_run_id": None, "updated_at": NOW}
+    body = _run_body(made.json()["id"], "t-s", start_at="after", stop_at="after", samples={"call": {"try": 5}})
+    events = await _stream(wf, body)
+    # The sample counts before the pin, and the tested step's own pin does not keep it from running.
+    assert [e["delta"] for e in events if e["type"] == "STATE_DELTA"] == [[{"op": "add", "path": "/seen", "value": 5}]]
+    too_large = {**body, "run_id": "r2", "thread_id": "t-s2", "samples": {"call": "x" * 70_000}}
+    assert (await client.post("/workflows/runs/check", json=too_large, headers=internal_headers)).status_code == 422
 
 
 @pytest.mark.asyncio

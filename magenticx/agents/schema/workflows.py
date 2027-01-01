@@ -30,6 +30,8 @@ MAX_INPUT_BYTES = 64 * 1024
 MAX_UPSTREAM_THREADS = 20
 #: Most snapshot ids one snapshot request may protect from pruning.
 MAX_KEEP_IDS = 2000
+#: Steps a test run may be given example outputs for (a workflow's most steps).
+MAX_SAMPLES = 50
 
 
 class _Strict(BaseModel):
@@ -46,7 +48,7 @@ class WorkflowCreate(WorkflowWrite):
     """``POST /workflows/{owner}``: a new workflow's first draft.
 
     ``origin`` says where it came from — the Blank start or a template. The
-    builder agent's drafts (``agent``) are created in process, never here.
+    drafts agents build (``agent``) are created in process, never here.
     """
 
     origin: Literal["user", "template"] = "user"
@@ -294,7 +296,10 @@ class WorkflowRunRequest(_Strict):
       ``fork_from_snapshot_id`` (the spec that run ran) — Run from here: fork
       that finished run at the checkpoint before ``start_at`` (required);
     * ``upstream_thread_ids`` — finished runs of the workflow, newest first,
-      whose outputs feed a run entered at ``start_at`` without a fork.
+      whose outputs feed a run entered at ``start_at`` without a fork;
+    * ``samples`` — example outputs for steps before ``start_at``, which count
+      before any pin or run. Given at all (empty too), the run is the test of an
+      agent's step: a pin of ``start_at`` itself is left out, so that it runs.
 
     A resume of a test run sends ``mode``, ``snapshot_id``, ``start_at`` and
     ``stop_at`` again (the same graph must be compiled); the rest is ignored.
@@ -323,12 +328,15 @@ class WorkflowRunRequest(_Strict):
     upstream_thread_ids: list[Annotated[str, Field(pattern=RUN_ID_PATTERN)]] = Field(
         default_factory=list, max_length=MAX_UPSTREAM_THREADS
     )
+    samples: dict[Annotated[str, Field(pattern=STEP_ID_PATTERN)], Any] | None = Field(
+        default=None, max_length=MAX_SAMPLES
+    )
 
     @model_validator(mode="after")
     def _test_fields_fit_the_mode(self) -> WorkflowRunRequest:
         test_only = (
             self.snapshot_id, self.start_at, self.stop_at, self.fork_from_thread_id,
-            self.fork_from_version_no, self.fork_from_snapshot_id,
+            self.fork_from_version_no, self.fork_from_snapshot_id, self.samples,
         )
         if self.trigger_source is not None and self.trigger_kind != "workflow":
             raise ValueError("trigger_source is only for a run started by another workflow.")
@@ -340,6 +348,8 @@ class WorkflowRunRequest(_Strict):
             raise ValueError("A test run runs a snapshot (snapshot_id), never a version.")
         if self.trigger_kind != "manual":
             raise ValueError("A test run is always started by hand.")
+        if self.samples is not None and (self.start_at is None or self.fork_from_thread_id is not None):
+            raise ValueError("samples are for a run entered at a step (start_at), without a fork.")
         forked_spec = (self.fork_from_version_no is not None) + (self.fork_from_snapshot_id is not None)
         if self.fork_from_thread_id is not None:
             if self.start_at is None:
@@ -359,7 +369,11 @@ class WorkflowTestSnapshotCreate(_Strict):
 
     ``keep_ids`` are the snapshots the bridge's remaining runs of this workflow
     reference; the workflow's other snapshots older than 14 days are pruned.
+    ``spec`` is snapshotted instead of the draft when given (checked the same):
+    what an agent changed in a saved workflow is not its draft until the user approves.
     """
+
+    spec: dict[str, Any] | None = None
 
     keep_ids: list[Annotated[str, Field(pattern=SNAPSHOT_ID_PATTERN)]] = Field(
         default_factory=list, max_length=MAX_KEEP_IDS

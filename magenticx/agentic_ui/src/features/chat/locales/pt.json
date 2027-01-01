@@ -147,8 +147,6 @@
       "menu": "Adicionar à sua mensagem",
       "upload": "Enviar arquivos",
       "researchAria": "Pesquisa",
-      "workflow": "Fluxo de trabalho",
-      "workflowAria": "Construtor de fluxos de trabalho",
       "commands": "Comandos",
       "commandsAria": "Comandos de barra",
       "notOffered": "Não oferecido para este agente",
@@ -161,7 +159,8 @@
       "connectors": "Conectores",
       "connectorsAria": "Conectores",
       "connectorAria": "{{name}} ativo para seus agentes",
-      "manageConnectors": "Gerenciar conectores"
+      "manageConnectors": "Gerenciar conectores",
+      "availableAfter": "Disponível quando a resposta terminar"
     }
   },
   "agent": {
@@ -278,12 +277,6 @@
     "failed": "Falha no ditado",
     "micUnavailable": "Microfone indisponível"
   },
-  "workflowBuilder": {
-    "name": "Construtor de fluxos de trabalho",
-    "askAgent": "Peça alterações ao {{agent}}...",
-    "describe": "Descreva o fluxo de trabalho a construir...",
-    "availableAfter": "Disponível quando a resposta terminar"
-  },
   "deepResearch": {
     "ask": "Faça uma pergunta de pesquisa...",
     "followUp": "Peça alterações ao relatório...",
@@ -371,8 +364,6 @@
     "upToLinks_other": "até {{count}} links",
     "via": "via {{server}}",
     "letContinue": "Deixar o agente continuar",
-    "editWorkflow": "Alterar seu fluxo de trabalho",
-    "untilPublish": "nada é executado até você publicar",
     "messageSubagent": "Enviar uma mensagem a um subagente",
     "messageParent": "Enviar uma mensagem ao agente que o iniciou",
     "checkSession": "Consultar a sessão de um subagente"
@@ -483,7 +474,10 @@
       "messageAgent": "Não foi possível enviar a mensagem",
       "checkSession": "Não foi possível consultar a sessão",
       "startConversation": "Não foi possível iniciar a conversa",
-      "changeConversations": "Não foi possível alterar as conversas"
+      "changeConversations": "Não foi possível alterar as conversas",
+      "createSchedule": "Não foi possível criar o agendamento",
+      "changeSchedule": "Não foi possível alterar o agendamento",
+      "deleteSchedules": "Não foi possível excluir os agendamentos"
     },
     "timedOut": "tempo esgotado",
     "phrase": {
@@ -1713,7 +1707,10 @@
     "conversation_other": "{{count}} novas conversas",
     "tidy_one": "{{count}} conversa organizada",
     "tidy_many": "{{count}} conversas organizadas",
-    "tidy_other": "{{count}} conversas organizadas"
+    "tidy_other": "{{count}} conversas organizadas",
+    "schedule_one": "{{count}} agendamento",
+    "schedule_many": "{{count}} agendamentos",
+    "schedule_other": "{{count}} agendamentos"
   },
   "conversationTools": {
     "start": "Nova conversa",
@@ -1753,6 +1750,49 @@
       "unarchive_many": "Trazer {{count}} conversas de volta do arquivo",
       "unarchive_other": "Trazer {{count}} conversas de volta do arquivo"
     }
+  },
+  "scheduleTools": {
+    "create": "Criar um agendamento",
+    "change": "Alterar o agendamento",
+    "pause": "Pausar o agendamento",
+    "resume": "Retomar o agendamento",
+    "delete": "Excluir o agendamento",
+    "deleteMany_one": "Excluir {{count}} agendamento",
+    "deleteMany_many": "Excluir {{count}} agendamentos",
+    "deleteMany_other": "Excluir {{count}} agendamentos",
+    "list": "Ver seus agendamentos",
+    "setTimes": "Em horários definidos",
+    "perDay_one": "{{count}} execução por dia",
+    "perDay_many": "{{count}} execuções por dia",
+    "perDay_other": "{{count}} execuções por dia",
+    "chatsStay_one": "As conversas dele ficam",
+    "chatsStay_many": "As conversas deles ficam",
+    "chatsStay_other": "As conversas deles ficam",
+    "newName": "Novo nome",
+    "when": "Quando",
+    "nextRuns": "Próximas execuções",
+    "state": "Estado",
+    "hereAgent": "O agente desta conversa",
+    "ends": "Termina",
+    "noEnd": "Sem fim",
+    "deleted": "Excluído"
+  },
+  "workflowAsk": {
+    "turnOn": "Salvar e ativar o fluxo de trabalho",
+    "change": "Alterar o fluxo de trabalho",
+    "test": "Testar a etapa",
+    "forReal": "Este teste é real",
+    "does": "O que faz",
+    "after": "Quando {{name}} termina",
+    "byHand": "Quando você executa",
+    "steps": "Etapas",
+    "changes": "Envia ou altera",
+    "agentActs": "O agente pode agir sozinho",
+    "callsServer": "Chama {{server}}",
+    "callsAny": "Chama um endereço da web",
+    "alsoLive": "Também entram no ar",
+    "ownChanges": "As alterações que você não tinha publicado",
+    "needs": "Falta de você antes de funcionar"
   },
   "panel": {
     "button": "Painel lateral",
@@ -1834,7 +1874,8 @@
       "canvas": "Canvas",
       "charts": "Gráficos",
       "skills": "Skills",
-      "notify": "Notificações"
+      "notify": "Notificações",
+      "automations": "Automações"
     }
   }
 }

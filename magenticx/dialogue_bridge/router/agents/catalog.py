@@ -37,7 +37,7 @@ async def get_available_agents(user: AuthUser = Depends(require_current_user), d
     scoped to the caller — they are deliberately absent from the cache, which is
     process-global and would otherwise expose one user's agents to everyone.
     Each item carries ``kind`` ("platform" / "custom", from ``owner_user_id``).
-    A hidden platform agent (the Workflow builder, plan 50 R10) is left out: it
+    A hidden platform agent (Deep research, plan 50 R10) is left out: it
     runs only through its agent command, never from the picker.
     """
     agents = get_cached_agents()

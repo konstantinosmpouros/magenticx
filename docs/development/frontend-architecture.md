@@ -138,7 +138,7 @@ src/
                    #   hooks/useScheduleRuns, lib/scheduleList (the one list, in the store, kept by
                    #   the live frames), lib/scheduleMenu; AutomationsPage, automations_parts/*
                    #   (AutomationRow — the list + row anatomy both tabs share; ScheduleRow,
-                   #   WorkflowRow, WorkflowDraftRow, WorkflowsArea; RowStatusChip, RunStrip,
+                   #   WorkflowRow, WorkflowsArea; RowStatusChip, RunStrip,
                    #   RowActionSheet; ScheduleDialog — the New / Edit schedule panel,
                    #   a centred dialog, a bottom sheet on a phone; ScheduleForm — its four steps;
                    #   ScheduleTimingStep — the Repeats choice, summary, cron link;
@@ -457,8 +457,8 @@ src/
   of the Workflow builder's card once Deep Research's card needed it; Workflow keeps
   its graph strip. Its composer mode is one hook for every agent command
   (`features/chat/hooks/useAgentCommandMode.ts` over the turn rules in
-  `features/chat/lib/agentCommandTurns.ts`; `useWorkflowBuilder` and
-  `useResearchMode` (Research, Deep research) are configs; `useComposerCommandModes` keeps one mode on at a
+  `features/chat/lib/agentCommandTurns.ts`;
+  `useResearchMode` (Research, Deep research) is its config; `useComposerCommandModes` keeps one mode on at a
   time and feeds `ChatInputBar`'s `commandModes`). It stays in `features/chat`:
   only the chat uses it. Deep Research's card (plan 06 P2) is
   `message_parts/ResearchCard.tsx` with `ResearchReportTile`, `ResearchDetails` and

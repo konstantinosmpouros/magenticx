@@ -986,7 +986,7 @@
   },
   "start": {
     "agent": "Construirlo con el agente",
-    "agentBody": "Cuéntale al Workflow builder qué debe pasar. Te pregunta lo que necesita y te entrega un borrador para revisar.",
+    "agentBody": "Cuéntale a tu agente qué debe pasar. Te pregunta lo que necesita y te entrega un borrador para revisar.",
     "artPrompt": "cada mañana…",
     "back": "Automatizaciones",
     "blank": "Flujo de trabajo en blanco",

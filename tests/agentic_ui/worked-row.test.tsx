@@ -96,7 +96,7 @@ describe("workStretches", () => {
 
   it("keeps in view, in its place, everything that is not work", () => {
     const shown: TimelineBlock["kind"][] = [
-      "subagent", "task_ref", "artifact", "chart", "workflow_build", "research", "started_conversation", "compaction",
+      "subagent", "task_ref", "artifact", "chart", "workflow_build", "research", "started_conversation", "schedule", "compaction",
       "task_settled", "task_input", "agent_message", "agent_talk", "user_interjection",
     ];
     for (const kind of shown) {

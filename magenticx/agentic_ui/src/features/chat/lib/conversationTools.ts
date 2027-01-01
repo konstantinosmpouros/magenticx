@@ -19,9 +19,9 @@ type Args = Record<string, unknown>;
 
 const asRecord = (value: unknown): Args | null =>
   value && typeof value === "object" && !Array.isArray(value) ? (value as Args) : null;
-const word = (record: Args | null, key: string): string =>
+export const word = (record: Args | null, key: string): string =>
   typeof record?.[key] === "string" ? (record[key] as string).trim() : "";
-const records = (value: unknown): Args[] =>
+export const records = (value: unknown): Args[] =>
   Array.isArray(value) ? value.map(asRecord).filter((item): item is Args => item !== null) : [];
 
 export type NamedConversation = { id: string; title: string; newTitle?: string };
@@ -69,7 +69,8 @@ export function conversationToolTitle(tool: string, args: Args | null): string |
   return subject ? `${verb} ${quotedTitle(subject)}` : verb;
 }
 
-const parsed = (result: string | undefined): Args | null => {
+/** A result that is a JSON object, as the tools that change something give it; null for anything else. */
+export const resultRecord = (result: string | undefined): Args | null => {
   if (!result?.trim().startsWith("{")) return null;
   try {
     return asRecord(JSON.parse(result));
@@ -80,13 +81,13 @@ const parsed = (result: string | undefined): Args | null => {
 
 /** Why the backend refused the call; null when it did not. */
 export const conversationToolError = (result: string | undefined): string | null => {
-  const record = parsed(result);
+  const record = resultRecord(result);
   return record?.status === "error" ? word(record, "error") || i18n.t("chat:toolOutcome.itFailed") : null;
 };
 
 /** The conversation a call started; null for anything else. */
 export function parseStartedConversation(result: string | undefined): { id: string; title: string } | null {
-  const record = parsed(result);
+  const record = resultRecord(result);
   const id = word(record, "conversation_id");
   return record?.status === "started" && id ? { id, title: word(record, "title") } : null;
 }
@@ -98,7 +99,7 @@ export type ConversationChange = {
 
 /** What a change did, and what it left alone and why; null for anything else. */
 export function parseConversationChange(result: string | undefined): ConversationChange | null {
-  const record = parsed(result);
+  const record = resultRecord(result);
   if (record?.status !== "done" && record?.status !== "nothing_changed") return null;
   return {
     done: records(record.done).map((item) => ({

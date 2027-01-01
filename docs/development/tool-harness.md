@@ -32,8 +32,8 @@ A deep agent's live toolset is drawn from four distinct sources. The native ones
 | Class | Examples | Origin | How it attaches | Disable-able |
 | --- | --- | --- | --- | --- |
 | **framework** | `write_todos`, `ls`, `read_file`, `write_file`, `edit_file`, and for delegation (plan 41) `start_async_task`, `cancel_async_task`, `list_async_tasks` (with them, ours: `message_agent`, `check_subagent`, plan 56) | Provided by the **deepagents** library — not our code. | Added inside `create_deep_agent(...)` (the async ones by `AsyncTaskMiddleware`, the talk tools by `TaskTalkMiddleware`). Names are *reserved* — a colliding MCP tool is dropped. | No — always present |
-| **native · auto-attach** | `remember`, `forget`, `search_past_conversations`, `render_chart`, `view_image`, `present_artifact`, `start_page`, `present_page`, `create_skill`, `ask_user`, `list_comments`, `reply_to_comment`, `add_comment`, `review_suggestions`, `start_conversation`, `list_conversations`, `rename_conversations`, `pin_conversations`, `archive_conversations`, `look_back`, `user_guide`, `user_setup`, `notify_user` | **Custom-made, platform-owned.** Registered in `harness/tools/registry.py` with `auto_attach=True`. | Given to every deep agent via `_builtin_tools()`, each behind a gate. | No via the Agents tab — `remember`/`search_past_conversations` follow the Personalization prefs; `render_chart`, `present_artifact` and `create_skill` are always on |
-| **native · opt-in** | the Workflow builder's thirteen tools (`harness/tools/workflow_builder`); none for an ordinary agent | Same registry, `auto_attach=False`. | By name (`{ native: <name> }` in `agent.yaml`, `resolve_native_tool()`); the Workflow builder's own are gated on a build session, so no other agent can get them. Deep Research binds its card tools and the provider's own `web_search` itself, outside the registry. | No via the Agents tab (as above) |
+| **native · auto-attach** | `remember`, `forget`, `search_past_conversations`, `render_chart`, `view_image`, `present_artifact`, `start_page`, `present_page`, `create_skill`, `ask_user`, `list_comments`, `reply_to_comment`, `add_comment`, `review_suggestions`, `start_conversation`, `list_conversations`, `rename_conversations`, `pin_conversations`, `archive_conversations`, `look_back`, `user_guide`, `user_setup`, `notify_user`, `build_workflow`, `workflow_node_schema`, `workflow_options`, `workflow_read`, `workflow_open`, `draft_patch`, `workflow_test_step`, `workflow_finish`, `list_schedules`, `create_schedule`, `update_schedule`, `delete_schedule` | **Custom-made, platform-owned.** Registered in `harness/tools/registry.py` (the workflow tools in their own package) with `auto_attach=True`. | Given to every deep agent via `_builtin_tools()`, each behind a gate. | No via the Agents tab — `remember`/`search_past_conversations` follow the Personalization prefs; `render_chart`, `present_artifact` and `create_skill` are always on |
+| **native · opt-in** | none today | Same registry, `auto_attach=False`. | By name (`{ native: <name> }` in `agent.yaml`, `resolve_native_tool()`). Deep Research binds its card tools and the provider's own `web_search` itself, outside the registry. | No via the Agents tab (as above) |
 | **MCP** | `github/search_issues`, `notion/…`, `r-my-tools/search` | Remote MCP servers opened per run — the user's catalogue (vendor) servers and their own (`r-…`) servers; there are no built-in ones. A **live manifest**, not code. | Declared in `agent.yaml` (`tool_name` + `server_id`, catalogue servers only — a declared `r-…` key is a spec error); or **enabled per agent** from the user's servers (Agents tab; a user-added server's tools start **off**, with Ask first on). Filtered from the run's live tools at stream time. | Yes — per (user, agent): disable a declared one, or enable any tool of the user's servers |
 
 ---
@@ -118,6 +118,8 @@ Each auto-attach builtin's `builder(ctx)` returns the tool **or** `None` when it
 | `user_guide` | One page of the app's user guide (`page`: `guide/connectors`). A read. See below. | the image has the guide |
 | `user_setup` | What the user has set up: connectors and whether each works, the services they could still connect, schedules, workflows, their own agents, model providers, each with the page it is on. No arguments, a read. See below. | the conversation tools' gate |
 | `notify_user` | A push notification on the user's phone with a short text of the agent's own (`message`, at most 200 characters), while it works. Never asks. See below. | `context.notify_user`: the bridge sets it for a chat and for a schedule's run, never for a trial or an agent behind a command; and never in a background task or a workflow's step |
+| `build_workflow` · `workflow_node_schema` · `workflow_options` · `workflow_read` · `workflow_open` · `draft_patch` · `workflow_test_step` · `workflow_finish` | Build a workflow, or change one (group **Automations**). Card tools. `workflow_finish` asks in every mode and then saves it and puts it live; `workflow_test_step` asks in every mode when the step changes something outside. See [workflows § Workflows an agent builds](../flows/workflows.md#workflows-an-agent-builds). | `context.build_workflows`: the bridge sets it for a deep agent in a chat with the user, never for a private chat, a schedule's run, a trial, a workflow's step or a hidden agent; and never in a background task |
+| `list_schedules` · `create_schedule` · `update_schedule` · `delete_schedule` | The user's schedules (group **Automations**). All but the list ask, in every mode. See [scheduled-tasks § Schedules from the chat](../flows/scheduled-tasks.md#schedules-from-the-chat). | the conversation tools' gate |
 
 **The conversation tools (plan 57).** `harness/tools/conversations/` only asks: the bridge does everything and checks every call again (`POST /v1/internal/conversations/{id}/start|list|change`, with the user and the run that calls). A change names each conversation by id **and** the title it has now: the approval card can show titles, and the bridge skips a pair that does not match, so what the user approved is what is changed. Up to 50 for one call; nothing deletes. `start_conversation` is limited to 3 for each message of the user, in every approval mode. Rules and the way the result comes back: [conversation-management § A conversation the agent starts](../flows/conversation-management.md#a-conversation-the-agent-starts).
 
@@ -131,7 +133,7 @@ Each auto-attach builtin's `builder(ctx)` returns the tool **or** `None` when it
 
 **The comment tools (plan 44 v2).** One read, two writes. Gate: `NativeToolContext.comments_available` — a `user_id` and `conversation_id`, `has_canvas_documents`, a write budget, and no `async_task_id`. `has_canvas_documents` is probed by `DeepAgent.ensure_built()` before the graph is assembled (`_probe_canvas_documents`: one `DocumentVersionStore.document_paths(limit=1)` — the same version rows the per-turn canvas note reads; fail-open to *no tools* on any error) because the registry's builders are synchronous. Scope comes from the run config, never from a tool argument; every store statement filters on user and conversation, so another conversation's thread id is "not found". **Not HITL-gated** (a comment is not a document edit and nothing leaves the conversation) but **bounded**: a `CommentWriteBudget` the agent instance owns (one per run — a `/stream` or a `/resume` builds its own) gives the two write tools **10 writes per run** together (`list_comments` only reads and spends none); an attempt that reaches the store spends one, the 11th returns `Could not …: you have made the 10 comment changes allowed in one turn…`. Every refusal is a `Could not reply|comment|list comments: …` string (no such thread in this conversation, already resolved, a reply id, the quote is not in the document, the document's 200 threads / the thread's 50 replies, too long); only an unexpected database error reaches `ToolErrorMiddleware`. The prompt explains them in `documents_prompt.py` (`PromptContext.has_canvas_comments`, the same gate). Writes go through `DocumentCommentStore.agent_reply / agent_thread`, under the per-document advisory lock and the store's encryption.
 
-Registration order in `registry.py` is the attach order: `remember → forget → search_past_conversations → render_chart → view_image → present_artifact → start_page → present_page → create_skill → ask_user → list_comments → reply_to_comment → add_comment → review_suggestions → start_conversation → list_conversations → rename_conversations → pin_conversations → archive_conversations → look_back → user_guide → user_setup → notify_user`. These are **not** toggled in the Agents tab: `remember` and `search_past_conversations` follow the Personalization prefs above, while `render_chart`, `present_artifact` and `create_skill` are always on.
+Registration order in `registry.py` is the attach order: `remember → forget → search_past_conversations → render_chart → view_image → present_artifact → start_page → present_page → create_skill → ask_user → list_comments → reply_to_comment → add_comment → review_suggestions → start_conversation → list_conversations → rename_conversations → pin_conversations → archive_conversations → look_back → user_guide → user_setup → notify_user`, then the seven workflow tools, which `harness/tools/workflow_builder/tool.py` registers itself (the workflow engine they need reads the registry). These are **not** toggled in the Agents tab: `remember` and `search_past_conversations` follow the Personalization prefs above, while `render_chart`, `present_artifact` and `create_skill` are always on.
 
 ---
 
@@ -173,7 +175,7 @@ A run may hold hundreds of tools; the model sees a short, fixed list. Every prov
 `ToolsOnDemandMiddleware` (`harness/middlewares/tools_on_demand.py`) is the one place that knows. The real tools stay registered in the graph; at the model's boundary the middleware takes them out of the request, writes the earlier calls of the history back as the `use_tool` calls the model made, and turns a `use_tool` call in the reply into the call it stands for. Everything after it (approval mode and gates, the tool node, sources, metrics) sees an ordinary call. Arguments that do not fit the schema stay a `use_tool` call, whose answer says what is wrong: nobody is asked to approve a call that cannot run. The live stream unwraps the envelope as it arrives (`StreamedEnvelope` in `harness/tools/on_demand/names.py`, read by the normalizer).
 
 - **What is connected** is in the `<context>` line of the user's message (`Connected services: GitHub, Gmail.`), only when it differs from what the conversation was last told. So "what do you have access to?" is answered at once, and connecting something changes neither the tool list nor the system prompt.
-- **Built-in tools** are never taken from an agent. The ones needed only when the user asks for what they do are grouped (`BUILTIN_GROUPS` in `harness/tools/on_demand/catalogue.py`: conversations, canvas, charts, skills, notify the user). A new built-in of that kind goes in a group. The groups are part of the fixed description, so they change only with a release.
+- **Built-in tools** are never taken from an agent. The ones needed only when the user asks for what they do are grouped (`BUILTIN_GROUPS` in `harness/tools/on_demand/catalogue.py`: conversations, canvas, charts, skills, notify the user, automations). A new built-in of that kind goes in a group. The groups are part of the fixed description, so they change only with a release. `build_workflow`'s result carries the definitions of the other tools of its group, so a build loads one tool.
 - **No embeddings and no index**: `words` matches names and descriptions.
 - **Limits**: the catalogue holds only what the run was given (the user's choices, `MAX_TOOLS_PER_RUN`, `MCP_MAX_SERVERS_PER_USER`), so nothing here can widen it.
 
@@ -264,7 +266,7 @@ Skills reach an agent through two mounts, and the split is by *when the content 
 
 | Mount | Tier | Backed by | Writable |
 | --- | --- | --- | --- |
-| `/platform_skills/` (every deep agent) | platform | the image, at `harness/skill_registry/platform_skills/` (plan 44); the sandbox box has the same files at the same path | no |
+| `/platform_skills/` (every deep agent) | platform | the image, at `harness/skill_registry/platform_skills/` (plan 44); the sandbox box has the document skills at the same path | no |
 | `/default_skills/` (platform agent) | ① | the image, at `global/agents/<slug>/skills/` | no |
 | `/default_skills/` (user-authored agent) | ① | `agent_runtime`, resolved from the spec's `skills:` against the author's pool | no |
 | `/skills/` | ② | `agent_runtime`, the `agent_skills` rows for this (user, agent) | no |
@@ -427,7 +429,7 @@ what is configurable:
 
 | Kind | Members | Enable | Approval |
 | --- | --- | --- | --- |
-| `builtin` | **framework (13)** `write_todos` `ls` `read_file` `write_file` `edit_file` `glob` `grep` `execute` and the five async-task tools — **native (23)** `remember` `forget` `search_past_conversations` `render_chart` `view_image` `present_artifact` `start_page` `present_page` `create_skill` `ask_user` `list_comments` `reply_to_comment` `add_comment` `review_suggestions` `start_conversation` `list_conversations` `rename_conversations` `pin_conversations` `archive_conversations` `look_back` `user_guide` `user_setup` `notify_user` | never | configurable (fixed off for `ask_user`) |
+| `builtin` | **framework (13)** `write_todos` `ls` `read_file` `write_file` `edit_file` `glob` `grep` `execute` and the five async-task tools — **native (35)** `remember` `forget` `search_past_conversations` `render_chart` `view_image` `present_artifact` `start_page` `present_page` `create_skill` `ask_user` `list_comments` `reply_to_comment` `add_comment` `review_suggestions` `start_conversation` `list_conversations` `rename_conversations` `pin_conversations` `archive_conversations` `look_back` `user_guide` `user_setup` `notify_user` `build_workflow` `workflow_node_schema` `workflow_options` `workflow_read` `workflow_open` `draft_patch` `workflow_test_step` `workflow_finish` `list_schedules` `create_schedule` `update_schedule` `delete_schedule` | never | configurable (fixed off for the UX tools, fixed on for `execute`, `workflow_finish`, `workflow_test_step` and the three that change a schedule) |
 | `mcp` | the tools of the run's MCP servers (the user's catalogue and own servers) | configurable | configurable (counts in "Ask for selected tools"; every MCP tool asks in "Ask before changes", none in Autopilot, save a reviewed connector's own rules) |
 
 **A builtin can never be enable-configured**, and not by policy. The framework's
@@ -452,6 +454,7 @@ than dropping the row — a tool that silently disappears reads as a bug:
 | `start_conversation` · `list_conversations` · `rename_conversations` · `pin_conversations` · `archive_conversations` (group **Conversations**), `user_setup` (group **App**, with `user_guide`, which every run has) | a conversation exists — per run, only in a person's own chat and not in a background task |
 | `look_back` (group **Conversations**) | always, in sub-agents, schedules and workflows too |
 | `notify_user` (group **Interaction**) | a conversation exists — per run, only in a chat or a schedule's run and not in a background task |
+| the seven workflow tools and the four schedule tools (group **Automations**) | a conversation exists — per run, only in a chat with the user and not in a background task |
 | `execute` | `SANDBOX_EXECUTION_ENABLED` (**default false**) **and** `SANDBOX_RUNNER_URL` set — then the workspace default is `RemoteSandboxBackend` and deepagents adds the tool (plan 11). Its args are deepagents' `command` and `timeout` plus an optional `description` (a few words on the command's purpose, the chat's step title), added by `PlatformFilesystemMiddleware` wrapping the stock tool; it never reaches the shell |
 
 The first two are the user's preferences, which the agents service cannot see —
@@ -501,9 +504,11 @@ A conversation runs in one of four modes (`context.approval_mode`, live in Redis
 | `always_ask` | every tool call, except the UX tools (a question can't need approval) |
 | `ask_changes` | the built-ins that change something (`write_file`, `edit_file`, `execute`, `remember`, `forget`, `create_skill`, the async-task writes, starting, renaming, pinning or archiving conversations) plus **every MCP tool**, whatever its hints (reason `mcp_tool`); read-only built-ins run. The mode alone decides: "Ask first" gates do not count |
 | `ask_selected` | only the tools gated "Ask first" (the person's switches in Approvals), plus `execute` always |
-| `autopilot` | nothing — not `execute`, not any MCP tool — except a reviewed connector's guarded tools |
+| `autopilot` | nothing — not `execute`, not any MCP tool — except the guarded tools: a reviewed connector's, `workflow_finish`, `workflow_test_step` for a step that changes something outside, and the three that change a schedule |
 
 A connector the platform reviewed ([connectors](../flows/connectors.md)) carries our rule per tool (`tool.metadata["mcp_rule"]`, read by `build_policy` into `ApprovalPolicy.rules`), not its server's claim: a `read` runs in `ask_changes`, a `guarded` one (send, share, delete) asks in every mode and no choice clears it.
+
+A built-in is guarded when its row in `BUILTIN_TOOLS` says so (`BuiltinTool.guarded`, with `hitl_default` and `locked`); nothing else is written for it. Such are `create_schedule`, `update_schedule` and `delete_schedule`, which ask at every call, for a yes or a no, and two of a workflow's build: `workflow_finish`, which saves the workflow and puts it live, and `workflow_test_step`, when the step changes something outside. Both are checked before they ask, show what was read from the workflow itself, and run only what was approved ([workflows § The approval](../flows/workflows.md#the-approval)).
 
 ### Allowed for this chat
 
@@ -527,7 +532,8 @@ API field remain, unused for approvals).
   server's own unchecked claims, so `ApprovalPolicy.decide` never reads an MCP
   tool's category (any tool not in `BUILTIN_BY_NAME` asks in `ask_changes`).
 - **UX tools never ask, in any mode** (`ask_user`, `present_artifact`,
-  `start_page`, `present_page`, `write_todos`, `render_chart`, the canvas comment/suggestion tools):
+  `start_page`, `present_page`, `write_todos`, `render_chart`, `notify_user`, the canvas
+  comment/suggestion tools, and the workflow tools but `workflow_finish` and `workflow_test_step`):
   `gateable` is derived from the category, so they are also stripped from the
   legacy merge and their Agents-tab rows are `approvalLocked`.
 - **"Ask first" gates** count only in `ask_selected` (they are its "selected tools"; in `ask_changes` the mode alone decides): the
@@ -568,9 +574,9 @@ API field remain, unused for approvals).
   an agent leans on makes it unusable; that is the user's choice, but the UI
   says so rather than letting them find out mid-run.
 
-- **Headless runs cannot answer a gate.** A scheduled task has no live client,
-  so its resume signal never comes. `reap_timed_out_fires()` cancels at the
-  watchdog timeout and records *"it may have hit an approval gate"*.
+- **A schedule's run waits for its user, but not for ever.** It may hit a gate with
+  nobody looking: it waits up to 12 hours, or until the schedule's next run, then
+  `reap_timed_out_fires()` gives it up and says that no answer came in time.
 
 ## The Agents tab
 

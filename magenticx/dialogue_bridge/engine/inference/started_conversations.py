@@ -33,6 +33,7 @@ from core.logging import get_logger
 from engine.account.providers.access import block_code
 from engine.account.status import open_deletion
 from engine.agents.catalog import get_agent_by_id
+from engine.agents.command_agents import is_retired
 from engine.conversations.manage import calling_run, title_of
 from engine.inference.channel import publish_conversations, publish_run_started
 from engine.inference.effort import effort_context
@@ -265,6 +266,8 @@ async def return_results(origin_id: str, session_factory: SessionFactory) -> boo
             await db.commit()
             return False
         agent = await get_agent_by_id(leaf.agent_id or origin.agent_id) if leaf is not None else None
+        if leaf is not None and await is_retired(db, user.id, leaf.agent_id, agent):
+            agent = await get_agent_by_id(origin.agent_id)
         batch = [(started, answer) for started, answer, thread in ready if thread == thread_id]
         ids = [started.id for started, _ in batch]
         await _settle(db, ids)

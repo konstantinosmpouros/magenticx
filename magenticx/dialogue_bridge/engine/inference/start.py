@@ -22,7 +22,7 @@ from schema import (
 from engine.agents import model_availability
 from engine.conversations import nested
 from engine.agents.catalog import get_agent_by_id, is_hidden_agent
-from engine.agents.command_agents import chain_command_name, check_build_start, route_turn
+from engine.agents.command_agents import is_retired, route_turn
 from engine.conversations.sources import insert_conversation_sources
 from engine.conversations.file_branches import resolve_file_branch
 from engine.conversations.live_pages.ask import refuse_page_ask, settle_page_ask
@@ -63,39 +63,43 @@ def _message_by_id(messages: list[MessageTable], message_id: str, *, detail: str
     return match
 
 
-async def _resolve_agent_or_400(agent_id: str | None, *, fallback_id: str | None = None) -> AgentTable:
-    """Resolve an active agent by id, falling back to ``fallback_id``.
+async def _resolve_agent_or_400(
+    db: AsyncSession, user_id: str, agent_id: str | None, *, conversation_agent_id: str | None, chosen: bool = True
+) -> AgentTable:
+    """The active agent ``agent_id`` names, or the conversation's own in its place.
 
-    Used by retry/edit to inherit the original branch's agent: if that agent has
-    since been deactivated it can't actually run, so we fall back to the
-    conversation's (last-used) agent rather than failing the run.
+    An agent the client ``chosen`` is resolved strictly: an unknown or inactive
+    one is a 400, never silently swapped for another. One inherited from an
+    older answer may have been deactivated since, and then the conversation's
+    (last-used) agent runs instead. So it does for an agent that was retired
+    (:func:`is_retired`), however it was named: a client may still know it.
     """
     agent = await get_agent_by_id(agent_id) if agent_id else None
-    if agent is None and fallback_id and fallback_id != agent_id:
-        agent = await get_agent_by_id(fallback_id)
+    if (agent is None and not chosen) or await is_retired(db, user_id, agent_id, agent):
+        agent = await get_agent_by_id(conversation_agent_id) if conversation_agent_id else None
     if agent is None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unknown or inactive agent.")
     return agent
 
 
 async def _resolve_rerun_agent(
-    requested_id: str | None, *, original_id: str | None, conversation_agent_id: str | None
+    db: AsyncSession, user_id: str, requested_id: str | None, *,
+    original_id: str | None, conversation_agent_id: str | None,
 ) -> AgentTable:
     """The agent a retry or an edit runs with.
 
     The client sends the header picker's agent, exactly as a send does, and it
-    wins: the user chose it. It is resolved strictly — an unknown or inactive
-    agent is a 400, never silently swapped for another. Whether the user may
-    run it (a platform agent, or a custom agent they own) is enforced for every
-    run in ``create_inference_run_record`` (403).
+    wins: the user chose it. Whether the user may run it (a platform agent, or a
+    custom agent they own) is enforced for every run in
+    ``create_inference_run_record`` (403).
 
     Without one (a queued start or a client from before this), the original
-    answer's agent is reused, falling back to the conversation's when that one
-    has since been deactivated.
+    answer's agent is reused, falling back to the conversation's.
     """
-    if requested_id:
-        return await _resolve_agent_or_400(requested_id)
-    return await _resolve_agent_or_400(original_id, fallback_id=conversation_agent_id)
+    return await _resolve_agent_or_400(
+        db, user_id, requested_id or original_id,
+        conversation_agent_id=conversation_agent_id, chosen=bool(requested_id),
+    )
 
 
 async def _check_stored_command(
@@ -179,21 +183,14 @@ async def start_inference_flow(
     # agent than the one it was sent to. The agents service checks again.
     if mode != "retry" and payload.message is not None and payload.message.command is not None:
         command = await check_invocation(db, user_id, agent, payload.message.command)
-    # Plan 50 R10: an agent command (/workflow) runs this one turn on its own
+    # Plan 50 R10: an agent command (/research) runs this one turn on its own
     # agent, and a hidden agent answers only that command or a reply to one of
-    # its answers (engine/agents/command_agents.py). Its runs are counted
-    # against the hourly build limit, after its models are checked — so a user
-    # without a provider gets the usual message and nothing is written.
+    # its answers (engine/agents/command_agents.py).
     run_agent = await route_turn(
         agent, command, messages=conversation.messages, user_message_id=parent_message_id
     )
     switched = run_agent.id != agent.id
     agent = run_agent
-    if is_hidden_agent(agent):
-        await check_build_start(
-            db, user_id, agent, command,
-            follow_up_command=chain_command_name(conversation.messages, parent_message_id, agent.id),
-        )
     # A canvas edit (plan 44 4.3) must name a version of one of THIS
     # conversation's documents — checked with the agents service now, the
     # conversation's ownership already established above. Retry re-runs the
@@ -229,7 +226,7 @@ async def start_inference_flow(
         mode=mode,
         scheduled_task_id=scheduled_task_id,
         before_commit=carry_into_retry if retried_answer_id else before_commit,
-        models_checked=(mode == "new" and not switched) or is_hidden_agent(agent),
+        models_checked=mode == "new" and not switched,
     )
     if schedule_title is not None:
         schedule_title()
@@ -375,7 +372,7 @@ async def _append_user_message_start(
     kept: only what follows its own last message is looked at. Branching on
     purpose is the ``edit`` and ``retry`` modes.
 
-    A follow-up to a hidden agent (a workflow draft, a research report) answers
+    A follow-up to a hidden agent (a research report) answers
     that agent's own answer, so it stays under it when the conversation has gone
     on with another agent.
     """
@@ -386,8 +383,10 @@ async def _append_user_message_start(
     if not payload.agentId:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="agentId is required for send inference starts.")
     message = _require_message(payload)
-    agent = await _resolve_agent_or_400(payload.agentId)
     conversation = await validate_convId_full(user_id, payload.conversationId, db)
+    agent = await _resolve_agent_or_400(
+        db, user_id, payload.agentId, conversation_agent_id=conversation.agent_id
+    )
     _message_by_id(conversation.messages, payload.parentMessageId, detail="Parent message does not belong to this conversation.")
     resolve_inference_message_path(conversation.messages, payload.parentMessageId, payload.messagePath)
     parent_id = newest_message_below(conversation.messages, payload.parentMessageId)
@@ -423,6 +422,8 @@ async def _create_edit_branch_start(
         None,
     )
     agent = await _resolve_rerun_agent(
+        db,
+        user_id,
         payload.agentId,
         original_id=getattr(original_reply, "agent_id", None),
         conversation_agent_id=conversation.agent_id,
@@ -478,13 +479,13 @@ async def _create_retry_start(
     # The retry runs on the header picker's agent when the client sends it,
     # else on the agent that produced the message being retried.
     agent = await _resolve_rerun_agent(
-        payload.agentId, original_id=target.agent_id, conversation_agent_id=conversation.agent_id
+        db, user_id, payload.agentId, original_id=target.agent_id, conversation_agent_id=conversation.agent_id
     )
     if agent.id == target.agent_id and not is_hidden_agent(agent):
         # Same agent: the command was checked when it was sent.
         return conversation, parent_message_id, agent, payload.effort or target.effort, None
     # Another agent, or a hidden one (an agent command's): the stored command
-    # decides again, so a retried /workflow goes back to its own agent.
+    # decides again, so a retried /research goes back to its own agent.
     command = await _check_stored_command(db, user_id, agent, prompt)
     effort = (payload.effort or target.effort) if agent.id == target.agent_id else payload.effort
     return conversation, parent_message_id, agent, effort, command
@@ -511,7 +512,10 @@ async def _create_shared_continue_start(
         current_user=user,
         first_message=message,
     )
-    agent = await _resolve_agent_or_400(payload.agentId or conversation.agent_id, fallback_id=conversation.agent_id)
+    agent = await _resolve_agent_or_400(
+        db, user.id, payload.agentId or conversation.agent_id,
+        conversation_agent_id=conversation.agent_id, chosen=False,
+    )
     return conversation, parent_message_id, agent, snapshot_sources(share)
 
 

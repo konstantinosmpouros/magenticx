@@ -10,6 +10,12 @@ Apache-2.0 §4(b) notice), and ``SOURCE`` records the upstream commit and a hash
 of the adapted tree. The same tree ships in two repos (magenticx's agents image
 and the sandbox box); each repo's tests recompute the hash against ``SOURCE``.
 
+Skills of our own (:data:`OWN_SKILLS`) sit in the same folder and are edited there
+by hand. This script never writes, moves or deletes one: a build replaces only
+what came from upstream, ``SOURCE`` names ours on its ``own`` line, and the tree
+hash leaves them out. They are not copied to the sandbox box either: it holds
+the upstream skills because their scripts run there, and ours have none.
+
 The remote skill sync never stores these four in Postgres: a remote skill with
 a platform skill's name is catalogued as "a platform skill" (no files, not
 addable). When the sync sees that the upstream content changed, it logs
@@ -38,6 +44,8 @@ import tempfile
 from pathlib import Path
 
 SKILLS = ("docx", "xlsx", "pptx", "pdf")
+#: Written here, not taken from upstream: this script leaves their folders alone.
+OWN_SKILLS = ("workflows",)
 REPO_URL = "https://github.com/anthropics/skills"
 OUT = Path("magenticx/agents/harness/skill_registry/platform_skills")
 
@@ -194,7 +202,7 @@ def _add_notes(skill_md: str, name: str) -> str:
 
 
 def tree_hash(root: Path) -> str:
-    """sha256 over every file's relative path and bytes (SOURCE excluded).
+    """sha256 over every file's relative path and bytes (SOURCE and our own skills excluded).
 
     Ordered by the path *string*: ``Path`` objects compare case-insensitively on
     Windows and case-sensitively on Linux, so sorting them gives ``SKILL.md`` a
@@ -202,7 +210,8 @@ def tree_hash(root: Path) -> str:
     """
     digest = hashlib.sha256()
     files = {p.relative_to(root).as_posix(): p for p in root.rglob("*")
-             if p.is_file() and p.name != "SOURCE" and "__pycache__" not in p.parts}
+             if p.is_file() and p.name != "SOURCE" and "__pycache__" not in p.parts
+             and p.relative_to(root).parts[0] not in OWN_SKILLS}
     for rel in sorted(files):
         digest.update(rel.encode() + b"\0")
         digest.update(files[rel].read_bytes() + b"\0")
@@ -231,10 +240,21 @@ def upstream_ref(upstream: Path, commit: str, name: str) -> str:
     return hashlib.sha256(lines.encode("utf-8")).hexdigest()
 
 
+def _clear_upstream(out: Path) -> None:
+    """Empty ``out`` of everything but our own skills, which no build can make again."""
+    out.mkdir(parents=True, exist_ok=True)
+    for child in out.iterdir():
+        if child.name in OWN_SKILLS:
+            continue
+        if child.is_dir():
+            shutil.rmtree(child)
+        else:
+            child.unlink()
+
+
 def build(upstream: Path, commit: str, out: Path) -> None:
-    if out.exists():
-        shutil.rmtree(out)
-    out.mkdir(parents=True)
+    """Adapt the upstream skills into ``out`` and write its ``SOURCE``; our own skills there stay as they are."""
+    _clear_upstream(out)
     for name in SKILLS:
         shutil.copytree(upstream / "skills" / name, out / name)
         changed: dict[str, None] = {}
@@ -253,12 +273,14 @@ def build(upstream: Path, commit: str, out: Path) -> None:
     # autocrlf on Windows): the scripts would carry CRLF to Linux and the tree
     # hash would differ between this checkout and CI's. Refuse to ship that.
     crlf = [p.relative_to(out).as_posix() for p in out.rglob("*")
-            if p.is_file() and p.suffix != ".png" and b"\r\n" in p.read_bytes()]
+            if p.is_file() and p.relative_to(out).parts[0] not in OWN_SKILLS
+            and p.suffix != ".png" and b"\r\n" in p.read_bytes()]
     if crlf:
         raise SystemExit(f"CRLF in {len(crlf)} file(s), e.g. {crlf[:3]}: clone upstream with "
                          "`git -c core.autocrlf=false clone` (the `update` command does)")
     upstream_lines = "".join(f"upstream:{name} {upstream_ref(upstream, commit, name)}\n" for name in SKILLS)
-    (out / "SOURCE").write_text(f"repo {REPO_URL}\ncommit {commit}\n{upstream_lines}tree {tree_hash(out)}\n",
+    (out / "SOURCE").write_text(f"repo {REPO_URL}\ncommit {commit}\n{upstream_lines}own {' '.join(OWN_SKILLS)}\n"
+                                f"tree {tree_hash(out)}\n",
                                 encoding="utf-8", newline="\n")
 
 
@@ -280,7 +302,7 @@ def update(commit: str | None) -> None:
     if sandbox.parent.is_dir():
         if sandbox.exists():
             shutil.rmtree(sandbox)
-        shutil.copytree(out, sandbox, ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(out, sandbox, ignore=shutil.ignore_patterns("__pycache__", *OWN_SKILLS))
         print(f"copied to {sandbox}")
     else:
         print(f"no sandbox repo at {sandbox.parent}: copy {out} there by hand")

@@ -38,7 +38,6 @@
     "deleteScheduleFailed": "Impossible de supprimer le planning",
     "startWorkflowFailed": "Impossible de lancer le workflow",
     "deleteWorkflowFailed": "Impossible de supprimer le workflow",
-    "deleteDraftFailed": "Impossible de supprimer le brouillon",
     "runFailed": "Impossible de lancer l’exécution",
     "runBusy": "Sa dernière exécution est encore en cours, ou son chat est occupé."
   },
@@ -56,12 +55,6 @@
       "body": "<name>{{name}}</name> et son historique d’exécutions sont supprimés ; une exécution en cours est d’abord annulée.",
       "fallbackName": "Ce workflow",
       "confirm": "Supprimer le workflow"
-    },
-    "deleteDraft": {
-      "title": "Supprimer ce brouillon ?",
-      "body": "<name>{{name}}</name> et ses exécutions de test sont supprimés. Le chat d’origine est conservé.",
-      "fallbackName": "Ce brouillon",
-      "confirm": "Supprimer le brouillon"
     }
   },
   "filters": {
@@ -102,8 +95,7 @@
     "schedulesTitle": "Aucun planning pour l’instant",
     "schedulesDescription": "Partez de zéro avec Nouveau planning, ou choisissez un modèle ci-dessous.",
     "workflowsTitle": "Aucun workflow pour l’instant",
-    "workflowsDescription": "Construisez un enchaînement d’agents et d’outils avec Nouveau workflow, puis exécutez-le ou planifiez-le.",
-    "draftsOnlyDescription": "Ouvrez un brouillon pour le relire, ou créez-en un avec Nouveau workflow."
+    "workflowsDescription": "Construisez un enchaînement d’agents et d’outils avec Nouveau workflow, puis exécutez-le ou planifiez-le."
   },
   "row": {
     "more": "Plus d’options pour {{name}}",
@@ -121,9 +113,7 @@
     "schedulePaused": "{{schedule}}, en pause",
     "scheduleFinished": "{{schedule}}, terminé",
     "updated": "Mis à jour {{when}}",
-    "version": "v{{version}}",
-    "madeInChat": "Créé dans un chat",
-    "madeByBuilder": "Créé par le créateur de workflows"
+    "version": "v{{version}}"
   },
   "status": {
     "running": "En cours",
@@ -136,7 +126,6 @@
     "cancelled": "Annulé",
     "notRun": "Non exécuté",
     "notLive": "Pas encore en ligne",
-    "draft": "Brouillon · hors ligne",
     "skipped": "Ignoré"
   },
   "runStrip": {
@@ -157,8 +146,6 @@
     "openLatestResult": "Ouvrir le dernier résultat",
     "resume": "Reprendre",
     "pause": "Suspendre",
-    "openChat": "Ouvrir le chat",
-    "deleteDraft": "Supprimer le brouillon",
     "run": "Exécuter",
     "testRun": "Tester",
     "editInBuilder": "Modifier dans le créateur",
@@ -178,8 +165,6 @@
   "workflows": {
     "noMatch": "Aucun workflow ne correspond.",
     "clearSearch": "Effacer la recherche",
-    "drafts": "Brouillons",
-    "draftsHint": "Créés par le créateur de workflows. Rien ne s’exécute tant que vous n’avez pas enregistré et publié.",
     "yours": "Vos workflows"
   },
   "templates": {
@@ -264,7 +249,9 @@
       "approval": "Choisissez quand une exécution demande d’abord."
     },
     "notifyMe": "Me notifier",
-    "notifyMeHint": "Quand une exécution se termine ou vous attend, sur votre téléphone"
+    "notifyMeHint": "Quand une exécution se termine ou vous attend, sur votre téléphone",
+    "removeEnd": "Retirer la fin",
+    "endRemoved": "Sans fin"
   },
   "timing": {
     "repeat": {
@@ -301,6 +288,7 @@
     "errors": {
       "interval": "L’intervalle minimal est de 5 minutes.",
       "cron": "Saisissez une expression cron.",
+      "cronTooOften": "Il peut s’exécuter toutes les 5 minutes au plus.",
       "timezone": "Fuseau horaire inconnu — choisissez-en un dans la liste.",
       "runAtMissing": "Choisissez une date et une heure.",
       "runAtPast": "Choisissez une date et une heure futures."
@@ -324,6 +312,14 @@
     "nextToday": "Prochaine exécution aujourd’hui à {{time}}",
     "nextTomorrow": "Prochaine exécution demain à {{time}}",
     "nextOn": "Prochaine exécution {{day}} à {{time}}",
+    "ends": {
+      "line": "Se termine {{end}}",
+      "on": "le {{day}}",
+      "after_one": "après {{count}} exécution",
+      "after_many": "après {{count}} exécutions",
+      "after_other": "après {{count}} exécutions",
+      "both": "{{runs}} ou {{day}}"
+    },
     "today": "Aujourd’hui, {{time}}",
     "yesterday": "Hier, {{time}}",
     "onDay": "{{day}}, {{time}}",

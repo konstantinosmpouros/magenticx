@@ -23,7 +23,16 @@ logger = get_logger(__name__)
 
 
 class ConversationCallError(Exception):
-    """The bridge did not do it; the message is written for the agent."""
+    """The bridge did not do it; the message is written for the agent.
+
+    ``status`` is the refusal's HTTP status, or None when no answer came back:
+    then it may have been done all the same. ``detail`` is the refusal's own.
+    """
+
+    def __init__(self, message: str, *, status: int | None = None, detail: Any = None) -> None:
+        super().__init__(message)
+        self.status = status
+        self.detail = detail
 
 
 @dataclass(frozen=True)
@@ -47,15 +56,19 @@ class ConversationCaller:
         before_and_now = self.renamed.get(conversation_id)
         return before_and_now[1] if before_and_now and title.strip() in before_and_now else title
 
-    async def post(self, action: str, body: dict[str, Any]) -> dict[str, Any]:
+    async def post(
+        self, action: str, body: dict[str, Any], *, check_with: str = "list_conversations", timeout_seconds: float | None = None,
+    ) -> dict[str, Any]:
         """Call ``/v1/internal/conversations/{id}/{action}`` and return its JSON.
 
+        ``check_with`` names the tool that shows whether a call without an answer was done;
+        ``timeout_seconds`` is for a call that takes longer than the bridge's usual ones.
         Raises :class:`ConversationCallError` for a refusal, with the bridge's
         reason, and for a call whose outcome is unknown.
         """
         url = f"{settings.bridge.conversations_url}/{quote(self.conversation_id, safe='')}/{action}"
         timeout = httpx.Timeout(
-            settings.bridge.request_timeout_seconds, connect=settings.bridge.connect_timeout_seconds
+            timeout_seconds or settings.bridge.request_timeout_seconds, connect=settings.bridge.connect_timeout_seconds
         )
         try:
             async with peer_client("bridge", timeout) as client:
@@ -68,24 +81,29 @@ class ConversationCaller:
             logger.warning("conversation_tool_failed", "A conversation tool could not reach the bridge",
                            action=action, failure_reason=type(exc).__name__)
             raise ConversationCallError(
-                "No answer came back, so it may or may not have been done. Check with list_conversations before "
+                f"No answer came back, so it may or may not have been done. Check with {check_with} before "
                 "trying again."
             ) from exc
         if response.is_success:
             return response.json()
         logger.info("conversation_tool_refused", "The bridge refused a conversation tool's call",
                     action=action, status_code=response.status_code)
-        raise ConversationCallError(_reason(response))
+        detail = _detail(response)
+        raise ConversationCallError(
+            _reason(response.status_code, detail), status=response.status_code, detail=detail)
 
 
-def _reason(response: httpx.Response) -> str:
-    """The bridge's own reason for a refusal (``detail``, or its ``message``), or a generic one."""
+def _detail(response: httpx.Response) -> Any:
     try:
-        detail = response.json().get("detail")
+        return response.json().get("detail")
     except (ValueError, AttributeError):
-        detail = None
+        return None
+
+
+def _reason(status: int, detail: Any) -> str:
+    """The bridge's own reason for a refusal (``detail``, or its ``message``), or a generic one."""
     if isinstance(detail, dict):
         detail = detail.get("message")
-    if response.status_code < 500 and isinstance(detail, str) and detail.strip():
+    if status < 500 and isinstance(detail, str) and detail.strip():
         return detail.strip()
     return "It could not be done right now."

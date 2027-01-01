@@ -2,7 +2,7 @@
  * A workflow graph in miniature (the preview's `MiniGraph` / `GrowingGraph`):
  * the steps' real kinds as tiles, joined by quiet curves. The start page's
  * template cards draw it in once and light it on hover; the chat's build card
- * (`grow`) adds the tiles one by one as the Workflow builder adds steps, and
+ * (`grow`) adds the tiles one by one as the agent adds steps, and
  * its draft tile shows the finished draft. Shared since the chat and the
  * workflows feature both draw it. Written from scratch because no ready-made
  * component draws a workflow thumbnail; the tiles wear the step picker's

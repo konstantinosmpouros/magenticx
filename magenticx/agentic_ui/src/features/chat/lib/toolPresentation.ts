@@ -15,6 +15,15 @@ import {
   RENAME_CONVERSATIONS_TOOL,
   START_CONVERSATION_TOOL,
 } from "./conversationTools";
+import {
+  CREATE_SCHEDULE_TOOL,
+  DELETE_SCHEDULE_TOOL,
+  LIST_SCHEDULES_TOOL,
+  parseDeletedSchedules,
+  parseScheduleList,
+  scheduleToolTitle,
+  UPDATE_SCHEDULE_TOOL,
+} from "./scheduleTools";
 import { isHistoryRead, LOOK_BACK_TOOL } from "./lookBack";
 import { mcpMeta, mcpToolTitle } from "./mcpToolPresentation";
 import { NOTIFY_USER_TOOL, wasNotSent } from "./notifyUser";
@@ -86,12 +95,21 @@ const CONVERSATION_TITLES = Object.fromEntries(
   ].map((name) => [name, (args: ToolArgs | null) => conversationToolTitle(name, args)]),
 );
 
+/** The tools for the user's schedules, the same way. */
+const SCHEDULE_TITLES = Object.fromEntries(
+  [LIST_SCHEDULES_TOOL, CREATE_SCHEDULE_TOOL, UPDATE_SCHEDULE_TOOL, DELETE_SCHEDULE_TOOL].map((name) => [
+    name,
+    (args: ToolArgs | null) => scheduleToolTitle(name, args),
+  ]),
+);
+
 /** A page of the user guide by its name: `guide/agent-tools` → "Agent tools". */
 export const guidePageName = (page: string): string =>
   humaniseName(basename(page.split("#")[0].replace(/(?:\/index)?(?:\.md)?\/?$/, "")) || page);
 
 const TITLES: Record<string, (args: ToolArgs | null) => string | null> = {
   ...CONVERSATION_TITLES,
+  ...SCHEDULE_TITLES,
   read_file: (a) =>
     str(a, "file_path") ? i18n.t("chat:toolTitle.read", { name: basename(str(a, "file_path")) }) : null,
   ls: (a) => i18n.t("chat:toolTitle.list", { name: displayDir(str(a, "path") || "/") }),
@@ -728,6 +746,16 @@ export const toolMeta = (
       const change = parseConversationChange(result);
       return change?.skipped.length
         ? i18n.t("chat:conversationTools.doneOf", { done: change.done.length, total: change.done.length + change.skipped.length })
+        : undefined;
+    }
+    case LIST_SCHEDULES_TOOL: {
+      const list = parseScheduleList(result);
+      return list ? i18n.t("chat:toolMeta.items", { count: list.length }) : undefined;
+    }
+    case DELETE_SCHEDULE_TOOL: {
+      const outcome = parseDeletedSchedules(result);
+      return outcome?.skipped.length
+        ? i18n.t("chat:conversationTools.doneOf", { done: outcome.done.length, total: outcome.done.length + outcome.skipped.length })
         : undefined;
     }
     // The task's status shows once, as the icon beside its name.

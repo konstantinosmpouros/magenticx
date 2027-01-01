@@ -84,7 +84,7 @@ def _bounded_schema(schema: Any) -> dict[str, Any]:
 
 
 def mcp_listing_entry(tool: Any, *, server_id: str | None, description: Any, schema: Any) -> dict[str, Any]:
-    """One MCP tool as the picker (and the Workflow builder agent) lists it:
+    """One MCP tool as the picker (and ``workflow_options``) lists it:
     the server's description and schema bounded, never trusted."""
     return {
         "source": "mcp",

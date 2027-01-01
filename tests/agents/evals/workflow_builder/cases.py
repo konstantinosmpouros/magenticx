@@ -4,7 +4,7 @@ A case is one ``/workflow`` request with what a good build looks like:
 
 * ``request`` (may be empty: "From this chat", the request is in
   ``chat_context``) and the earlier turns of the chat;
-* ``answers``: scripted replies to the builder's ``ask_user`` questions. A
+* ``answers``: scripted replies to the agent's ``ask_user`` questions. A
   question takes the first unused answer whose ``match`` keywords it contains;
   failing that, the first unused answer without keywords (question order); else
   ``default_answer``; with none of those it is left unanswered;
@@ -135,7 +135,7 @@ class EvalCase(_Strict):
 
 
 class OwnerAgentFixture(_Strict):
-    """An agent the eval owner has (``workflow_agents``)."""
+    """An agent the eval owner has (``workflow_options``)."""
 
     id: str
     name: str
@@ -144,7 +144,7 @@ class OwnerAgentFixture(_Strict):
 
 
 class McpToolFixture(_Strict):
-    """A fake MCP tool of the eval owner (listed for ``workflow_tools``, never called)."""
+    """A fake MCP tool of the eval owner (listed by ``workflow_options``, never called)."""
 
     name: str = Field(pattern=r"^[a-z][a-z0-9_]{2,63}$")
     server: str

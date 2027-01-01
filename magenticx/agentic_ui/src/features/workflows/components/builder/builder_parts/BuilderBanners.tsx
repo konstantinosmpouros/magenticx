@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import type { WorkflowsKey } from "@/features/workflows/lib/i18n";
 
 /**
- * The builder's banners under its header: a draft the Workflow builder made
+ * The builder's banners under its header: a draft an agent made
  * in a chat, not saved yet ("Draft from chat": Save / Discard, plan 50 R10),
  * a draft from a template not yet reviewed ("nothing runs until you
  * publish", plan 50 R5), and a kept version previewed read-only.
@@ -24,7 +24,7 @@ export function BuilderBanners({
   onClosePreview,
 }: {
   /**
-   * A Workflow builder draft not saved yet: Save makes it a normal draft
+   * An agent's draft not saved yet: Save makes it a normal draft
    * (listed with the workflows), Discard deletes it, Back to chat (when it
    * was opened from its chat tile) returns to the conversation.
    */

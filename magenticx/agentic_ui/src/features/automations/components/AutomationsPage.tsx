@@ -112,12 +112,6 @@ type AutomationsPageProps = {
    * rolled back on failure. Rejects with a message to show.
    */
   onSetWorkflowSchedulePaused?: (workflowId: string, paused: boolean) => Promise<void>;
-  /** Open the builder on an unsaved Workflow builder draft (`/workflows/:id/edit`). */
-  onOpenWorkflowDraft?: (workflowId: string) => void;
-  /** Open the conversation a draft was made in (its ⋯ "Open the chat"). */
-  onOpenDraftChat?: (conversationId: string) => void;
-  /** Delete a draft (after the in-page confirm). Rejects with a message to show. */
-  onDeleteWorkflowDraft?: (workflowId: string) => Promise<void>;
 };
 
 type FormState =
@@ -183,9 +177,7 @@ const NO_WORKFLOWS: Workflow[] = [];
  * schedule / Delete (behind a confirm) in the menu; a click on the row opens
  * it; "New workflow" opens the start page (`/workflows/new`). A workflow is
  * scheduled through its own start node, never from the Schedules tab.
- * Unsaved Workflow builder drafts sit above them under "Drafts" (Open, Open
- * the chat, Delete draft behind a confirm); a published workflow edited since
- * says "Unpublished changes".
+ * A published workflow edited since says "Unpublished changes".
  *
  * Esc never closes the page: it is a route, left by the sidebar or Back. Esc
  * belongs to whatever overlay is on top (the schedule panel, a confirm, a
@@ -219,9 +211,6 @@ export default function AutomationsPage({
   onRunWorkflow,
   onDeleteWorkflow,
   onSetWorkflowSchedulePaused,
-  onOpenWorkflowDraft = noop,
-  onOpenDraftChat,
-  onDeleteWorkflowDraft,
 }: AutomationsPageProps) {
   const { t } = useTranslation("automations");
   const reduceMotion = useReducedMotion() ?? false;
@@ -242,7 +231,6 @@ export default function AutomationsPage({
 
   const [highlightId, setHighlightId] = React.useState<string | null>(null);
   const [workflowDeleteTarget, setWorkflowDeleteTarget] = React.useState<Workflow | null>(null);
-  const [draftDeleteTarget, setDraftDeleteTarget] = React.useState<Workflow | null>(null);
   // Rows animate their layout only after a user-made change (plan 45): a
   // filter, search, sort or area change opens the window here; the actions
   // that reorder or remove a row call `armLayout`, and a schedule that came or
@@ -370,16 +358,6 @@ export default function AutomationsPage({
     }
   };
 
-  const confirmDraftDelete = async () => {
-    if (!draftDeleteTarget || !onDeleteWorkflowDraft) return;
-    armLayout();
-    try {
-      await onDeleteWorkflowDraft(draftDeleteTarget.id);
-    } catch (err) {
-      toastError(toast, t("toasts.deleteDraftFailed"), err);
-    }
-  };
-
   const createMeta = automationKind(areaKind(area));
   const onCreateInArea = area === "workflows" ? onNewWorkflow : openCreate;
 
@@ -408,11 +386,6 @@ export default function AutomationsPage({
         onSetSchedulePaused={onSetWorkflowSchedulePaused ? setWorkflowSchedulePaused : undefined}
         onDelete={(workflowId) =>
           setWorkflowDeleteTarget(workflows.find((workflow) => workflow.id === workflowId) ?? null)
-        }
-        onOpenDraft={onOpenWorkflowDraft}
-        onOpenChat={onOpenDraftChat}
-        onDeleteDraft={(workflowId) =>
-          setDraftDeleteTarget(workflows.find((workflow) => workflow.id === workflowId) ?? null)
         }
         query={query}
         onQueryChange={setQuery}
@@ -566,23 +539,6 @@ export default function AutomationsPage({
           onConfirm={confirmWorkflowDelete}
         />
 
-        <ConfirmDialog
-          open={draftDeleteTarget !== null}
-          onOpenChange={(open) => {
-            if (!open) setDraftDeleteTarget(null);
-          }}
-          title={t("confirm.deleteDraft.title")}
-          description={
-            <Trans
-              t={t}
-              i18nKey="confirm.deleteDraft.body"
-              values={{ name: draftDeleteTarget?.name || t("confirm.deleteDraft.fallbackName") }}
-              components={{ name: <span className="font-medium text-foreground" /> }}
-            />
-          }
-          confirmLabel={t("confirm.deleteDraft.confirm")}
-          onConfirm={confirmDraftDelete}
-        />
       </RowActionSheetProvider>
     </TooltipProvider>
   );

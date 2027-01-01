@@ -1,22 +1,16 @@
 /**
  * Which workflows are drafts, and which have changes not yet live — read off
- * a list row (plan 50). Pure, so the Automations page, the sidebar and the
- * workflow pickers all draw the line in the same place.
+ * a list row (plan 50). Pure.
  */
 import type { Workflow } from "@/shared/lib/types";
 
 /**
- * A draft the Workflow builder made in a chat that its owner has not saved
- * yet (`origin: agent`, `status: draft`). The Automations page lists it as a
- * draft row; the sidebar and the workflow pickers leave it out until it is
- * saved (it is not one of "your workflows" yet).
+ * A draft an agent made in a chat that is not one of the user's workflows
+ * (`origin: agent`, `status: draft`): no list has it. Only an old answer's card
+ * opens one, to be saved or discarded.
  */
 export const isUnsavedAgentDraft = (workflow: Pick<Workflow, "origin" | "status">): boolean =>
   workflow.origin === "agent" && workflow.status === "draft";
-
-/** The workflows that are the user's own: every row but an unsaved agent draft. */
-export const savedWorkflows = <T extends Pick<Workflow, "origin" | "status">>(workflows: readonly T[]): T[] =>
-  workflows.filter((workflow) => !isUnsavedAgentDraft(workflow));
 
 /**
  * Published, and its draft has moved on since (`unpublishedChanges` from the

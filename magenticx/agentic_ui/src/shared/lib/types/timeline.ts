@@ -373,6 +373,16 @@ export type StartedConversationBlock = {
 };
 
 /**
+ * A schedule the agent created or changed, drawn as its card. Made when an
+ * answer is drawn (`withAgentTalk`), never by the fold.
+ */
+export type ScheduleBlock = {
+  kind: "schedule";
+  id: string;
+  tool: TimelineToolExecution;
+};
+
+/**
  * A message the user sent while the run worked, which the run read at its next
  * step (SSE plan phase 5, USER_INTERJECTION) — drawn where the agent read it,
  * so the answer around it makes sense. Persisted with the run's events.
@@ -383,8 +393,8 @@ export type UserInterjectionBlock = {
   text: string;
 };
 
-/** Where a Workflow builder build is (plan 50 §3.8.5, `WORKFLOW_BUILD.stage`). */
-export type WorkflowBuildStage = "asking" | "planning" | "building" | "checking" | "done" | "failed";
+/** Where a workflow build is (plan 50 §3.8.5, `WORKFLOW_BUILD.stage`). */
+export type WorkflowBuildStage = "asking" | "planning" | "building" | "checking" | "approving" | "done" | "failed";
 
 /** The draft's shape as the build card draws it: kinds and links, no config. */
 export type WorkflowBuildGraph = {
@@ -403,7 +413,17 @@ type WorkflowDraftIssue = {
   severity: "error" | "warning";
 };
 
-/** What the build made (`WORKFLOW_DRAFT`): the draft tile. */
+/** How the agent's own test of one step is going, or went. */
+export type WorkflowStepTestStatus = "running" | "passed" | "failed";
+
+/**
+ * What became of a finished build: its one approval is asked, given (saved, and
+ * live unless it `needs` something) or refused (nothing saved); `not_asked`:
+ * the answer ended before the workflow was whole, and nothing was saved.
+ */
+export type WorkflowBuildApproval = "waiting" | "approved" | "declined" | "not_asked";
+
+/** What the build made (`WORKFLOW_DRAFT`). */
 export type WorkflowBuildDraft = {
   workflowId: string;
   name: string;
@@ -413,12 +433,23 @@ export type WorkflowBuildDraft = {
   summary: string;
   /** `stopped`: a hard limit ended the build; the draft is kept as it was. */
   status: "done" | "finished_with_issues" | "stopped";
-  /** A workflow the user already saved (opened after their approval): changed, not published. */
+  /** A workflow the user already saved, changed by this build. */
   existing?: boolean;
+  /**
+   * These four come together. All absent: an answer from before the one
+   * approval, whose draft was left for the user to review, save or discard.
+   */
+  approval?: WorkflowBuildApproval;
+  /** It runs now as it was approved. */
+  live?: boolean;
+  /** When its schedule runs next (ISO, UTC); null without one. */
+  nextRun?: string | null;
+  /** What only the user can give before it can go live, one sentence each. */
+  needs?: string[];
 };
 
 /**
- * One `/workflow` build in an answer (plan 50 §3.8): ONE card, not a stream of
+ * One workflow build in an answer (plan 50 §3.8): ONE card, not a stream of
  * turns. Opened at the first `WORKFLOW_BUILD` of its `buildId` and updated in
  * place by the rest — the last stage and progress, every log line in order,
  * the last graph seen — then given its draft by `WORKFLOW_DRAFT`, when the
@@ -436,6 +467,8 @@ export type WorkflowBuildBlock = {
   draft: WorkflowBuildDraft | null;
   /** The build changes a workflow the user already saved (`WORKFLOW_BUILD.existing`). */
   existing?: boolean;
+  /** The steps the agent tested on their own, by id, each with its newest test. */
+  tests?: Record<string, WorkflowStepTestStatus>;
 };
 
 /** Where a Deep research run is (plan 06, `RESEARCH_PROGRESS.stage`). */
@@ -550,6 +583,7 @@ export type TimelineBlock =
   | AgentMessageBlock
   | AgentTalkBlock
   | StartedConversationBlock
+  | ScheduleBlock
   | UserInterjectionBlock
   | WorkflowBuildBlock
   | ResearchBlock

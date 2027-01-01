@@ -1,6 +1,6 @@
 # Workflow builder eval
 
-Measures how well `workflow-builder-v1` (the `/workflow` command, plan 50 §3.8) turns a request into a draft. 40 requests in `cases/*.yaml`, 5 per category: simple schedules, fetch → LLM → tool, routers, loops, approvals, agent steps, MCP tools, and under-specified requests that must ask.
+Measures how well an ordinary agent (Omni, asked with `/workflow`) turns a request into a draft. 40 requests in `cases/*.yaml`, 5 per category: simple schedules, fetch → LLM → tool, routers, loops, approvals, agent steps, MCP tools, and under-specified requests that must ask.
 
 **Cost.** Runs only on the owner's go-ahead: about 40 builds (plus 40 judge calls with `--judge`) on the owner's provider key. Never in CI.
 
@@ -26,10 +26,10 @@ Output goes in `--out`, by default `results/<UTC time>/` (git-ignored):
 | Variable | Needed | Value |
 | --- | --- | --- |
 | `WORKFLOW_EVAL_DATABASE_URL` | always | Postgres DSN allowed to `CREATE DATABASE`. A throwaway database is created and then dropped (`--keep-db` keeps it, `--use-dsn-database` uses the DSN's own database). |
-| `WORKFLOW_EVAL_MODEL` | real run | The builder's model, e.g. `anthropic:claude-sonnet-4-6` (or `--model`). |
+| `WORKFLOW_EVAL_MODEL` | real run | The agent's model, e.g. `anthropic:claude-sonnet-4-6` (or `--model`). |
 | `WORKFLOW_EVAL_PROVIDER_CREDENTIALS` | real run | The `X-Provider-Credentials` JSON, e.g. `{"anthropic": "<key>"}`. Held as a secret, never printed or written. |
 | `WORKFLOW_EVAL_PROVIDER_OPTIONS` / `_ENDPOINTS` | optional | The `X-Provider-Options` / `X-Provider-Endpoints` JSON. |
-| `WORKFLOW_EVAL_JUDGE=1`, `WORKFLOW_EVAL_JUDGE_MODEL` | optional | Turns on the LLM judge (same as `--judge`), and picks its model (default: the builder's). |
+| `WORKFLOW_EVAL_JUDGE=1`, `WORKFLOW_EVAL_JUDGE_MODEL` | optional | Turns on the LLM judge (same as `--judge`), and picks its model (default: the agent's). |
 | `RUN_WORKFLOW_BUILDER_EVAL=1` | pytest only | Un-skips `test_workflow_builder_eval_gated.py`. |
 
 A throwaway Postgres for the run: `docker run -d --name mx_wb_eval_pg -p 15511:5432 -e POSTGRES_PASSWORD=pg postgres:16`. Remove it afterwards with `docker rm -f mx_wb_eval_pg`.
@@ -65,7 +65,7 @@ Useful flags:
 
 As pytest: `RUN_WORKFLOW_BUILDER_EVAL=1 pytest tests/agents/evals -q`. Set the same variables first; `WORKFLOW_EVAL_OUT` keeps the results folder.
 
-**Dry run (free).** `--dry-run` replaces the model with a scripted one (`fake_model.py`), for the cases that have a script. It needs only the database. It proves the harness works from end to end (real tools, `ask_user` pause and resume, store, grader). It says nothing about the builder's quality.
+**Dry run (free).** `--dry-run` replaces the model with a scripted one (`fake_model.py`), for the cases that have a script. It needs only the database. It proves the harness works from end to end (real tools, `ask_user` pause and resume, store, grader). It says nothing about the agent's quality.
 
 ## Files
 

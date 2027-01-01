@@ -20,7 +20,7 @@ export const LOAD_TOOLS = "load_tools";
 /** One service or built-in group the agent looked at. */
 export type FoundSource = { id: string; name: string; tools: number; origin: McpToolOrigin | null };
 
-const GROUPS = ["conversations", "canvas", "charts", "skills", "notify"] as const;
+const GROUPS = ["conversations", "canvas", "charts", "skills", "notify", "automations"] as const;
 const groupName = (id: string, title: string): string => {
   const known = GROUPS.find((group) => group === id);
   return known ? i18n.t(`chat:onDemand.group.${known}`) : title;

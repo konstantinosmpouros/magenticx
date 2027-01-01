@@ -13,13 +13,13 @@ export type CommandRef = { name: string };
 
 /**
  * An agent-kind command's mode in the composer (plan 50 §3.8, the shared
- * pattern: `/workflow`, `/research`, and `/plan` later). While it is on,
+ * pattern: `/research` and `/deep-research`). While it is on,
  * a chip right of the composer's "+" names the agent that answers the next
  * message; its ✕ (or Backspace in an empty composer) calls `onExit`, and the
  * next message goes to the agent the composer had before.
  */
 export type ComposerAgentMode = {
-  /** The command that turned the mode on (`workflow`). */
+  /** The command that turned the mode on (`research`). */
   command: string;
   /**
    * The agent that answers while the mode is on — null while the mode is
@@ -27,7 +27,7 @@ export type ComposerAgentMode = {
    * the next send runs the command on the conversation's agent).
    */
   agentId: string | null;
-  /** The agent's name on the chip ("Workflow builder"). */
+  /** The name on the chip ("Deep research"). */
   label: string;
   icon: LucideIcon;
   /** The composer's placeholder while the mode is on (else "Message <label>..."). */
@@ -36,13 +36,13 @@ export type ComposerAgentMode = {
 };
 
 /**
- * A mode the composer's "+" menu switches on and off (Deep research, the
- * Workflow builder): one state with the chip, so the menu's check and the
+ * A mode the composer's "+" menu switches on and off (Research, Deep
+ * research): one state with the chip, so the menu's check and the
  * chip's ✕ always agree. The row is drawn from it, and its availability read
  * from the catalog row of `command`.
  */
 export type ComposerModeToggle = {
-  /** The agent command the mode runs (`workflow`, `research`): the row's id and its catalog row. */
+  /** The agent command the mode runs (`research`): the row's id and its catalog row. */
   command: string;
   icon: LucideIcon;
   /** The row's label and accessible name. */

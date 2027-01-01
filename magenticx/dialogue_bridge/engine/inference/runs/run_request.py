@@ -25,6 +25,7 @@ from engine.agents.mcp_access import ask_first_tool_keys, default_ask_first
 from engine.agents.mcp_servers import filter_tool_config, installed_server_ids
 from engine.agents.model_availability import RunModels
 from engine.agents.trial_drafts import TrialAgent, TrialDraft, overlay_approvals, overlay_tools
+from engine.automation.workflow_builds import workflow_build_context
 # The module, not the name: it loads the run manager, which loads this module.
 import engine.conversations.nested as nested
 from engine.conversations.manage import may_manage_conversations
@@ -259,10 +260,10 @@ async def build_request_config(
     # value the agent re-reads before every step — written now, so it
     # matches the run that is working.
     approval_mode = await run_mode(db, conversation, run.scheduled_task_id)
-    # Plan 50 R10: a hidden (command) agent's run gets the owner's
-    # agents and models, and the result its answer continues.
-    agent_command = await command_agent_context(
-        db, str(user_id), agent, messages=conversation.messages, user_message_id=run.parent_message_id
+    # Plan 50 R10: a hidden (command) agent's run gets the command it
+    # answers and the result its answer continues.
+    agent_command = command_agent_context(
+        agent, messages=conversation.messages, user_message_id=run.parent_message_id
     )
     allowed_tools = list(conversation.allowed_tools or [])
     await live_policy.publish(str(run.conversation_id), approval_mode,
@@ -289,6 +290,8 @@ async def build_request_config(
             **({"manage_conversations": True} if may_manage_conversations(run, conversation, agent) else {}),
             # The agent may send its user's phones a notification while it works.
             **({"notify_user": True} if may_notify_user(conversation, agent) else {}),
+            # The agent may build workflows, and the draft this turn continues.
+            **workflow_build_context(run, conversation, agent),
             # Which tool calls ask first (plan 39); the agent prefers
             # the live value in Redis, this is its fallback.
             "approval_mode": approval_mode,

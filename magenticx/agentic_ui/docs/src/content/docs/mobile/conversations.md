@@ -27,7 +27,7 @@ The **+** button opens a panel:
 | --- | --- |
 | **Photos**, **Camera**, **Files** | Up to 5 files, 25 MB in total |
 | **Research**, **Deep research** | Writes a report with sources. See [Research](/docs/guide/research). |
-| **Workflow** | Builds a workflow from your description. You open and publish it on a computer. |
+| **Workflow** | Builds a workflow from your description, and asks you before it turns it on. You open and change it on a computer. |
 | **Commands** | Ready-made requests, such as a summary or a translation |
 | **Connectors** | Turns a connected service on or off, for all your agents |
 | **Thinking** | How long the agent thinks before it answers |

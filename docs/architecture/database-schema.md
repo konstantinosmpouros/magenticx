@@ -439,7 +439,7 @@ service. An agent therefore lives in two places on purpose.
 | `icon` | `String` | No | — | Icon identifier resolved by the UI |
 | `version` | `String` | Yes | `NULL` | Semver string; nullable for legacy agents |
 | `type` | `String` | No | `'langgraph agent'` | `"deep agent"` / `"langgraph agent"` / `"openai agent"` — lets the UI show only features a kind supports (e.g. per-agent skills) |
-| `hidden` | `Boolean` | No | `false` | Migration `0081` (plan 50 R10): synced from the manifest's `hidden`. A hidden platform agent (the Workflow builder) is never listed by `GET /v1/agents`, never becomes `conversations.agent_id`, and runs only through its agent command (`/workflow`) or a reply to one of its answers |
+| `hidden` | `Boolean` | No | `false` | Migration `0081` (plan 50 R10): synced from the manifest's `hidden`. A hidden platform agent (Deep Research) is never listed by `GET /v1/agents`, never becomes `conversations.agent_id`, and runs only through its agent commands (`/research`, `/deep-research`) or a reply to one of its answers |
 | `is_active` | `Boolean` | No | `true` | Inactive agents are hidden from the picker. **Also the delete tombstone** for authored agents: delete is soft because `conversations.agent_id` cascades |
 | `created_at` | `DateTime` | No | `func.now()` | — |
 | `updated_at` | `DateTime` | No | `func.now()` | `onupdate=func.now()` |

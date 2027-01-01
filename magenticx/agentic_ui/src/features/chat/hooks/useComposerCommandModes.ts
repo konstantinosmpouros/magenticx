@@ -6,18 +6,16 @@ import type {
   AgentCommandModeArgs,
 } from "@/features/chat/hooks/useAgentCommandMode";
 import { useResearchMode } from "@/features/chat/hooks/useResearchMode";
-import { useWorkflowBuilder, type WorkflowBuilderMode } from "@/features/chat/hooks/useWorkflowBuilder";
 import type { CommandRef, ComposerAgentMode, ComposerModeToggle } from "@/shared/lib/types";
 
 type ComposerCommandModes = {
-  workflowBuilder: WorkflowBuilderMode;
   research: AgentCommandMode;
   deepResearch: AgentCommandMode;
-  /** What the research cards read of the conversation: both research modes' turns. */
+  /** What the research cards read of the conversation: both modes' turns. */
   researchContext: AgentCommandContextValue;
   /** The chip of the mode that is on, or null (at most one is on). */
   composerMode: ComposerAgentMode | null;
-  /** The "+" menu's mode rows, in menu order (Research, Deep research, then Workflow). */
+  /** The "+" menu's mode rows, in menu order (Research, then Deep research). */
   toggles: ComposerModeToggle[];
   /** The hidden agent a send without a command follows up, or null. */
   followUpAgentId: string | null;
@@ -25,32 +23,20 @@ type ComposerCommandModes = {
   command: CommandRef | null;
 };
 
-type ModeKey = "workflow" | "research" | "deep";
-
 /**
- * Every agent-command mode of the composer (plan 06): the Workflow builder,
- * Research and Deep research, **one at a time** — switching one on from the
- * "+" menu leaves the others. Their chip, rows, follow-up agent and armed
- * command collapse into what the composer and the send need. The two research
- * modes run the same agent; each follows up the answers of its own mode.
+ * The agent-command modes of the composer (plan 06): Research and Deep
+ * research, **one at a time** — switching one on from the "+" menu leaves the
+ * other. Their chip, rows, follow-up agent and armed command collapse into what
+ * the composer and the send need. Both run the same agent; each follows up the
+ * answers of its own mode.
  */
 export function useComposerCommandModes(args: AgentCommandModeArgs): ComposerCommandModes {
-  // Each mode leaves the others when it turns on; refs, since each is made after the others.
-  const leaveRef = useRef<Record<ModeKey, () => void>>({
-    workflow: () => undefined,
-    research: () => undefined,
-    deep: () => undefined,
-  });
-  const leaveOthers = (keep: ModeKey) => () => {
-    for (const key of Object.keys(leaveRef.current) as ModeKey[]) if (key !== keep) leaveRef.current[key]();
-  };
-  const onWorkflowOn = useRef(leaveOthers("workflow")).current;
-  const onResearchOn = useRef(leaveOthers("research")).current;
-  const onDeepOn = useRef(leaveOthers("deep")).current;
-  const workflowBuilder = useWorkflowBuilder({ ...args, onTurnOn: onWorkflowOn });
+  // Each mode leaves the other when it turns on; a ref, since the second is made after the first.
+  const leaveDeep = useRef<() => void>(() => undefined);
+  const onResearchOn = useRef(() => leaveDeep.current()).current;
   const research = useResearchMode("research", { ...args, onTurnOn: onResearchOn });
-  const deepResearch = useResearchMode("deep", { ...args, onTurnOn: onDeepOn });
-  leaveRef.current = { workflow: workflowBuilder.leave, research: research.leave, deep: deepResearch.leave };
+  const deepResearch = useResearchMode("deep", { ...args, onTurnOn: research.leave });
+  leaveDeep.current = deepResearch.leave;
   // A research card is a turn of one mode or the other.
   const researchContext = useMemo<AgentCommandContextValue>(
     () => ({
@@ -61,14 +47,12 @@ export function useComposerCommandModes(args: AgentCommandModeArgs): ComposerCom
     [research.context, deepResearch.context],
   );
   return {
-    workflowBuilder,
     research,
     deepResearch,
     researchContext,
-    composerMode: workflowBuilder.composerMode ?? research.composerMode ?? deepResearch.composerMode,
-    toggles: [research.toggle, deepResearch.toggle, workflowBuilder.toggle],
-    followUpAgentId:
-      workflowBuilder.target?.agentId ?? research.target?.agentId ?? deepResearch.target?.agentId ?? null,
-    command: workflowBuilder.command ?? research.command ?? deepResearch.command,
+    composerMode: research.composerMode ?? deepResearch.composerMode,
+    toggles: [research.toggle, deepResearch.toggle],
+    followUpAgentId: research.target?.agentId ?? deepResearch.target?.agentId ?? null,
+    command: research.command ?? deepResearch.command,
   };
 }

@@ -410,7 +410,7 @@ async def _with_user_defaults(
     """The slots with the user's own default model where it stands in for the agent's.
 
     That is every slot of a platform agent when the default is a Claude model,
-    and always a slot that declares none (the Workflow builder's, plan 50 D4).
+    and always a slot that declares none (Deep research's, plan 50 D4).
     A helper follows the sub-agent above it when the user chose that one's model.
     A slot changed here is marked ``filled``: the agents service does not know
     its model, so a run must send it (:func:`run_overrides`).

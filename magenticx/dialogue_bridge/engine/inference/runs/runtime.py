@@ -241,6 +241,10 @@ class InferenceRunRuntime:
         # SUBAGENT_EVENT) while each /resume resolves exactly one interrupt —
         # a counter drifts upward and the run never finalises.
         self.pending_interrupt_ids: list[str] = []
+        # Since when the run waits for its user's answer (None: it works), and
+        # how long it waited before. Monotonic clock.
+        self._waiting_since: float | None = None
+        self._waited = 0.0
         # By interrupt id, the tool its approval offers to allow for the chat
         # (None: it offers none). Kept after the answer, for a repeated request.
         self.chat_allow_offers: dict[str, str | None] = {}
@@ -479,6 +483,20 @@ class InferenceRunRuntime:
             "title": str(value.get("title") or "")[:120],
             "summary": None,
         })
+
+    def begin_wait(self) -> None:
+        """From here the run only waits for its user."""
+        self._waiting_since = time.monotonic()
+
+    def end_wait(self) -> None:
+        """The answer came: it works again."""
+        waited, _ = self.waits()
+        self._waited, self._waiting_since = waited, None
+
+    def waits(self) -> tuple[float, float]:
+        """Seconds it has waited for its user: in all, and in the wait it is in now (0: none)."""
+        now = 0.0 if self._waiting_since is None else time.monotonic() - self._waiting_since
+        return self._waited + now, now
 
     def resolve_interrupt(self, interrupt_id: Any) -> None:
         token = str(interrupt_id) if interrupt_id is not None else None

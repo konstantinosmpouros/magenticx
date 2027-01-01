@@ -351,9 +351,9 @@ export type WorkflowBuilderPageProps = {
    * template's spec. Ignored when editing; absent = the empty canvas.
    */
   seedSpec?: WorkflowSpec | null;
-  /** Opened from a Workflow builder draft tile in a chat (`?from=chat`, plan 50 R10). */
+  /** Opened from an agent's draft tile in a chat (`?from=chat`, plan 50 R10). */
   fromChat?: boolean;
-  /** Back to the chat a Workflow builder draft came from (null: not known — the chat list). */
+  /** Back to the chat an agent's draft came from (null: not known — the chat list). */
   onBackToChat?: (conversationId: string | null) => void;
 };
 

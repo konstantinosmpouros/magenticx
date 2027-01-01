@@ -92,16 +92,10 @@ from schema import (
 from utils.validators import validate_userId
 from engine.account.user_secrets import UserSecretsError
 from engine.automation import workflow_header_secrets as header_secrets
-from engine.agents import model_availability
 from engine.agents.mcp_access import build_bundle
 from engine.conversations.groups import forget_workflow
-from engine.automation.workflow_agents import agent_issues, resolve_agent_steps
-from engine.automation.workflow_triggers import (
-    delete_workflow_trigger,
-    publish_invalid,
-    publish_issues,
-    sync_workflow_trigger,
-)
+from engine.automation.workflow_publish import draft_at, masked, migrated, publish_draft, store_literals
+from engine.automation.workflow_triggers import delete_workflow_trigger
 from engine.automation.workflow_runs.queries import (
     attach_last_runs,
     get_run_detail,
@@ -122,7 +116,6 @@ from engine.automation.workflow_schedules import (
     attach_schedules,
     delete_workflow_schedule,
     set_schedule_paused,
-    sync_workflow_schedule,
 )
 from engine.automation.workflows import (
     create_workflow,
@@ -139,13 +132,11 @@ from engine.automation.workflows import (
     list_workflow_versions,
     list_pins,
     list_workflows,
-    publish_workflow,
     put_pin,
     reset_workflow_draft,
     restore_workflow_version,
     save_workflow_draft,
     set_workflow_notify,
-    stale_draft_detail,
     validate_workflow_spec,
 )
 
@@ -165,43 +156,6 @@ SnapshotId = Path(
 )
 
 _RUN_NOT_FOUND = "Workflow run not found."
-
-
-async def _store_literals(db: AsyncSession, user_id: str, workflow_id: str, spec: Any) -> tuple[Any, list[Any]]:
-    """Move a spec's literal secret header values into the store and commit, so
-    the spec written upstream next never refers to a value that is not stored."""
-    try:
-        clean, moved = await header_secrets.migrate_draft(db, user_id=user_id, workflow_id=workflow_id, spec=spec)
-        if moved:
-            await db.commit()
-    except UserSecretsError as exc:
-        await db.rollback()
-        raise exc.to_http() from exc
-    return clean, moved
-
-
-def _masked(workflow: WorkflowOut) -> WorkflowOut:
-    """The workflow as answered: a legacy literal left in the live spec masked."""
-    if workflow.spec is None:
-        return workflow
-    return workflow.model_copy(update={"spec": header_secrets.mask_spec(workflow.spec)})
-
-
-async def _migrated(db: AsyncSession, user_id: str, workflow: WorkflowOut) -> WorkflowOut:
-    """``workflow`` with any legacy literal secret header value of its draft
-    moved to the store (the draft re-saved at its revision), so the UI never
-    receives a value. A draft changed meanwhile (409) is answered masked and
-    migrated on its next save."""
-    if not header_secrets.literal_secrets(workflow.draft):
-        return _masked(workflow)
-    clean, _ = await _store_literals(db, user_id, workflow.id, workflow.draft)
-    try:
-        saved = await save_workflow_draft(user_id, workflow.id, clean, workflow.draftRev)
-    except HTTPException as exc:
-        if exc.status_code != status.HTTP_409_CONFLICT:
-            raise
-        return _masked(workflow.model_copy(update={"draft": header_secrets.mask_spec(workflow.draft)}))
-    return _masked(workflow.model_copy(update={"draft": clean, "draftRev": saved.draftRev, "updatedAt": saved.updatedAt}))
 
 
 # ---------------------------------------------------------------------------
@@ -259,9 +213,8 @@ async def list_my_workflows(
     """The caller's workflows, each with its ``schedule`` and its ``lastRun``
     (the newest run of any trigger) — one batched query each, whatever the count.
 
-    Drafts are listed too: an unsaved one the Workflow builder made
-    (``origin: agent``, ``status: draft``, ``sourceConversationId``) for the
-    Automations page's draft rows, and every row says ``unpublishedChanges``.
+    Every row says ``unpublishedChanges``. What an agent is still building in a
+    chat, or its user denied, is not one of them.
     The upstream list is always the session user's own."""
     set_context(user_id=user_id)
     workflows = await attach_schedules(db, current_user.id, await list_workflows(current_user.id))
@@ -288,7 +241,7 @@ async def create_my_workflow(
     workflow = await create_workflow(current_user.id, spec, payload.origin)
     logger.info("workflow_created", "Workflow created", workflow_id=workflow.id, origin=payload.origin)
     if literals:
-        clean, _ = await _store_literals(db, current_user.id, workflow.id, payload.spec)
+        clean, _ = await store_literals(db, current_user.id, workflow.id, payload.spec)
         saved = await save_workflow_draft(current_user.id, workflow.id, clean, workflow.draftRev)
         workflow = workflow.model_copy(update={"draft": clean, "draftRev": saved.draftRev, "updatedAt": saved.updatedAt})
     return workflow
@@ -308,7 +261,7 @@ async def get_my_workflow(
     store first (the draft is re-saved, so ``draftRev`` moves): no value is
     ever answered."""
     set_context(user_id=user_id)
-    workflow = await _migrated(db, current_user.id, await get_workflow(current_user.id, workflow_id))
+    workflow = await migrated(db, current_user.id, await get_workflow(current_user.id, workflow_id))
     workflows = await attach_schedules(db, current_user.id, [workflow])
     return (await attach_last_runs(db, current_user.id, workflows))[0]
 
@@ -331,7 +284,7 @@ async def save_my_workflow_draft(
     no stored value is an error issue (plan 50 §9).
     """
     set_context(user_id=user_id)
-    spec, moved = await _store_literals(db, current_user.id, workflow_id, payload.spec)
+    spec, moved = await store_literals(db, current_user.id, workflow_id, payload.spec)
     saved = await save_workflow_draft(current_user.id, workflow_id, spec, payload.draftRev)
     extra = header_secrets.migration_issues(moved) + await header_secrets.missing_issues(
         db, user_id=current_user.id, workflow_id=workflow_id, spec=spec)
@@ -355,51 +308,13 @@ async def publish_my_workflow(
     """Publish the draft at ``draftRev`` as the live version, then re-sync the
     schedule from the live spec — the only place a schedule changes.
 
-    The draft is read first so its models can be checked against the user's
-    active providers (plan 47), its agent steps against the agents the user
-    may use, and its ``trigger.workflow`` against the user's other workflows
-    (no loop, at most ``WORKFLOW_TRIGGER_MAX_DEPENDENTS`` per source; plan 50
-    R9) and its secret header references against the secrets store (plan 50
-    §9; a legacy literal is moved there first) — 422 ``publish_invalid`` with
-    the nodes' paths. The agents service
-    then publishes it only if it is still at ``draftRev`` — exactly the draft
-    that was checked. 409 ``stale_draft`` / 422 ``publish_invalid`` (with
-    every issue) otherwise. The schedule and the workflow trigger are then
-    re-synced from the live spec.
+    What is checked, and the 409 ``stale_draft`` / 422 ``publish_invalid`` (with
+    every issue) it refuses with: :mod:`engine.automation.workflow_publish`.
     """
     set_context(user_id=user_id)
-    current = await get_workflow(current_user.id, workflow_id)
-    if current.draftRev != payload.draftRev:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=stale_draft_detail(current.draftRev))
-    draft_rev = payload.draftRev
-    if header_secrets.literal_secrets(current.draft):
-        # A legacy literal secret header value: moved before anything is published.
-        current = await _migrated(db, current_user.id, current)
-        if header_secrets.literal_secrets(current.draft):
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=stale_draft_detail(current.draftRev))
-        draft_rev = current.draftRev
-    await model_availability.check_workflow_models(db, current_user.id, current.draft)
-    agents = await resolve_agent_steps(db, current_user.id, current.draft)
-    errors = agent_issues(current.draft, agents.missing)
-    errors += await publish_issues(db, current_user.id, workflow_id, current.draft)
-    errors += await header_secrets.missing_issues(db, user_id=current_user.id, workflow_id=workflow_id,
-                                                  spec=current.draft)
-    if errors:
-        raise publish_invalid(errors)
-    workflow = await publish_workflow(current_user.id, workflow_id, draft_rev)
-    logger.info("workflow_published", "Workflow published", workflow_id=workflow_id,
-                live_version_no=workflow.liveVersionNo)
-    await sync_workflow_trigger(db, current_user.id, workflow)
-    workflow = await sync_workflow_schedule(db, current_user.id, workflow)
-    try:
-        await header_secrets.prune(db, user_id=current_user.id, workflow_id=workflow_id,
-                                   keep=[workflow.draft, workflow.spec])
-        await db.commit()
-    except UserSecretsError:
-        await db.rollback()  # left for the next Publish; nothing refers to them
-        logger.warning("workflow_header_secrets_prune_failed", "Unused secret header values not deleted",
-                       workflow_id=workflow_id)
-    return _masked((await attach_last_runs(db, current_user.id, [workflow]))[0])
+    current = await draft_at(db, current_user.id, workflow_id, payload.draftRev)
+    workflow = await publish_draft(db, current_user.id, current)
+    return (await attach_last_runs(db, current_user.id, [workflow]))[0]
 
 
 @router.post("/{user_id}/{workflow_id}/draft/reset", response_model=WorkflowOut, status_code=status.HTTP_200_OK)
@@ -418,7 +333,7 @@ async def reset_my_workflow_draft(
     ``nothing_live`` for a workflow never published. Nothing live changes, so
     the schedule and trigger are left alone."""
     set_context(user_id=user_id)
-    workflow = await _migrated(
+    workflow = await migrated(
         db, current_user.id, await reset_workflow_draft(current_user.id, workflow_id, payload.draftRev))
     logger.info("workflow_draft_reset", "Workflow draft changes discarded",
                 workflow_id=workflow_id, draft_rev=workflow.draftRev)
@@ -450,7 +365,7 @@ async def keep_my_workflow(
     __: None = Depends(workflow_mutate_rate_limit),
     db: AsyncSession = Depends(get_db),
 ) -> WorkflowOut:
-    """Keep a workflow the Workflow builder agent drafted (plan 50 R10): its
+    """Keep a workflow an agent drafted in a chat (plan 50 R10): its
     status becomes active, so the list and sidebar show it. Nothing is
     published; the draft keeps its revision. Idempotent for a kept workflow;
     404 for a workflow that is not the caller's."""
@@ -643,7 +558,7 @@ async def restore_my_workflow_version(
     Publish, so the schedule is left alone. The answer is the workflow as the
     GET returns it."""
     set_context(user_id=user_id)
-    workflow = await _migrated(db, current_user.id, await restore_workflow_version(current_user.id, workflow_id, version_no))
+    workflow = await migrated(db, current_user.id, await restore_workflow_version(current_user.id, workflow_id, version_no))
     logger.info(
         "workflow_version_restored", "Workflow version copied into the draft",
         workflow_id=workflow_id, restored_from=version_no, draft_rev=workflow.draftRev,

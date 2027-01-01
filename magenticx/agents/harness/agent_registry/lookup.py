@@ -1,7 +1,7 @@
 """Agent lookup for code that ``utils.agents`` itself loads (a seam that breaks an import cycle).
 
-``utils.agents`` builds the registry by importing the agent packages, and an
-agent may need the workflow engine (the Workflow builder does, plan 50 R10),
+``utils.agents`` builds the registry by importing the agent packages, and
+every deep agent needs the workflow engine (its tools build workflows),
 whose ``agent`` step and the async task runner in turn look agents up. They
 look them up here instead of importing ``utils.agents``: it installs its two
 lookups when it loads (:func:`install`), and calling one before that fails

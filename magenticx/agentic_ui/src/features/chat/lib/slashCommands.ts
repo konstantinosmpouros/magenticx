@@ -20,7 +20,7 @@ const isClientAction = (name: string): name is ClientAction =>
 
 /**
  * A command whose turn another agent answers (plan 50 R10, `kind: "agent"`):
- * `/workflow` → the Workflow builder. In the composer it behaves exactly like
+ * `/research` → Deep research. In the composer it behaves exactly like
  * a prompt command — it stays in the text and travels as `message.command`.
  */
 const isAgentCommand = (command: SlashCommand): boolean => command.kind === "agent";

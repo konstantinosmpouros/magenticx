@@ -13,7 +13,7 @@ An agent can do only what its tools allow. You choose them for each agent, on it
 
 Every agent has the [built-in tools](/docs/reference/built-in-tools): working with files, planning, memory, charts and documents, questions to you, and calling its helpers. You do not switch them on. In **Approvals** you can make them ask first.
 
-Every agent can also open the four **built-in skills**, for Word, Excel, PowerPoint and PDF files.
+Every agent can also open the five **built-in skills**, for Word, Excel, PowerPoint and PDF files and for workflows.
 
 ## Choose its connectors' tools
 

@@ -114,7 +114,7 @@ A Python 3.12 script, without internet.
 
 - It reads its data from `/conversation/input/input.json`.
 - It gives its result by printing JSON, or by writing `result.json`.
-- Placeholders do not work inside the script. Put them in the inputs of the step.
+- Placeholders do not work inside the script. Put them in the inputs of the step, up to 64 KB in all.
 
 ```python
 import json

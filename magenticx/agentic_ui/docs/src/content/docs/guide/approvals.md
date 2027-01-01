@@ -18,7 +18,7 @@ The mode is set per conversation, next to the agent picker under the message box
 | **Always ask** | Every tool. |
 | **Ask before changes** | Edits, running code, and tools from servers and services you added. |
 | **Ask for selected tools** | Only the tools you chose for that agent, and running code. |
-| **Autopilot** | Nothing, not even code. Connectors still ask before they send, share or delete. |
+| **Autopilot** | Nothing, not even code. Connectors still ask before they send, share or delete, and an agent asks before it turns on a workflow it built, or tests a step that sends something. |
 
 A new conversation starts with the mode you used last. If you change the mode while the agent works, it counts from its next step.
 
@@ -41,10 +41,12 @@ A new conversation starts with the mode you used last. If you change the mode wh
 | Use a tool of a connector | Asks | Asks | If selected | Runs |
 | Read in Gmail, Google Drive, Google Calendar, GitHub or Outlook | Asks | Runs | If selected | Runs |
 | Send, share or delete there | Asks | Asks | Asks | Asks |
+| Save a workflow and turn it on, or change one | Asks | Asks | Asks | Asks |
+| Test a step of it that sends or changes something | Asks | Asks | Asks | Asks |
 
 In Gmail, Google Drive, Google Calendar and Outlook, the card names the email, file or event that the agent wants to change, so you can see which one it is before you allow it.
 
-Some things never ask, because they change nothing: writing a plan, asking you a question, drawing a chart, and showing you a document.
+Some things never ask, because they change nothing: writing a plan, asking you a question, drawing a chart, showing you a document, and putting together a workflow before it asks you to turn it on.
 
 :::caution[Before you choose Autopilot]
 The agent then acts without waiting, and some actions cannot be undone. Text that an agent reads, such as a web page or an email, can contain instructions meant to mislead it. Use Autopilot only for work where a wrong step does no harm.
@@ -60,7 +62,7 @@ When a tool needs your approval, the agent stops and shows what it wants to do: 
 
 What you deny does not run. The agent goes on without it, and often tries another way.
 
-A request waits for as long as you need. There are three exceptions: a scheduled run stops after 10 minutes, a research closes after 30 minutes without an answer, and a workflow fails after 24 hours.
+A request waits for as long as you need. There are three exceptions: a scheduled run stops after 12 hours or when its next run is due, a research closes after 30 minutes without an answer, and a workflow fails after 24 hours.
 
 ### Allow a tool for the whole chat
 
@@ -68,7 +70,7 @@ A request waits for as long as you need. There are three exceptions: a scheduled
 
 To take it back, open the approvals button under the message box. Under **Allowed in this chat**, choose the cross next to the tool. It asks again from the agent's next step.
 
-You do not see this button for actions that always ask, such as sending an email or deleting a file in a connector.
+You do not see this button for actions that always ask, such as sending an email, deleting a file in a connector, making a schedule, or turning on a workflow.
 
 ## Choose the tools that ask
 
@@ -80,7 +82,7 @@ When an agent runs code, it runs in a closed box made for that moment, apart fro
 
 ## Schedules and workflows
 
-When you make a [schedule](/docs/guide/schedules), you choose what its agent may do while you are away. In a [workflow](/docs/guide/workflows) you can add an approval as a step of its own, and the workflow waits there for your answer.
+When you make a [schedule](/docs/guide/schedules), you choose what its agent may do while you are away. When an agent makes, changes or deletes a schedule for you, it asks first in every mode, Autopilot too. In a [workflow](/docs/guide/workflows) you can add an approval as a step of its own, and the workflow waits there for your answer.
 
 ## On your phone
 

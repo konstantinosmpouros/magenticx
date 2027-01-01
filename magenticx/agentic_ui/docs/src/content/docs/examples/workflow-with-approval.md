@@ -93,5 +93,5 @@ To let it run by itself, put a **Schedule** in the place of the manual trigger. 
 | What you see | Why |
 | --- | --- |
 | "Fix this to publish" | A step is not complete. Choose the message to go there. |
-| The LLM step fails | The page is too long. Put a **Code** step between, that keeps the first part. |
+| The LLM step fails | The page is longer than the 20,000 characters of a prompt. Take the placeholder out and add the page under **Data from earlier steps**, up to 64 KB. For a longer one, choose another page. |
 | A placeholder is marked | The step it names has another title, or does not come before this one. |

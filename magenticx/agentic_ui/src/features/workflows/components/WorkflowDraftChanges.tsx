@@ -1,6 +1,6 @@
 /**
  * What the draft changed since the live version — the user's own edits and
- * the Workflow builder agent's alike (the draft does not record who made
+ * an agent's alike (the draft does not record who made
  * each one; the version history says who published each version). One view
  * for every place that shows it: the chat build card's details, the builder
  * header's "Changes" (the History panel's top section) and the History panel.

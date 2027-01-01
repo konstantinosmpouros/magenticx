@@ -8,7 +8,8 @@ Agents tab is not where their presence is decided either.
 
 That is why a builtin's approval is configurable and its enablement never is —
 with one exception: the **UX tools** (``ask_user``, ``present_artifact``, the live page tools,
-``write_todos``, ``render_chart``, ``notify_user`` and the canvas tools) never ask, in any mode:
+``write_todos``, ``render_chart``, ``notify_user``, the canvas tools and those that write a
+workflow's draft) never ask, in any mode:
 they only help the person follow the run, and ``ask_user`` *is* the human step,
 so an approval in front of it would ask twice.
 
@@ -27,6 +28,8 @@ from enum import Enum
 from typing import Any
 
 from harness.tools.on_demand.names import DISCOVER_TOOLS_NAME, LOAD_TOOLS_NAME, USE_TOOL_NAME
+from harness.tools.schedules.names import LIST_TOOL_NAME as LIST_SCHEDULES_TOOL_NAME, SCHEDULE_TOOL_NAMES
+from harness.tools.workflow_builder.names import ASKING_TOOL_NAMES, WORKFLOW_TOOL_NAMES
 
 
 class Availability(str, Enum):
@@ -72,6 +75,9 @@ class BuiltinTool:
     hitl_default: bool = False
     #: Approval cannot be turned off by anyone. Enforced last in the merge.
     locked: bool = False
+    #: Asks in every approval mode, Autopilot included, and only for a yes or a
+    #: no: it can neither be edited nor allowed for the chat (``approval_policy``).
+    guarded: bool = False
     availability: Availability = Availability.ALWAYS
     category: ToolCategory = ToolCategory.READ
     #: Shown in the agent builder and on an agent's page. False for the
@@ -204,6 +210,22 @@ BUILTIN_TOOLS: tuple[BuiltinTool, ...] = (
     # set up in it, with the conversation tools' gate. Both only read.
     BuiltinTool("user_guide", "App"),
     BuiltinTool("user_setup", "App", availability=Availability.CONVERSATION),
+    # Building a workflow (``harness.tools.workflow_builder``): only in a chat with
+    # the user, where the bridge says so. Only two do something beyond the build:
+    # the one that saves it and puts it live, and the test of a step that changes
+    # something outside. They ask in every mode.
+    *(BuiltinTool(name, "Automations", availability=Availability.CONVERSATION, category=ToolCategory.UX)
+      if name not in ASKING_TOOL_NAMES else
+      BuiltinTool(name, "Automations", hitl_default=True, locked=True, guarded=True,
+                  availability=Availability.CONVERSATION, category=ToolCategory.CHANGE)
+      for name in WORKFLOW_TOOL_NAMES),
+    # The user's schedules: a schedule acts for them, on their money, when nobody
+    # is looking, so making, changing and deleting one asks in every mode.
+    *(BuiltinTool(name, "Automations", hitl_default=True, locked=True, guarded=True,
+                  availability=Availability.CONVERSATION, category=ToolCategory.CHANGE)
+      if name != LIST_SCHEDULES_TOOL_NAME else
+      BuiltinTool(name, "Automations", availability=Availability.CONVERSATION)
+      for name in SCHEDULE_TOOL_NAMES),
     # How an agent reaches the tools it does not see (plan 59): its connectors'
     # and the built-in groups'. They change nothing themselves, and the tool a
     # call is for is what the approval modes decide on.
@@ -228,10 +250,10 @@ def locked_gates() -> dict[str, bool]:
 #: Tools only the main agent has: only it talks to the person, so only it asks
 #: them a question (sub-agents are built without ``ask_user``,
 #: ``deep_agent.tools.without_ask_user``), acts on their conversations or
-#: notifies them (a background task's context never says it may).
+#: schedules, builds their workflows or notifies them (a background task's context never says it may).
 MAIN_ONLY_TOOLS: frozenset[str] = frozenset(
     {"ask_user", "start_conversation", "list_conversations", "rename_conversations", "pin_conversations",
-     "archive_conversations", "user_setup", "notify_user"}
+     "archive_conversations", "user_setup", "notify_user", *WORKFLOW_TOOL_NAMES, *SCHEDULE_TOOL_NAMES}
 )
 
 

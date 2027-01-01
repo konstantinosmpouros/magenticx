@@ -7,6 +7,7 @@ platform owns, and wires the approval modes (plan 39 A) and the per-call gates
 every build — main agent or background task — puts in front of them.
 """
 from collections.abc import Mapping, Sequence
+from functools import cached_property
 from typing import Any, Optional
 
 from core.logging import get_logger
@@ -22,6 +23,9 @@ from harness.tools.gates import resolve_interrupt_on, strip_reserved_names, trus
 from harness.tools.look_back import build_look_back_tool
 from harness.tools.on_demand.catalogue import ToolCatalogue
 from harness.tools.registry import NativeToolContext, build_auto_attach_tools
+from harness.tools.workflow_builder import tool as _workflow_tools  # noqa: F401 - registers the group Automations
+from harness.tools.workflow_builder.reviews import workflow_reviewers
+from harness.tools.workflow_builder.session import WorkflowBuilds, workflow_builds_for
 
 logger = get_logger(__name__)
 
@@ -63,6 +67,9 @@ class ToolsMixin:
     has_canvas_documents: bool = False
     _comment_writes: Optional[CommentWriteBudget] = None
 
+    # Every tool of the run's open connectors, the ones this agent does not have
+    # included: a workflow's step may use any of the user's.
+    _live_tools: Sequence[Any] = ()
 
     def _builtin_tools(self) -> list[Any]:
         """Built-in tools every deep agent gets regardless of the client's MCP
@@ -104,6 +111,7 @@ class ToolsMixin:
         * ``notify_user`` (a notification on the user's phone) needs
           ``notify_user`` in the context, which the bridge sends for a chat
           and for a schedule's run.
+        * the workflow tools need a run that may build (``workflow_builds``).
         """
         ctx = self.context or {}
         user_id = ctx.get("user_id")
@@ -131,6 +139,7 @@ class ToolsMixin:
                 comment_writes=self.comment_writes,
                 manage_conversations=ctx.get("manage_conversations") is True,
                 notify_user=ctx.get("notify_user") is True,
+                workflow_builds=self.workflow_builds,
             )
         )
 
@@ -152,6 +161,16 @@ class ToolsMixin:
         if self._comment_writes is None:
             self._comment_writes = CommentWriteBudget()
         return self._comment_writes
+
+
+    @cached_property
+    def workflow_builds(self) -> WorkflowBuilds | None:
+        """This answer's workflow builds, or None where the run may not build: shared by
+        the tools, the middleware that ends them and what their approvals show."""
+        return workflow_builds_for(
+            self.context or {}, interactive=self.interactive, async_task_id=self.async_task_id,
+            live_tools=lambda: self._live_tools,
+        )
 
 
     async def _probe_canvas_documents(self) -> bool:
@@ -182,6 +201,11 @@ class ToolsMixin:
     # ---------------------------------------------------------------------
     # Tool management
     # ---------------------------------------------------------------------
+    def attach_tools(self, live_tools: Sequence[Any]) -> None:
+        """Attach this agent's share of the live MCP tools, and keep the whole list for the workflows it builds."""
+        self._live_tools = list(live_tools)
+        super().attach_tools(self._live_tools)
+
     def _apply_live_tools(self, tools: Sequence[Any]) -> None:
         """Attach live MCP tools, minus any whose name a prebuilt tool owns."""
         super()._apply_live_tools(strip_reserved_names(tools, agent_slug=self.name))
@@ -217,6 +241,7 @@ class ToolsMixin:
             legacy_gated=legacy,
             context=self.context,
             approvals=self.tool_config.approvals,
+            reviewers=workflow_reviewers(self.workflow_builds) if self.workflow_builds else None,
         )
         stack.append(ApprovalModeMiddleware(policy, conversation_id=self.context.get("conversation_id")))
         # Every name the legacy map gates too, so a run without a mode stops for

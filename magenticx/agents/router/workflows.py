@@ -17,9 +17,10 @@ runs use; ``POST …/draft/reset`` discards the draft's unpublished changes
 version's spec, and restore — which copies a version into the draft (not
 live until Publish).
 
-Agent drafts (plan 50 R10): the Workflow builder agent's draft is a row with
+Agent drafts (plan 50 R10): a workflow an agent builds in a chat is a row with
 ``origin='agent'``, ``status='draft'``, hidden from the list. ``POST …/save``
-keeps it (``status`` active, listed; nothing published); ``POST …/discard``
+keeps it (``status`` active, listed; nothing published), and so does
+publishing it, which is what the user's approval in the chat does; ``POST …/discard``
 deletes an unsaved, never-published agent or template draft (409
 ``not_discardable`` for anything else). Unkept agent drafts are swept after
 30 days.
@@ -237,7 +238,7 @@ async def list_owner_workflows(
     offset: int = Query(default=0, ge=0, le=10_000),
 ) -> list[WorkflowSummary]:
     """One page of the owner's workflows, most recently changed first: drafts
-    included (an unsaved agent draft too), each with ``unpublished_changes``."""
+    included, but for what an agent is still building, each with ``unpublished_changes``."""
     return [WorkflowSummary(**row) for row in await list_workflows(owner_user_id, limit=limit, offset=offset)]
 
 
@@ -420,14 +421,14 @@ async def restore_owner_workflow_version(
 async def create_owner_test_snapshot(
     payload: WorkflowTestSnapshotCreate, owner_user_id: str = OwnerId, workflow_id: str = WorkflowId
 ):
-    """Copy the current draft into an immutable snapshot a test run executes.
+    """Copy the current draft (or the given ``spec``) into an immutable snapshot a test run executes.
 
     422 ``{code: "draft_invalid", message, errors}`` when the draft does not
     validate; the workflow's snapshots older than 14 days that ``keep_ids``
     does not name are pruned.
     """
     try:
-        return WorkflowTestSnapshotOut(**await create_test_snapshot(owner_user_id, workflow_id, payload.keep_ids))
+        return WorkflowTestSnapshotOut(**await create_test_snapshot(owner_user_id, workflow_id, payload.keep_ids, payload.spec))
     except WorkflowNotFound as exc:
         raise _not_found() from exc
     except DraftNotRunnable as exc:

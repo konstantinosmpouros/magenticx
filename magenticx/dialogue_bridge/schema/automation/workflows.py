@@ -33,7 +33,7 @@ _UUID_PATTERN = r"^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[
 MAX_PIN_BYTES = 64 * 1024
 
 
-def _json_size(value: Any) -> int:
+def json_size(value: Any) -> int:
     """Serialised size in bytes — what the agents service and the DB will hold."""
     return len(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
 
@@ -55,7 +55,7 @@ class WorkflowWrite(BaseModel):
     @field_validator("spec", mode="after")
     @classmethod
     def _bound_spec(cls, value: dict[str, Any]) -> dict[str, Any]:
-        if _json_size(value) > settings.workflows.max_spec_bytes:
+        if json_size(value) > settings.workflows.max_spec_bytes:
             raise ValueError("The workflow is too large.")
         return value
 
@@ -332,7 +332,7 @@ class WorkflowRunStart(BaseModel):
     @field_validator("inputs", mode="after")
     @classmethod
     def _bound_inputs(cls, value: dict[str, Any]) -> dict[str, Any]:
-        if _json_size(value) > settings.workflows.max_input_bytes:
+        if json_size(value) > settings.workflows.max_input_bytes:
             raise ValueError("The run inputs are too large.")
         return value
 
@@ -475,7 +475,7 @@ class WorkflowPinWrite(BaseModel):
     @field_validator("output", mode="after")
     @classmethod
     def _bound_output(cls, value: Any) -> Any:
-        if _json_size(value) > MAX_PIN_BYTES:
+        if json_size(value) > MAX_PIN_BYTES:
             raise ValueError("The pinned output is too large (64 KiB at most).")
         return value
 

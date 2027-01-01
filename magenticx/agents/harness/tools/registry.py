@@ -62,6 +62,18 @@ from harness.tools.memory_search import build_memory_search_tool
 from harness.tools.notify_user import NOTIFY_USER_TOOL_NAME, build_notify_user_tool
 from harness.tools.present_artifact import build_present_artifact_tool
 from harness.tools.remember import build_remember_tool
+from harness.tools.schedules.names import (
+    CREATE_TOOL_NAME as CREATE_SCHEDULE_TOOL_NAME,
+    DELETE_TOOL_NAME as DELETE_SCHEDULE_TOOL_NAME,
+    LIST_TOOL_NAME as LIST_SCHEDULES_TOOL_NAME,
+    UPDATE_TOOL_NAME as UPDATE_SCHEDULE_TOOL_NAME,
+)
+from harness.tools.schedules.tool import (
+    build_create_schedule_tool,
+    build_delete_schedule_tool,
+    build_list_schedules_tool,
+    build_update_schedule_tool,
+)
 from harness.tools.user_guide import USER_GUIDE_TOOL_NAME, build_user_guide_tool
 from harness.tools.user_setup import USER_SETUP_TOOL_NAME, build_user_setup_tool
 from harness.tools.view_image import build_view_image_tool
@@ -102,12 +114,12 @@ class NativeToolContext:
     # agent instance owns it (one per run), so every context it builds — the
     # builtins and any `{native: …}` reference — counts against the same cap.
     comment_writes: Optional[CommentWriteBudget] = None
-    # The Workflow builder's build session (plan 50 R10), or None. Only that
-    # agent sets it, so the builder's tools (``harness.tools.workflow_builder``,
-    # which registers them) exist for no other run.
-    workflow_build: Any = None
+    # This answer's workflow builds (``harness.tools.workflow_builder.session.WorkflowBuilds``),
+    # or None where the run may not build. Untyped: that package registers its tools itself,
+    # because the workflow engine it needs reads this registry.
+    workflow_builds: Any = None
     # The bridge lets this run's agent start conversations and tidy the user's
-    # (plan 57): a chat with them, not private, not a trial. It checks again on
+    # (plan 57), see what they have set up and keep their schedules: a chat with them, not private, not a trial. It checks again on
     # every call.
     manage_conversations: bool = False
     # The bridge lets this run's agent notify its user's phone: a chat with them
@@ -206,10 +218,18 @@ def register_native_tool(defn: NativeToolDef) -> NativeToolDef:
 #                            background task too (its own thread's history); a read.
 #   user_guide             → always, where the image has the guide; a read.
 #   user_setup             → the conversation tools' gate; a read.
+#   list_schedules, create_schedule, update_schedule, delete_schedule
+#                          → the conversation tools' gate; all but the list ask,
+#                            in every mode.
 #   notify_user            → attached where the bridge says so (``notify_user``:
 #                            a chat or a scheduled run) and the run is not a
 #                            background task; never asks (the bridge allows 3
 #                            for each answer, and only the user's own phone rings).
+#   build_workflow and the seven beside it (``harness.tools.workflow_builder``)
+#                          → attached where the bridge says so (``build_workflows``:
+#                            a chat with the user) and the run is not a background
+#                            task; ``workflow_finish`` asks in every mode, and so does
+#                            ``workflow_test_step`` for a step that changes something outside.
 
 register_native_tool(
     NativeToolDef(
@@ -466,6 +486,24 @@ register_native_tool(
         builder=lambda ctx: build_user_setup_tool(ctx.conversation_caller) if ctx.conversation_caller else None,
     )
 )
+
+# The user's schedules, through the same gate and caller.
+for _name, _description, _build in (
+    (LIST_SCHEDULES_TOOL_NAME, "See the user's schedules and when each runs next. Read only.", build_list_schedules_tool),
+    (CREATE_SCHEDULE_TOOL_NAME, "Make an agent do something by itself, at a time or again and again. Asks in every mode.",
+     build_create_schedule_tool),
+    (UPDATE_SCHEDULE_TOOL_NAME, "Change, pause or resume one of the user's schedules. Asks in every mode.",
+     build_update_schedule_tool),
+    (DELETE_SCHEDULE_TOOL_NAME, "Delete some of the user's schedules. Asks in every mode.", build_delete_schedule_tool),
+):
+    register_native_tool(
+        NativeToolDef(
+            name=_name,
+            description=_description,
+            auto_attach=True,
+            builder=lambda ctx, build=_build: build(ctx.conversation_caller) if ctx.conversation_caller else None,
+        )
+    )
 
 # A notification on the user's own phone. Not HITL-gated: it reaches nobody else,
 # the bridge limits it, and in a scheduled run nobody is there to approve it.

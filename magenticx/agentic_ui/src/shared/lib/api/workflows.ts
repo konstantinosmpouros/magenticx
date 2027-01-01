@@ -166,7 +166,7 @@ export async function discardWorkflowChanges(userId: string, workflowId: string,
 }
 
 /**
- * Save a draft the Workflow builder made in a chat (plan 50 R10): it becomes
+ * Save a draft an agent made in a chat (plan 50 R10): it becomes
  * a normal draft (`status: "active"`), listed in the Workflows area and the
  * sidebar. Nothing is published. Idempotent.
  */
@@ -180,7 +180,7 @@ export async function saveAgentWorkflow(userId: string, workflowId: string): Pro
 }
 
 /**
- * Discard an unsaved draft the Workflow builder made (plan 50 R10): it, its
+ * Discard an unsaved draft an agent made (plan 50 R10): it, its
  * test runs, schedule and trigger are gone (204). 409 `not_discardable` for a
  * saved or published workflow (those are deleted instead); 404 when gone.
  */

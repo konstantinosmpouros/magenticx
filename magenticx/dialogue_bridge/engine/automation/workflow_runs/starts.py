@@ -170,8 +170,14 @@ async def start_workflow_test_run(
     start_at: str | None = None,
     stop_at: str | None = None,
     fork_from_run_id: str | None = None,
+    spec: dict[str, Any] | None = None,
+    first_leg: dict[str, Any] | None = None,
 ) -> WorkflowRunTable:
     """Create a ``queued`` **test** run of the current draft; the caller launches it.
+
+    An agent tests the workflow as it has built it so far: its ``spec`` instead
+    of the stored draft, and its own ``first_leg`` (what feeds the step) instead of
+    the workflow's newest runs. The launch must be given the same ``first_leg``.
 
     1. Database reads first (the run "Run from here" forks — the user's, of
        this workflow, finished — the caps, the snapshots still referenced),
@@ -217,11 +223,12 @@ async def start_workflow_test_run(
         created_at=now,
         updated_at=now,
     )
-    first_leg = await _first_leg_test_fields(db, run, source)
+    if first_leg is None:
+        first_leg = await _first_leg_test_fields(db, run, source)
     # Give the connection back: nothing is held while the agents service works.
     await db.commit()
 
-    snapshot = await create_test_snapshot(user_id, workflow_id, keep_ids)
+    snapshot = await create_test_snapshot(user_id, workflow_id, keep_ids, spec=spec)
     run.test_snapshot_id = snapshot.id
     run.workflow_name = str(snapshot.spec.get("name") or "Untitled workflow")[:200]
     if await _require_spec_providers(db, user_id, snapshot.spec):

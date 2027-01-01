@@ -78,6 +78,17 @@ export function scheduleNextLine(task: Pick<ScheduledTask, "status" | "nextRunAt
   return i18n.t("automations:schedule.nextOn", { day: dayOf(task.nextRunAt, now), time });
 }
 
+/** When it ends, by itself: "after 10 runs", "on 3 Mar 2027", or whichever comes first; null when it has no end. */
+export function scheduleEnd({ maxRuns, expiresAt, timezone }: Partial<Pick<ScheduledTask, "maxRuns" | "expiresAt" | "timezone">>): string | null {
+  const runs = maxRuns ? i18n.t("automations:schedule.ends.after", { count: maxRuns }) : null;
+  const day = expiresAt
+    ? i18n.t("automations:schedule.ends.on", {
+        day: formatDate(expiresAt, { dateStyle: "medium", timeZone: timezone ?? undefined }),
+      })
+    : null;
+  return runs && day ? i18n.t("automations:schedule.ends.both", { runs, day }) : (runs ?? day);
+}
+
 /** When a run started: "Today, 08:00", "Yesterday, 16:42", "Tue 29 Dec, 08:00". */
 export function scheduleRunWhen(startedAt: Date, now: Date): string {
   const time = timeOf(startedAt);
@@ -203,28 +214,5 @@ export function workflowRowMeta(workflow: Workflow, now: Date): AutomationMetaPa
     });
   if (workflow.liveVersionNo !== null)
     parts.push({ text: i18n.t("automations:row.version", { version: workflow.liveVersionNo }) });
-  return parts;
-}
-
-/**
- * A draft row's chip (plan 50): an unsaved Workflow builder draft runs on no
- * schedule and by no hand, so it says so in place of a run status.
- */
-export const draftStatus = (): AutomationRowStatus => ({
-  label: i18n.t("automations:status.draft"),
-  tone: "neutral",
-});
-
-/** A draft row's meta line: where it came from, then its last edit. */
-export function workflowDraftMeta(workflow: Workflow, now: Date): AutomationMetaPart[] {
-  const parts: AutomationMetaPart[] = [
-    {
-      text: i18n.t(workflow.sourceConversationId ? "automations:row.madeInChat" : "automations:row.madeByBuilder"),
-    },
-  ];
-  if (workflow.updatedAt)
-    parts.push({
-      text: i18n.t("automations:row.updated", { when: formatRelative(parseMaybeUtc(workflow.updatedAt), now) }),
-    });
   return parts;
 }

@@ -21,6 +21,7 @@ import type {
   ResearchBlock,
   LivePageBlock,
   RunTimeline,
+  ScheduleBlock,
   StartedConversationBlock,
   ToolDraft,
 } from "@/shared/lib/types";
@@ -30,6 +31,7 @@ import { ContentBlockView } from "./Content";
 import { CoTBlock } from "./CoTBlock";
 import { SubagentTreeCard } from "./SubagentTreeCard";
 import { AgentMessageRow, AgentTalkRow } from "./AgentTalk";
+import { ScheduleCard } from "./ScheduleCard";
 import { StartedConversationRow } from "./StartedConversationRow";
 import { TaskRefBlockView } from "./TaskRefBlockView";
 import { TaskSettledMarker } from "./TaskSettledMarker";
@@ -69,7 +71,7 @@ export type BlockRenderContext = {
   ms?: number | null;
   /** Set on the run's last work when it did not complete. */
   ended?: "cancelled" | "failed";
-  /** The whole run: still going, or how it ended (a Workflow builder card reads it). */
+  /** The whole run: still going, or how it ended (a workflow card reads it). */
   runStatus?: "live" | TimelineTerminalStatus;
   /** What is being written beside a thinking block's own steps, in words (`draftsTitle`). */
   doingNow?: string | null;
@@ -116,9 +118,9 @@ export const BLOCK_REGISTRY: Record<
     />
   ),
   chart: (block) => <LazyChartCard block={block as ChartBlock} />,
-  // The Workflow builder's one card per build (plan 50 R10): live, then its draft tile.
+  // One card per workflow build (plan 50 R10): live, then its draft tile.
   workflow_build: (block, ctx) => (
-    <WorkflowBuildCard block={block as WorkflowBuildBlock} run={ctx.runStatus} messageId={ctx.message?.id} />
+    <WorkflowBuildCard block={block as WorkflowBuildBlock} run={ctx.runStatus} />
   ),
   // Deep research's one card per answer (plan 06): live, then its report tile.
   research: (block, ctx) => (
@@ -182,6 +184,7 @@ export const BLOCK_REGISTRY: Record<
   agent_message: (block, ctx) => <AgentMessageRow block={block as AgentMessageBlock} ownerTaskId={ctx.ownerTaskId} />,
   agent_talk: (block, ctx) => <AgentTalkRow tool={(block as AgentTalkBlock).tool} ownerTaskId={ctx.ownerTaskId} />,
   started_conversation: (block) => <StartedConversationRow tool={(block as StartedConversationBlock).tool} />,
+  schedule: (block) => <ScheduleCard tool={(block as ScheduleBlock).tool} />,
   // The message that made a finished task go on: from the agent that started it.
   task_input: (block, ctx) => (
     <AgentMessageRow

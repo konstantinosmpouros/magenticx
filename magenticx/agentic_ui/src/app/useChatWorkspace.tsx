@@ -74,6 +74,8 @@ import { mergeChangedConversations, rereadSidebar, sameTools, useLiveSidebar, us
 import { useTaskBusySidebar } from "@/features/chat/hooks/useTaskBusySidebar";
 import { useConversationSources } from "@/features/chat/hooks/useConversationSources";
 import { useComposerCommandModes } from "@/features/chat/hooks/useComposerCommandModes";
+import { useApprovedWorkflows } from "@/features/chat/hooks/useApprovedWorkflows";
+import { useWorkflowBuildTurns } from "@/features/chat/hooks/useWorkflowBuildTurns";
 import { WorkflowBuildsContext } from "@/features/chat/lib/workflowBuildContext";
 import { ResearchRunsContext } from "@/features/chat/lib/researchContext";
 import { composeDraftOf } from "@/features/chat/lib/composeDraft";
@@ -924,20 +926,25 @@ export function useChatWorkspace({
   const voiceStopRef = useRef<() => void>(() => undefined);
   const sendVoiceTurn = useCallback((text: string) => voiceSendRef.current(text), []);
 
-  // The agent-command modes in this conversation (plan 50 R10, plan 06 P0):
-  // the Workflow builder and Deep research, one at a time — each card's turn
+  // The workflows built here, and the agent-command modes (plan 50 R10, plan
+  // 06 P0): Research and Deep research, one at a time — each card's turn
   // state, and the mode — while the command's answer is the last message, a
   // send without a command follows it up on its agent. Stop on a card is
   // the composer's Stop (built further down; reached through the voice ref).
   const stopActiveRun = useCallback(() => voiceStopRef.current(), []);
-  const commandModes = useComposerCommandModes({
+  const conversationTurns = {
     userId,
-    conversationId: currentConversation?.id ?? null,
     messages: activeMessages,
     liveTimeline: activeConversationRun?.timeline ?? null,
     liveMessageId: activeConversationRun?.assistantMessageId ?? null,
     busy: isCurrentConversationBusy,
     onStop: stopActiveRun,
+  };
+  const workflowBuilds = useWorkflowBuildTurns(conversationTurns);
+  useApprovedWorkflows(conversationTurns.liveTimeline, workflows.refresh);
+  const commandModes = useComposerCommandModes({
+    ...conversationTurns,
+    conversationId: currentConversation?.id ?? null,
   });
   const stopVoiceRun = useCallback(() => voiceStopRef.current(), []);
   const { voiceSession, handleVoiceMode } = useChatVoiceMode({
@@ -1364,7 +1371,7 @@ export function useChatWorkspace({
     currentMessage: getCurrentMessage,
     pendingCommand: composer.pendingCommand,
     followUpAgentId: commandModes.followUpAgentId,
-    // A mode armed from the "+" menu sends this message as its command (`/workflow`, `/research`).
+    // A mode armed from the "+" menu sends this message as its command (`/research`).
     modeCommand: commandModes.command,
     effort: agentEffort.choice,
     // While a run streams, a send is queued rather than blocked (plan 41) — so
@@ -1775,7 +1782,7 @@ export function useChatWorkspace({
     }
 
     return (
-      <WorkflowBuildsContext.Provider value={commandModes.workflowBuilder.context}>
+      <WorkflowBuildsContext.Provider value={workflowBuilds}>
       <ResearchRunsContext.Provider value={commandModes.researchContext}>
       <ChatBody
         messages={activeMessages}

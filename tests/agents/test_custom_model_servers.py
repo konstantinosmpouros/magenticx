@@ -290,12 +290,12 @@ async def test_a_task_with_a_bad_endpoint_gets_no_keys(agents_service, monkeypat
 
 
 def test_a_saved_custom_model_is_the_bridge_s_to_vouch_for():
-    user_agents = importlib.import_module("harness.abstractions.user_agents")
+    offered = importlib.import_module("harness.models.offered")
     credentials = importlib.import_module("harness.models.credentials")
     # A save carries no endpoints: the bridge already checked the server is the user's.
-    assert user_agents.is_offered_model(f"{CUSTOM}:qwen")
+    assert offered.is_offered_model(f"{CUSTOM}:qwen")
     # A call that carries it judges by its facts: no window known, not usable.
     with credentials.credentials_bound(_credentials({"qwen": {}})):
-        assert not user_agents.is_offered_model(f"{CUSTOM}:qwen")
+        assert not offered.is_offered_model(f"{CUSTOM}:qwen")
     with credentials.credentials_bound(_credentials({"qwen": {"context_window": 4096}})):
-        assert user_agents.is_offered_model(f"{CUSTOM}:qwen")
+        assert offered.is_offered_model(f"{CUSTOM}:qwen")

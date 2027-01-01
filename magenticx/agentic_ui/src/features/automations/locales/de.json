@@ -38,7 +38,6 @@
     "deleteScheduleFailed": "Zeitplan konnte nicht gelöscht werden",
     "startWorkflowFailed": "Workflow konnte nicht gestartet werden",
     "deleteWorkflowFailed": "Workflow konnte nicht gelöscht werden",
-    "deleteDraftFailed": "Entwurf konnte nicht gelöscht werden",
     "runFailed": "Ausführung konnte nicht gestartet werden",
     "runBusy": "Die letzte Ausführung läuft noch, oder ihr Chat ist beschäftigt."
   },
@@ -56,12 +55,6 @@
       "body": "<name>{{name}}</name> und sein Ausführungsverlauf werden gelöscht; eine laufende Ausführung wird zuerst abgebrochen.",
       "fallbackName": "Dieser Workflow",
       "confirm": "Workflow löschen"
-    },
-    "deleteDraft": {
-      "title": "Diesen Entwurf löschen?",
-      "body": "<name>{{name}}</name> und seine Testausführungen werden gelöscht. Der Chat, aus dem er stammt, bleibt erhalten.",
-      "fallbackName": "Dieser Entwurf",
-      "confirm": "Entwurf löschen"
     }
   },
   "filters": {
@@ -102,8 +95,7 @@
     "schedulesTitle": "Noch keine Zeitpläne",
     "schedulesDescription": "Starte leer mit Neuer Zeitplan oder wähle unten eine Vorlage.",
     "workflowsTitle": "Noch keine Workflows",
-    "workflowsDescription": "Baue mit Neuer Workflow einen Ablauf aus Agents und Tools, dann führe ihn aus oder plane ihn ein.",
-    "draftsOnlyDescription": "Öffne einen Entwurf, um ihn zu prüfen, oder erstelle einen mit Neuer Workflow."
+    "workflowsDescription": "Baue mit Neuer Workflow einen Ablauf aus Agents und Tools, dann führe ihn aus oder plane ihn ein."
   },
   "row": {
     "more": "Mehr für {{name}}",
@@ -121,9 +113,7 @@
     "schedulePaused": "{{schedule}}, pausiert",
     "scheduleFinished": "{{schedule}}, beendet",
     "updated": "Aktualisiert {{when}}",
-    "version": "v{{version}}",
-    "madeInChat": "In einem Chat erstellt",
-    "madeByBuilder": "Vom Workflow-Builder erstellt"
+    "version": "v{{version}}"
   },
   "status": {
     "running": "Läuft",
@@ -136,7 +126,6 @@
     "cancelled": "Abgebrochen",
     "notRun": "Nicht ausgeführt",
     "notLive": "Noch nicht live",
-    "draft": "Entwurf · nicht live",
     "skipped": "Übersprungen"
   },
   "runStrip": {
@@ -157,8 +146,6 @@
     "openLatestResult": "Neuestes Ergebnis öffnen",
     "resume": "Fortsetzen",
     "pause": "Pausieren",
-    "openChat": "Chat öffnen",
-    "deleteDraft": "Entwurf löschen",
     "run": "Ausführen",
     "testRun": "Testlauf",
     "editInBuilder": "Im Builder bearbeiten",
@@ -178,8 +165,6 @@
   "workflows": {
     "noMatch": "Keine passenden Workflows.",
     "clearSearch": "Suche leeren",
-    "drafts": "Entwürfe",
-    "draftsHint": "Vom Workflow-Builder erstellt. Nichts läuft, bis du speicherst und veröffentlichst.",
     "yours": "Deine Workflows"
   },
   "templates": {
@@ -264,7 +249,9 @@
       "approval": "Wähle, wann eine Ausführung zuerst nachfragt."
     },
     "notifyMe": "Benachrichtige mich",
-    "notifyMeHint": "Wenn eine Ausführung endet oder auf dich wartet, auf deinem Handy"
+    "notifyMeHint": "Wenn eine Ausführung endet oder auf dich wartet, auf deinem Handy",
+    "removeEnd": "Ende entfernen",
+    "endRemoved": "Kein Ende"
   },
   "timing": {
     "repeat": {
@@ -301,6 +288,7 @@
     "errors": {
       "interval": "Das kürzeste Intervall ist 5 Minuten.",
       "cron": "Gib einen Cron-Ausdruck ein.",
+      "cronTooOften": "Höchstens alle 5 Minuten möglich.",
       "timezone": "Unbekannte Zeitzone — wähle eine aus der Liste.",
       "runAtMissing": "Wähle Datum und Uhrzeit.",
       "runAtPast": "Wähle ein Datum und eine Uhrzeit in der Zukunft."
@@ -324,6 +312,13 @@
     "nextToday": "Nächste Ausführung heute um {{time}}",
     "nextTomorrow": "Nächste Ausführung morgen um {{time}}",
     "nextOn": "Nächste Ausführung {{day}} um {{time}}",
+    "ends": {
+      "line": "Endet {{end}}",
+      "on": "am {{day}}",
+      "after_one": "nach {{count}} Ausführung",
+      "after_other": "nach {{count}} Ausführungen",
+      "both": "{{runs}} oder {{day}}"
+    },
     "today": "Heute, {{time}}",
     "yesterday": "Gestern, {{time}}",
     "onDay": "{{day}}, {{time}}",

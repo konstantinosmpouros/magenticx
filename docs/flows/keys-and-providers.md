@@ -134,9 +134,9 @@ While the user's Anthropic is **active**, everything that has no model of the us
 
 | What | How it gets the default |
 | --- | --- |
-| A platform agent's slots (Omni and its sub-agents, Deep research, Workflow builder) | `slots_with_overrides` replaces each slot's `defaultSpec` with the Claude model; the run sends it in `model_overrides` (`run_overrides`), since the agents service only knows its own defaults (`OMNI_*`). Without Anthropic those stand, and an inactive one blocks as before |
+| A platform agent's slots (Omni and its sub-agents, Deep research) | `slots_with_overrides` replaces each slot's `defaultSpec` with the Claude model; the run sends it in `model_overrides` (`run_overrides`), since the agents service only knows its own defaults (`OMNI_*`). Without Anthropic those stand, and an inactive one blocks as before |
 | A new custom agent, blank or from a template | The builder preselects the picker's `default` |
-| A workflow LLM step: a new one, a starter template's, or one the Workflow builder adds without a model | The picker's `default` is written into the step's `config.model` |
+| A workflow LLM step: a new one, a starter template's, or one an agent adds without a model | The picker's `default` is written into the step's `config.model` |
 
 The user's own choice per slot always wins, and a sub-agent's helpers follow the choice made for it. Saved custom agents and saved workflow steps keep the model they were saved with: turning Anthropic on changes none of them.
 

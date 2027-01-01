@@ -1,9 +1,9 @@
 /**
  * An agent command's turns in a conversation (plan 50 §3.8.1, generalised by
  * plan 06 P0) — the pure rules, no React, shared by every agent-kind command
- * (`/workflow` → the Workflow builder, `/research` → Deep research).
+ * (`/research` and `/deep-research` → Deep research).
  *
- * The command runs ONE turn on its hidden agent; that answer carries a card
+ * The command runs ONE turn on its hidden agent; that answer may carry a card
  * (folded from the agent's card events). While that answer is the last message
  * of the branch on screen, the chat is in the command's **mode**: a message
  * without a command goes to the same agent, under its answer, and continues
@@ -22,25 +22,16 @@ import type { MessageOut } from "@/shared/lib/types";
 
 /** How one agent command's cards are read by the turn rules. */
 export type AgentCommandSpec<Card> = {
-  /** The command's name (`workflow`, `research`): a user turn carrying it starts a new turn, never a follow-up. */
+  /** The command's name (`research`): a user turn carrying it starts a new turn, never a follow-up. */
   command: string;
-  /** The result a card names (a workflow id, a report path), once it has one. */
+  /** The result a card names (a report path), once it has one. */
   resultOf: (card: Card) => string | null | undefined;
-  /** The result's title on the card (a draft name, a report title), once known. */
+  /** The result's title on the card (a report title), once known. */
   titleOf: (card: Card) => string | null | undefined;
-  /** The chip's name for an answer whose agent name is unknown. */
-  fallbackName: () => string;
-  /** The chip's name for every answer, when the command names its mode rather than its agent (Research, Deep research). */
-  displayName?: () => string;
+  /** The chip's name for every answer: the command's mode, not its agent (Research, Deep research). */
+  displayName: () => string;
   /** Every command that runs the same agent (this one included): a user turn carrying any of them is a new turn. */
-  siblingCommands?: readonly string[];
-  /**
-   * The answer to a user turn that ran the command is the agent's turn even
-   * without a card (Deep research: the questions and the plan before the
-   * research starts write none). Off for the Workflow builder, whose turns are
-   * its cards.
-   */
-  turnWithoutCard?: boolean;
+  siblingCommands: readonly string[];
 };
 
 /** What a command's mode follows up: the agent's answer and its result. */
@@ -51,7 +42,7 @@ export type AgentCommandTarget = {
   agentName: string;
   /** The result's title, once the agent has made one. */
   title: string | null;
-  /** The result it continues (a report path, a workflow id), or null before the agent made one. */
+  /** The result it continues (a report path), or null before the agent made one. */
   resultId: string | null;
 };
 
@@ -87,7 +78,6 @@ function agentTurns<Card>(messages: MessageOut[], cards: (Card | null)[], spec: 
 
 /** Whether the answer at `index` answers a user turn that ran the command, on a known agent. */
 function commandAnswer<Card>(messages: MessageOut[], index: number, spec: AgentCommandSpec<Card>): boolean {
-  if (!spec.turnWithoutCard) return false;
   const user = messages[index - 1];
   return Boolean(messages[index]?.agentId) && user?.sender === "user" && user.command?.name === spec.command;
 }
@@ -109,8 +99,7 @@ function followsUp<Card>(
   const user = messages[index - 1];
   const previous = messages[index - 2];
   if (!answer || answer.sender === "user" || !user || user.sender !== "user") return false;
-  if (user.command?.name === spec.command || (user.command?.name && spec.siblingCommands?.includes(user.command.name)))
-    return false;
+  if (user.command?.name && spec.siblingCommands.includes(user.command.name)) return false;
   if (!previous || !turns[index - 2]) return false;
   if (answer.agentId && previous.agentId) return answer.agentId === previous.agentId;
   const mine = cards[index] ? spec.resultOf(cards[index]!) : null;
@@ -183,7 +172,7 @@ function targetOf<Card>(message: MessageOut, card: Card | null, spec: AgentComma
   return {
     messageId: message.id,
     agentId: message.agentId!,
-    agentName: spec.displayName?.() || message.agentName?.trim() || spec.fallbackName(),
+    agentName: spec.displayName(),
     title: (card && spec.titleOf(card)) || null,
     resultId: (card && spec.resultOf(card)) || null,
   };
@@ -219,7 +208,7 @@ export function agentCommandFollowUpTarget<Card>(
       return targetOf(live, cards[u + 1] ?? null, spec);
     }
     // Another command of the same agent is running (the other research mode): its turn, not this mode's.
-    if (user.command?.name && spec.siblingCommands?.includes(user.command.name)) return null;
+    if (user.command?.name && spec.siblingCommands.includes(user.command.name)) return null;
     const previous = messages[u - 1];
     if (!previous || !turns[u - 1] || !previous.agentId || previous.id === opts.leftFor) return null;
     return targetOf(previous, chainCard(cards, turns, u - 1), spec);

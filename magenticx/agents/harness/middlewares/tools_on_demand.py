@@ -122,6 +122,7 @@ class ToolsOnDemandMiddleware(AgentMiddleware):
             name, args = real_call(call["name"], call["args"])
             if name == call["name"]:
                 continue
+            args = self.catalogue.readable(name, args)
             problems = self.catalogue.problems(name, args) if self._hidden(name) else ["unknown"]
             if problems:
                 logger.info("tool_call_refused", "A call through use_tool does not fit its tool", tool=name,

@@ -6,7 +6,7 @@ import type {
   Agent,
   ApprovalMode,
   ScheduleFormInitial,
-  ScheduledTaskCreatePayload,
+  ScheduleFormPayload,
   TaskTargetMode,
 } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
@@ -16,6 +16,7 @@ import { ToggleSwitch } from "@/shared/ui/surfaces";
 import { ApprovalRadioList } from "@/features/automations/components/automations_parts/ApprovalRadioList";
 import { ScheduleTimingStep } from "@/features/automations/components/automations_parts/ScheduleTimingStep";
 import { useScheduleTiming } from "@/features/automations/hooks/useScheduleTiming";
+import { scheduleEnd } from "@/features/automations/lib/rows";
 import { GHOST_BUTTON, PRIMARY_BUTTON } from "@/features/automations/lib/styles";
 
 type ScheduleFormProps = {
@@ -27,7 +28,7 @@ type ScheduleFormProps = {
   submitting: boolean;
   /** The server's answer to the last submit, shown above the actions. */
   submitError?: string | null;
-  onSubmit: (payload: ScheduledTaskCreatePayload) => void;
+  onSubmit: (payload: ScheduleFormPayload) => void;
   onCancel: () => void;
 };
 
@@ -159,6 +160,9 @@ export default function ScheduleForm({
     return () => window.clearInterval(timer);
   }, []);
   const timing = useScheduleTiming(init, now);
+  // An end is given in the chat; here it is seen, and taken away.
+  const end = init ? scheduleEnd(init) : null;
+  const [endRemoved, setEndRemoved] = React.useState(false);
 
   const errors: Errors = {};
   if (!agentId) errors.agent = t("form.errors.agent");
@@ -189,6 +193,7 @@ export default function ScheduleForm({
       targetMode,
       approvalMode: approvalMode ?? "ask_changes",
       notify,
+      ...(endRemoved ? { clearEnd: true } : {}),
       ...timing.payloadFields(),
     });
   };
@@ -254,6 +259,16 @@ export default function ScheduleForm({
 
         <Step step={2} title={t("form.steps.timing")} state={timingState}>
           <ScheduleTimingStep timing={timing} shown={shownTiming} now={now} />
+          {end ? (
+            <div className="flex items-center justify-between gap-4 text-[13px]" aria-live="polite">
+              <p className="min-w-0 text-foreground">{endRemoved ? t("form.endRemoved") : t("schedule.ends.line", { end })}</p>
+              {endRemoved ? null : (
+                <button type="button" onClick={() => setEndRemoved(true)} className={GHOST_BUTTON}>
+                  {t("form.removeEnd")}
+                </button>
+              )}
+            </div>
+          ) : null}
         </Step>
 
         <Step step={3} title={t("form.steps.results")} state="done">

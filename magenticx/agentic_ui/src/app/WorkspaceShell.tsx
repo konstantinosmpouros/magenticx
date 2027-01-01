@@ -44,7 +44,6 @@ import {
 import { ARTIFACTS_PATH, isArtifactsPath } from "@/features/artifacts/lib/routes";
 import { PLUGINS_PATH, isPluginsPath } from "@/features/plugins/lib/routes";
 import { isWorkflowsPath, workflowIdFromPath, workflowPath } from "@/features/workflows/lib/routes";
-import { savedWorkflows } from "@/features/workflows/lib/drafts";
 
 import ChatView from "@/pages/ChatView";
 import {
@@ -208,9 +207,7 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
   // the shell already polls. Once every lesson is done or skipped it is gone
   // for good: there is no way to bring it back.
   const lessonRunning = useLessonRun((s) => s.run !== null);
-  // The sidebar lists the user's own workflows: an unsaved Workflow builder
-  // draft shows on the Automations page only, until it is saved (plan 50).
-  const sidebarWorkflows = useMemo(() => savedWorkflows(workflows.workflows), [workflows.workflows]);
+  const sidebarWorkflows = workflows.workflows;
   const getStartedSignals = useMemo(
     () => ({
       hasAutomation: automations.items.length > 0 || sidebarWorkflows.length > 0,

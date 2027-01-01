@@ -165,6 +165,12 @@ def test_a_side_effect_without_approval_is_only_a_warning(wf):
     assert not wf.strict.has_errors(issues)
 
 
+def test_a_tool_known_to_only_read_needs_no_approval(wf):
+    raw = _chain({"id": "list", "kind": "tool", "config": {"tool": {"source": "mcp", "name": "gh__list"}, "args": {}}})
+    assert [issue.node_id for issue in wf.strict.validate_strict(raw)[1]] == ["list"]
+    assert wf.strict.validate_strict(raw, {"gh__list"})[1] == []
+
+
 def test_an_approval_before_the_side_effect_silences_the_warning(wf):
     raw = _chain(
         {"id": "ask", "kind": "approval", "config": {"message": "Send it?"}},
@@ -181,3 +187,14 @@ def test_an_approval_before_the_side_effect_silences_the_warning(wf):
 def test_the_base_validator_still_reports_no_warnings(wf):
     spec, issues = wf.validator.validate_spec(_chain(_fetch(method="POST", body={"a": 1})))
     assert spec is not None and issues == []
+
+
+@pytest.mark.parametrize(("cron", "blocked"), [("*/5 * * * *", False), ("*/2 * * * *", True), ("0 8 * * 1", False)])
+def test_a_cron_rule_runs_every_five_minutes_at_most(wf, cron, blocked):
+    spec = _chain(_fetch())
+    spec["nodes"][0] = {"id": "start", "kind": "trigger.schedule",
+                        "config": {"schedule_kind": "cron", "schedule_spec": {"cron_expr": cron}, "timezone": "UTC"}}
+    stored, _ = wf.validator.validate_spec(copy.deepcopy(spec))
+    assert stored is not None  # one that is already live keeps running
+    _, issues = wf.strict.validate_strict(spec)
+    assert any("every 5 minutes at most" in message for message in _messages(issues)) is blocked

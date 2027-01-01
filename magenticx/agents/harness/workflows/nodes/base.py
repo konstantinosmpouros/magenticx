@@ -232,7 +232,7 @@ class WorkflowNode(ABC):
     literal_fields: ClassVar[frozenset[str]] = frozenset()
 
     # What the step's output looks like: the one declaration the catalogue, the
-    # Workflow builder agent and the strict validator read. Keep it beside the
+    # agents that build workflows and the strict validator read. Keep it beside the
     # ``run`` that builds the output.
     #: Every field the output can have, ``name -> JSON Schema`` (``{}`` plus a
     #: description = anything). ``None``: the fields depend on the config, and

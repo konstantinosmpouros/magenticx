@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * The shared agent-command mode (plan 06): `useAgentCommandMode` through its
- * configs (Workflow builder, Research, Deep research) and the composer's
+ * configs (Research, Deep research) and the composer's
  * combiner — arming, following an answer up in the mode it ran in, leaving, one
  * mode at a time — plus the research turn rules and the commands' start-error
  * copy.
@@ -89,34 +89,32 @@ describe("useResearchMode", () => {
 describe("useComposerCommandModes", () => {
   it("keeps one mode on at a time", () => {
     const hook = renderHook((p) => useComposerCommandModes(p), { initialProps: props([]) });
-    expect(hook.result.current.toggles.map((toggle) => toggle.command)).toEqual(["research", "deep-research", "workflow"]);
-    act(() => hook.result.current.toggles[2]!.toggle());
-    expect(hook.result.current.command).toEqual({ name: "workflow" });
+    expect(hook.result.current.toggles.map((toggle) => toggle.command)).toEqual(["research", "deep-research"]);
     act(() => hook.result.current.toggles[0]!.toggle());
     expect(hook.result.current.command).toEqual({ name: "research" });
     act(() => hook.result.current.toggles[1]!.toggle());
     expect(hook.result.current.command).toEqual({ name: "deep-research" });
-    expect(hook.result.current.toggles.map((toggle) => toggle.on)).toEqual([false, true, false]);
+    expect(hook.result.current.toggles.map((toggle) => toggle.on)).toEqual([false, true]);
     expect(hook.result.current.composerMode?.command).toBe("deep-research");
+    act(() => hook.result.current.toggles[0]!.toggle());
+    expect(hook.result.current.toggles.map((toggle) => toggle.on)).toEqual([true, false]);
   });
 
-  it("arming research leaves a Workflow follow-up, and the follow-up agent goes with it", () => {
+  it("has no mode for a workflow: a reply under its card, old or new, goes to the chat's agent", () => {
     const hook = renderHook((p) => useComposerCommandModes(p), { initialProps: props([WF_ASKED, WF_ANSWERED]) });
-    expect(hook.result.current.followUpAgentId).toBe("builder-1");
-    act(() => hook.result.current.toggles[0]!.toggle());
     expect(hook.result.current.followUpAgentId).toBeNull();
-    expect(hook.result.current.command).toEqual({ name: "research" });
-    expect(hook.result.current.toggles.map((toggle) => toggle.on)).toEqual([true, false, false]);
+    expect(hook.result.current.composerMode).toBeNull();
+    expect(hook.result.current.command).toBeNull();
   });
 
   it("follows a research answer up in the mode it ran in", () => {
     const hook = renderHook((p) => useComposerCommandModes(p), { initialProps: props([ASKED, ANSWERED]) });
     expect(hook.result.current.followUpAgentId).toBe("research-1");
     expect(hook.result.current.composerMode).toMatchObject({ command: "research", label: "Research" });
-    expect(hook.result.current.toggles.map((toggle) => toggle.on)).toEqual([true, false, false]);
+    expect(hook.result.current.toggles.map((toggle) => toggle.on)).toEqual([true, false]);
     const deep = renderHook((p) => useComposerCommandModes(p), { initialProps: props([DEEP_ASKED, DEEP_ANSWERED]) });
     expect(deep.result.current.composerMode).toMatchObject({ command: "deep-research", label: "Deep research" });
-    expect(deep.result.current.toggles.map((toggle) => toggle.on)).toEqual([false, true, false]);
+    expect(deep.result.current.toggles.map((toggle) => toggle.on)).toEqual([false, true]);
     expect(deep.result.current.researchContext.turnOf("a1")).toMatchObject({ followUp: false });
   });
 });
@@ -174,7 +172,7 @@ describe("before the research starts (no card yet)", () => {
     expect(hook.result.current.composerMode).toMatchObject({
       command: "deep-research", label: "Deep research", placeholder: "Ask a deep research question...",
     });
-    expect(hook.result.current.toggles.map((toggle) => toggle.on)).toEqual([false, true, false]);
+    expect(hook.result.current.toggles.map((toggle) => toggle.on)).toEqual([false, true]);
   });
 
   it("routes a reply without a card back to the research agent, in the same mode", () => {
@@ -210,11 +208,6 @@ describe("start errors of the agent commands", () => {
       detailObject: { code: "build_rate_limited", retryAfter: 600, command: "deep-research", limit: 5 },
     });
     expect(getInferenceStartErrorCopy(deep, fallback).title).toBe("Research limit reached");
-  });
-
-  it("keeps the Workflow builder's limit copy when the command is not named", () => {
-    const limited = new ApiError("Too many", { status: 429, detailObject: { code: "build_rate_limited", retryAfter: 30 } });
-    expect(getInferenceStartErrorCopy(limited, fallback).title).toBe("Workflow build limit reached");
   });
 
   it("sends a research start without a web search connector to Plugins", () => {

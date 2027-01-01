@@ -31,8 +31,7 @@ const codeOf = (error: ApiErrorLike): string | null =>
 
 /**
  * An agent command's hourly limit (429 `build_rate_limited`, with when to
- * retry), worded for the command it refused: the detail's `command` names it
- * (`research`, `deep-research`); without one it is the Workflow builder's, as before plan 06.
+ * retry). Only the two kinds of research have one.
  */
 function commandLimitCopy(error: ApiErrorLike): StartErrorCopy | null {
   if (error.status !== 429 || codeOf(error) !== "build_rate_limited") return null;
@@ -40,15 +39,9 @@ function commandLimitCopy(error: ApiErrorLike): StartErrorCopy | null {
     typeof error.detailObject?.retryAfter === "number" ? error.detailObject.retryAfter : error.retryAfterSeconds;
   const when = retryAfterPhrase(retryAfter);
   const limit = typeof error.detailObject?.limit === "number" ? error.detailObject.limit : null;
-  if (error.detailObject?.command === "research" || error.detailObject?.command === "deep-research") {
-    return {
-      title: i18n.t("inference:startErrors.researchLimit.title"),
-      description: i18n.t("inference:startErrors.researchLimit.description", { when, count: limit ?? 5 }),
-    };
-  }
   return {
-    title: i18n.t("inference:startErrors.buildLimit.title"),
-    description: i18n.t("inference:startErrors.buildLimit.description", { when }),
+    title: i18n.t("inference:startErrors.researchLimit.title"),
+    description: i18n.t("inference:startErrors.researchLimit.description", { when, count: limit ?? 5 }),
   };
 }
 
@@ -71,8 +64,8 @@ function researchErrorCopy(error: ApiErrorLike): StartErrorCopy | null {
 /**
  * The agent commands' refusals (plan 50 R10, plan 06): the hourly limit of
  * each command (`commandLimitCopy`), Deep research's missing web search
- * (`researchErrorCopy`), a hidden agent's id sent outside a follow-up of its
- * own answer (400), and "can't start right now" (503, the server's words).
+ * (`researchErrorCopy`), an agent that is gone or a hidden one sent outside a
+ * follow-up of its own answer (400), and "can't start right now" (503, the server's words).
  * Null for anything else.
  */
 function agentCommandErrorCopy(error: ApiErrorLike): StartErrorCopy | null {
@@ -81,12 +74,12 @@ function agentCommandErrorCopy(error: ApiErrorLike): StartErrorCopy | null {
   const detail = (error.detail ?? error.message ?? "").trim();
   if (error.status === 400 && detail === "Unknown or inactive agent.") {
     return {
-      title: i18n.t("inference:startErrors.builderWrongPlace.title"),
-      description: i18n.t("inference:startErrors.builderWrongPlace.description"),
+      title: i18n.t("inference:startErrors.wrongAgentTitle"),
+      description: i18n.t("inference:startErrors.wrongAgentBody"),
     };
   }
-  if (error.status === 503 && /command is unavailable|Builds can't be started/i.test(detail)) {
-    return { title: i18n.t("inference:startErrors.builderUnavailable"), description: detail };
+  if (error.status === 503 && /command is unavailable/i.test(detail)) {
+    return { title: i18n.t("inference:startErrors.commandUnavailable"), description: detail };
   }
   return null;
 }

@@ -38,7 +38,6 @@
     "deleteScheduleFailed": "Impossibile eliminare la pianificazione",
     "startWorkflowFailed": "Impossibile avviare il workflow",
     "deleteWorkflowFailed": "Impossibile eliminare il workflow",
-    "deleteDraftFailed": "Impossibile eliminare la bozza",
     "runFailed": "Impossibile avviare l'esecuzione",
     "runBusy": "L'ultima esecuzione è ancora in corso o la sua chat è occupata."
   },
@@ -56,12 +55,6 @@
       "body": "<name>{{name}}</name> e la sua cronologia delle esecuzioni vengono eliminati; un'esecuzione in corso viene prima annullata.",
       "fallbackName": "Questo workflow",
       "confirm": "Elimina workflow"
-    },
-    "deleteDraft": {
-      "title": "Eliminare questa bozza?",
-      "body": "<name>{{name}}</name> e le sue esecuzioni di prova vengono eliminate. La chat da cui proviene resta.",
-      "fallbackName": "Questa bozza",
-      "confirm": "Elimina bozza"
     }
   },
   "filters": {
@@ -102,8 +95,7 @@
     "schedulesTitle": "Ancora nessuna pianificazione",
     "schedulesDescription": "Parti da zero con Nuova pianificazione o scegli un modello qui sotto.",
     "workflowsTitle": "Ancora nessun workflow",
-    "workflowsDescription": "Crea un flusso di agenti e strumenti con Nuovo workflow, poi eseguilo o pianificalo.",
-    "draftsOnlyDescription": "Apri una bozza per rivederla o creane una con Nuovo workflow."
+    "workflowsDescription": "Crea un flusso di agenti e strumenti con Nuovo workflow, poi eseguilo o pianificalo."
   },
   "row": {
     "more": "Altro per {{name}}",
@@ -121,9 +113,7 @@
     "schedulePaused": "{{schedule}}, in pausa",
     "scheduleFinished": "{{schedule}}, terminata",
     "updated": "Aggiornato {{when}}",
-    "version": "v{{version}}",
-    "madeInChat": "Creato in una chat",
-    "madeByBuilder": "Creato dal builder di workflow"
+    "version": "v{{version}}"
   },
   "status": {
     "running": "In esecuzione",
@@ -136,7 +126,6 @@
     "cancelled": "Annullata",
     "notRun": "Non eseguita",
     "notLive": "Non ancora attivo",
-    "draft": "Bozza · non attiva",
     "skipped": "Saltata"
   },
   "runStrip": {
@@ -157,8 +146,6 @@
     "openLatestResult": "Apri l'ultimo risultato",
     "resume": "Riprendi",
     "pause": "Pausa",
-    "openChat": "Apri la chat",
-    "deleteDraft": "Elimina bozza",
     "run": "Esegui",
     "testRun": "Prova",
     "editInBuilder": "Modifica nel builder",
@@ -178,8 +165,6 @@
   "workflows": {
     "noMatch": "Nessun workflow corrisponde.",
     "clearSearch": "Cancella ricerca",
-    "drafts": "Bozze",
-    "draftsHint": "Create dal builder di workflow. Nulla viene eseguito finché non salvi e pubblichi.",
     "yours": "I tuoi workflow"
   },
   "templates": {
@@ -264,7 +249,9 @@
       "approval": "Scegli quando un'esecuzione chiede prima."
     },
     "notifyMe": "Avvisami",
-    "notifyMeHint": "Quando un'esecuzione termina o ti aspetta, sul tuo telefono"
+    "notifyMeHint": "Quando un'esecuzione termina o ti aspetta, sul tuo telefono",
+    "removeEnd": "Rimuovi la fine",
+    "endRemoved": "Senza fine"
   },
   "timing": {
     "repeat": {
@@ -301,6 +288,7 @@
     "errors": {
       "interval": "L'intervallo minimo è di 5 minuti.",
       "cron": "Inserisci un'espressione cron.",
+      "cronTooOften": "Può essere eseguita al massimo ogni 5 minuti.",
       "timezone": "Fuso orario sconosciuto: scegline uno dall'elenco.",
       "runAtMissing": "Scegli una data e un'ora.",
       "runAtPast": "Scegli una data e un'ora future."
@@ -324,6 +312,14 @@
     "nextToday": "Prossima esecuzione oggi alle {{time}}",
     "nextTomorrow": "Prossima esecuzione domani alle {{time}}",
     "nextOn": "Prossima esecuzione {{day}} alle {{time}}",
+    "ends": {
+      "line": "Termina {{end}}",
+      "on": "il {{day}}",
+      "after_one": "dopo {{count}} esecuzione",
+      "after_many": "dopo {{count}} esecuzioni",
+      "after_other": "dopo {{count}} esecuzioni",
+      "both": "{{runs}} o {{day}}"
+    },
     "today": "Oggi, {{time}}",
     "yesterday": "Ieri, {{time}}",
     "onDay": "{{day}}, {{time}}",

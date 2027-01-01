@@ -89,7 +89,7 @@ class AgentTable(Base):
     # features only deep agents support (e.g. per-user skill selection).
     type = Column(String, nullable=False, server_default="langgraph agent")
     is_active = Column(Boolean, nullable=False, server_default="true")
-    # A platform agent the user never picks (plan 50 R10: the Workflow builder,
+    # A platform agent the user never picks (plan 50 R10: Deep research,
     # run only by its agent command). Synced from the manifest; left out of
     # the picker list, never of the per-message agent lookups.
     hidden = Column(Boolean, nullable=False, server_default="false", default=False)

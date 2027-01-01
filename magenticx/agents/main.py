@@ -141,7 +141,7 @@ async def _lifespan(app: FastAPI):
         remote_sync_task = asyncio.create_task(
             run_remote_skill_sync_loop(), name="remote-skill-sync"
         )
-        # Plan 50 R10: the Workflow builder's drafts nobody kept go after 30 days.
+        # Plan 50 R10: the workflow drafts agents made and nobody kept go after 30 days.
         draft_sweep_task = asyncio.create_task(run_agent_draft_sweep_loop(), name="workflow-agent-draft-sweep")
         yield
     finally:

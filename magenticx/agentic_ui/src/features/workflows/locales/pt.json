@@ -986,7 +986,7 @@
   },
   "start": {
     "agent": "Criar com o agente",
-    "agentBody": "Diga ao Workflow builder o que deve acontecer. Ele pergunta o que precisa e entrega um rascunho para você revisar.",
+    "agentBody": "Diga ao seu agente o que deve acontecer. Ele pergunta o que precisa e entrega um rascunho para você revisar.",
     "artPrompt": "toda manhã…",
     "back": "Automações",
     "blank": "Fluxo de trabalho em branco",

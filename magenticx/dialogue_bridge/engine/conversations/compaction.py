@@ -41,6 +41,7 @@ from engine.account.providers import delivery as provider_delivery
 from engine.account.providers import lifecycle as provider_lifecycle
 from engine.agents import model_availability
 from engine.agents.catalog import get_agent_by_id
+from engine.agents.command_agents import is_retired
 from engine.conversations.compaction_lock import compaction_locks
 from engine.inference.runs.state import ACTIVE_RUN_STATUSES
 from engine.conversations.messages import get_owned_message
@@ -86,9 +87,16 @@ async def _has_children(db: AsyncSession, message_id: str) -> bool:
     return child is not None
 
 
-async def _compaction_agent(message: MessageTable, conversation: ConversationTable, user_id: str) -> Any:
-    """The agent that wrote the answer, if this user may run it and it compacts."""
+async def _compaction_agent(
+    db: AsyncSession, message: MessageTable, conversation: ConversationTable, user_id: str
+) -> Any:
+    """The agent that wrote the answer, if this user may run it and it compacts.
+
+    The conversation's own agent compacts what a retired one wrote.
+    """
     agent = await get_agent_by_id(message.agent_id or conversation.agent_id)
+    if await is_retired(db, user_id, message.agent_id, agent):
+        agent = await get_agent_by_id(conversation.agent_id)
     if agent is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="This answer's agent no longer exists.")
     if agent.owner_user_id is not None and agent.owner_user_id != user_id:
@@ -323,7 +331,7 @@ async def compact_conversation(
         )
     if await _has_children(db, message.id):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Compact from the latest answer of the conversation.")
-    agent = await _compaction_agent(message, conversation, user_id)
+    agent = await _compaction_agent(db, message, conversation, user_id)
     # Plan 47: the summary runs on the user's own keys — refused before the lock is taken.
     run_models, provider_headers = await _provider_access(db, user_id, agent)
 
@@ -394,7 +402,7 @@ async def undo_conversation_compaction(
         compacted_at = None
     if compacted_at is None or _now() - compacted_at.replace(tzinfo=None) > UNDO_WINDOW:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This compaction can no longer be undone.")
-    agent = await _compaction_agent(message, conversation, user_id)
+    agent = await _compaction_agent(db, message, conversation, user_id)
     # Plan 47: undo calls no model, but agents rebuilds the agent's graph to
     # rewind its checkpoint, and that graph's models are built on the user's
     # keys — so undo needs them too, checked like a compaction.

@@ -114,7 +114,7 @@ def validate_workflow(raw: Any, *, strict: bool = False) -> tuple[dict[str, Any]
 
 
 async def list_workflows(owner_user_id: str, *, limit: int, offset: int) -> list[dict[str, Any]]:
-    """One page of the owner's workflows (unsaved agent drafts included), each
+    """One page of the owner's workflows (not what an agent is still building), each
     with ``unpublished_changes`` — the Automations page's rows."""
     return await workflow_store().list(owner_user_id, limit=limit, offset=offset)
 
@@ -431,6 +431,8 @@ async def _open_test_run(req: WorkflowRunRequest) -> PreparedRun:
         checkpointer=checkpointer, start_at=plan.start_at, stop_at=plan.stop_at,
     )
     pins = await tests.load_pins(req.owner_user_id, req.workflow_id)
+    if req.samples is not None:
+        pins = with_samples(pins, req.samples, plan.start_at)
     store = workflow_store()
     seed: dict[str, Any] | None = None
     if req.resume is None and plan.start_at is not None:
@@ -491,18 +493,52 @@ async def _seed_state(
         logger.info("workflow_test_run_forked", "Test run forked from a finished run",
                     workflow_id=req.workflow_id, start_at=start_at)
         return seed
+    return await _upstream_seed(
+        req.owner_user_id, req.workflow_id, spec, instances, start_at, pins=pins, thread_ids=req.upstream_thread_ids,
+        inputs=req.inputs, store=store, checkpointer=checkpointer,
+    )
+
+
+async def _upstream_seed(
+    owner_user_id: str, workflow_id: str, spec: WorkflowSpec, instances: dict[str, Any], start_at: str, *,
+    pins: dict[str, Any], thread_ids: list[str], inputs: dict[str, Any], store: WorkflowStore, checkpointer: Any,
+) -> dict[str, Any]:
+    """The state ``start_at`` is entered with, from the pins and the given finished runs."""
     persisted: dict[str, Any] = {}
     if spec.kept_variables():
-        persisted = await store.load_persisted(req.owner_user_id, req.workflow_id)
-    runs = await thread_values(checkpointer, req.upstream_thread_ids)
+        persisted = await store.load_persisted(owner_user_id, workflow_id)
+    runs = await thread_values(checkpointer, thread_ids)
     try:
         state, raw_inputs = upstream_state(spec, instances, start_at, pins=pins, runs=runs, persisted=persisted)
     except TestRunRefused as exc:
         raise _refused(exc) from exc
-    values, errors = coerce_inputs(spec, {**raw_inputs, **req.inputs})
+    values, errors = coerce_inputs(spec, {**raw_inputs, **inputs})
     if errors:
         raise RunRefused(422, "The run inputs are invalid.", errors)
     return {**state, "input": values}
+
+
+def with_samples(pins: dict[str, Any], samples: dict[str, Any], tested: str | None) -> dict[str, Any]:
+    """The pins of an agent's step test: its examples before the owner's pins, and none of
+    the tested step, which has to run. Raises :class:`RunRefused` for an example that is too large."""
+    for node_id, output in samples.items():
+        if pin_size_bytes(output) > MAX_PIN_BYTES:
+            raise RunRefused(422, f"The example for '{node_id}' is larger than {MAX_PIN_BYTES // 1024} KiB.")
+    return {node_id: output for node_id, output in {**pins, **samples}.items() if node_id != tested}
+
+
+async def step_state(
+    owner_user_id: str, workflow_id: str, spec: WorkflowSpec, instances: dict[str, Any], step_id: str, *,
+    thread_ids: list[str], inputs: dict[str, Any], samples: dict[str, Any],
+) -> dict[str, Any]:
+    """The state a test of one step (``start_at`` = ``stop_at`` = ``step_id``, ``samples``
+    given) starts with, nothing run: what its templates will be filled in with.
+    Raises :class:`RunRefused` as the run would."""
+    pins = with_samples(await workflow_test_store().load_pins(owner_user_id, workflow_id), samples, step_id)
+    return await _upstream_seed(
+        owner_user_id, workflow_id, spec, instances, step_id, pins=pins, thread_ids=thread_ids, inputs=inputs,
+        store=workflow_store(), checkpointer=get_checkpointer(),
+    )
 
 
 async def _source_spec(req: WorkflowRunRequest) -> WorkflowSpec:
@@ -531,8 +567,10 @@ async def check_workflow_run(req: WorkflowRunRequest) -> None:
 # -- test snapshots and pins (plan 50 §3.4, R7) -------------------------------------
 
 
-async def create_test_snapshot(owner_user_id: str, workflow_id: str, keep_ids: list[str]) -> dict[str, Any]:
-    """Snapshot the current draft for a test run (immutable), pruning stale snapshots.
+async def create_test_snapshot(
+    owner_user_id: str, workflow_id: str, keep_ids: list[str], given: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Snapshot the current draft, or the ``given`` spec, for a test run (immutable), pruning stale snapshots.
 
     The draft must validate (a test run compiles it); the strict, Publish-only
     rules do not apply. Raises ``WorkflowNotFound`` / :class:`DraftNotRunnable`.
@@ -540,7 +578,9 @@ async def create_test_snapshot(owner_user_id: str, workflow_id: str, keep_ids: l
     row = await workflow_store().get(owner_user_id, workflow_id)
     if row is None:
         raise WorkflowNotFound(workflow_id)
-    spec, issues = validate_spec(row["draft"])
+    if given is not None and (problems := _bounded_draft(given)):
+        raise DraftNotRunnable(problems)
+    spec, issues = validate_spec(row["draft"] if given is None else given)
     if spec is None:
         raise DraftNotRunnable(issues)
     spec_json = spec.model_dump(mode="json")
@@ -656,6 +696,7 @@ __all__ = [
     "restore_workflow_version",
     "save_workflow_draft",
     "set_workflow_notify",
+    "step_state",
     "validate_workflow",
     "workflow_store",
     "workflow_test_store",

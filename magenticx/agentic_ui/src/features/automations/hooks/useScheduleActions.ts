@@ -6,7 +6,7 @@ import { i18n } from "@/shared/lib/i18n";
 import { ApiError } from "@/shared/lib/http";
 import { describeProviderBlock, providerBlockFrom } from "@/shared/lib/providers";
 import { toastError } from "@/shared/lib/toast";
-import type { ScheduleActions, ScheduledTask, ScheduledTaskCreatePayload } from "@/shared/lib/types";
+import type { ScheduleActions, ScheduledTask, ScheduleFormPayload } from "@/shared/lib/types";
 import { getInferenceStartErrorCopy } from "@/features/inference/inferenceErrors";
 import { isRunningTask } from "@/features/automations/lib/schedule";
 import { putSchedule, replaceSchedule } from "@/features/automations/lib/scheduleList";
@@ -23,25 +23,10 @@ function runFailure(error: unknown): { title: string; description?: string } {
   return copy.description ? copy : { title };
 }
 
-/**
- * What the user does with a schedule, from the sidebar, its page, the side
- * panel and Automations alike. Editing and deleting open over the page they were
- * asked on (`ScheduleDialogs`, mounted once by the shell).
- */
-export function useScheduleActions({
-  userId,
-  remove,
-}: {
-  userId: string | null | undefined;
-  /** Rejects when it failed. */
-  remove: (task: ScheduledTask, withConversations: boolean) => Promise<void>;
-}) {
+/** Run it now, pause it, let it run again: what needs no dialog, so a card in the chat does it too. */
+export function useScheduleRunning(userId: string | null | undefined): Pick<ScheduleActions, "runNow" | "togglePaused"> {
   const { toast } = useToast();
-  /** `key` starts a new form each time. */
-  const [editing, setEditing] = useState<{ task: ScheduledTask; key: string } | null>(null);
-  const [deleting, setDeleting] = useState<ScheduledTask | null>(null);
-
-  const actions: ScheduleActions = {
+  return {
     runNow: async (task) => {
       if (!userId || isRunningTask(task)) return;
       const shown = { ...task, liveStatus: "running" };
@@ -81,6 +66,30 @@ export function useScheduleActions({
         );
       }
     },
+  };
+}
+
+/**
+ * What the user does with a schedule, from the sidebar, its page, the side
+ * panel and Automations alike. Editing and deleting open over the page they were
+ * asked on (`ScheduleDialogs`, mounted once by the shell).
+ */
+export function useScheduleActions({
+  userId,
+  remove,
+}: {
+  userId: string | null | undefined;
+  /** Rejects when it failed. */
+  remove: (task: ScheduledTask, withConversations: boolean) => Promise<void>;
+}) {
+  const { toast } = useToast();
+  const running = useScheduleRunning(userId);
+  /** `key` starts a new form each time. */
+  const [editing, setEditing] = useState<{ task: ScheduledTask; key: string } | null>(null);
+  const [deleting, setDeleting] = useState<ScheduledTask | null>(null);
+
+  const actions: ScheduleActions = {
+    ...running,
     edit: (task) => setEditing({ task, key: `edit-${task.id}-${Date.now()}` }),
     askDelete: setDeleting,
   };
@@ -92,7 +101,7 @@ export function useScheduleActions({
       editing,
       onCloseEdit: () => setEditing(null),
       /** Rejects with a message for the form. */
-      onSave: async (task: ScheduledTask, payload: ScheduledTaskCreatePayload) => {
+      onSave: async (task: ScheduledTask, payload: ScheduleFormPayload) => {
         if (userId) putSchedule(await updateScheduledTask(userId, task.id, payload));
       },
       deleting,

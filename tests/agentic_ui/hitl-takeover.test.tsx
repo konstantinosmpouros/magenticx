@@ -391,11 +391,68 @@ describe("approval card presenter", () => {
     expect(action.detail).toEqual({ kind: "code", code: "print('hi')\nprint('bye')\n", language: "python" });
   });
 
-  it("workflow_open: Change your workflow, by the name the call names", () => {
-    const action = view("workflow_open", { workflow_id: "0b9e", name: "Morning digest" });
-    expect(approvalSentence(action)).toBe("Change your workflow “Morning digest”");
-    expect(action.meta).toEqual(["nothing runs until you publish"]);
+  const asked = (tool: string, name: string, facts: Record<string, unknown>) =>
+    `Tool execution requires approval\n\nTool: ${tool}\n${name}: ${JSON.stringify(facts)}`;
+
+  it("workflow_finish: what goes live, as the backend read it, in plain words", () => {
+    const action = view("workflow_finish", { name: "Something else", summary: "s", assumptions: ["a"] }, asked("workflow_finish", "Workflow", {
+      name: "Morning digest", existing: true, ownChanges: true,
+      schedule: { kind: "cron", spec: { cron_expr: "0 8 * * 1-5" }, timezone: "Europe/Athens" }, after: null,
+      steps: ["Every weekday", "Read the news", "Send it"],
+      changes: [
+        { step: "Send it", tool: "gmail__send_email", server: "gmail" },
+        { step: "Post", tool: "fetch", server: "api.acme.com" },
+        { step: "Clean up", tool: "agent", server: null },
+      ],
+      needs: ["Sign in to Gmail."], fingerprint: "f00d",
+    }));
+    expect(approvalSentence(action)).toBe("Change the workflow “Morning digest”");
+    expect(action.meta).toHaveLength(1);
+    expect(action.meta[0]).toMatch(/8:00/);
+    expect(action.detail).toEqual({ kind: "fields", whole: true, fields: [
+      { label: "Also goes live", value: "The changes you had not published" },
+      { group: "Needed from you before it runs", label: "1", value: "Sign in to Gmail." },
+      { group: "Sends or changes", label: "1", value: "Send it: Gmail · Send email" },
+      { group: "Sends or changes", label: "2", value: "Post: Calls api.acme.com" },
+      { group: "Sends or changes", label: "3", value: "Clean up: The agent can act by itself" },
+      { group: "Steps", label: "1", value: "Every weekday" },
+      { group: "Steps", label: "2", value: "Read the news" },
+      { group: "Steps", label: "3", value: "Send it" },
+    ] });
+    expect(JSON.stringify(action)).not.toMatch(/\* \*|f00d|send_email|\{\\/);
+  });
+
+  it("workflow_finish: a new one says so, and when it starts", () => {
+    const meta = (facts: Record<string, unknown>) => {
+      const action = view("workflow_finish", {}, asked("workflow_finish", "Workflow", { name: "Digest", existing: false, ...facts }));
+      expect(approvalSentence(action)).toBe("Save and turn on the workflow “Digest”");
+      return action.meta;
+    };
+    expect(meta({ schedule: null, after: null })).toEqual(["When you run it"]);
+    expect(meta({ schedule: null, after: "Collect" })).toEqual(["After Collect finishes"]);
+    expect(meta({ schedule: { kind: "once", spec: { run_at: "2027-03-01T08:00:00" }, timezone: "UTC" } })[0]).toMatch(/Once/);
+  });
+
+  it("workflow_finish without the backend's facts shows the name alone, and claims nothing", () => {
+    const action = view("workflow_finish", { name: "Digest", summary: "Sends nothing.", assumptions: [] }, "Tool execution requires approval\n\nTool: workflow_finish");
+    expect(approvalSentence(action)).toBe("Save and turn on the workflow “Digest”");
+    expect(action.meta).toEqual([]);
     expect(action.detail).toBeUndefined();
+  });
+
+  it("workflow_test_step: that it is real, what it does and all it sends", () => {
+    const body = "line\n".repeat(80);
+    const action = view("workflow_test_step", { step_id: "send" }, asked("workflow_test_step", "Workflow test", {
+      workflow: "Digest", step: "Send it", tool: "gmail__send_email", server: "gmail", kind: "tool",
+      args: { to: "ana@acme.test", body },
+    }));
+    expect(approvalSentence(action)).toBe("Test the step “Send it”");
+    expect(action.meta).toEqual(["This test is real", "Digest"]);
+    expect(action.detail).toMatchObject({ kind: "fields", whole: true });
+    const fields = action.detail?.kind === "fields" ? action.detail.fields : [];
+    expect(fields.map((field) => [field.label, field.value])).toEqual([
+      ["What it does", "Gmail · Send email"], ["To", "ana@acme.test"], ["Body", body],
+    ]);
   });
 
   it("edit_file: the lines removed and added, as a diff", () => {

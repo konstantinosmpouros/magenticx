@@ -127,9 +127,9 @@ class GraphBuildMixin:
         steering = build_steering_middleware(self.context, interactive=self.interactive)
         if steering is not None and not any(isinstance(m, SteeringMiddleware) for m in stack):
             stack.append(steering)
-        # First, so its look at a finished reply comes after every other one's and
+        # First, so their look at a finished reply comes after every other one's and
         # sending the model back skips none of them.
-        stack.insert(0, self.live_pages_middleware())
+        stack[:0] = [self.live_pages_middleware(), self.workflow_builds_middleware()]
         self.summarizer = find_summarizer(stack)
         exclude_stock_summarization(model)
 

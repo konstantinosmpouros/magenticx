@@ -28,13 +28,13 @@ NODE_EXAMPLES: dict[str, dict[str, Any]] = {
         "output": "text",
     },
     "agent": {
-        "agent_id": "REPLACE_with_an_id_from_workflow_agents",
+        "agent_id": "REPLACE_with_an_id_from_workflow_options",
         "prompt": "Research {{input.topic}} and list the three most important recent developments.",
         "context": {"mode": "none"},
         "approval_mode": "ask_changes",
     },
     "tool": {
-        "tool": {"source": "native", "name": "REPLACE_with_a_name_from_workflow_tools"},
+        "tool": {"source": "native", "name": "REPLACE_with_a_name_from_workflow_options"},
         "args": {"query": "{{input.topic}}"},
     },
     "code": {

@@ -36,10 +36,6 @@
       "title": "Limite di esecuzioni raggiunto",
       "description": "Hai raggiunto il numero massimo di esecuzioni dell'agente al minuto. Attendi qualche secondo e riprova."
     },
-    "buildLimit": {
-      "title": "Limite di creazioni workflow raggiunto",
-      "description": "Puoi avviare fino a 10 creazioni di workflow all'ora. Riprova {{when}}."
-    },
     "researchLimit": {
       "title": "Limite di ricerche raggiunto",
       "description_one": "Puoi avviare fino a {{count}} ricerca di questo tipo all'ora. Riprova {{when}}.",
@@ -50,11 +46,9 @@
       "title": "Nessuna ricerca web disponibile",
       "description": "La ricerca richiede un connettore di ricerca web in Plugin o un modello il cui fornitore offre la ricerca web (OpenAI o Anthropic). Configurane uno e invia di nuovo."
     },
-    "builderWrongPlace": {
-      "title": "Il builder di workflow non può rispondere qui",
-      "description": "Modifica solo la bozza della sua ultima risposta. Invia /workflow per avviare una nuova creazione."
-    },
-    "builderUnavailable": "Builder di workflow non disponibile"
+    "wrongAgentTitle": "Questo agente non può rispondere qui",
+    "wrongAgentBody": "Scegli un altro agente e invia di nuovo.",
+    "commandUnavailable": "Comando non disponibile"
   },
   "retryAfter": {
     "moment": "tra un momento",

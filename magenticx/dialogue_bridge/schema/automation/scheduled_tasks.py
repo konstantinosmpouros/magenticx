@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from core.settings import settings
 from schema.base import UTCDateTime
 from schema.conversations.conversations import ConversationSummary
+from utils.cron import cron_gap_minutes
 
 # Optional at import: croniter (third-party) and a working tz database may be
 # absent on a bare dev host. Guarded at module top so the module always loads;
@@ -57,6 +58,9 @@ def _validate_cron(expr: str) -> None:
         return
     if not croniter.is_valid(expr):
         raise ValueError(f"Invalid cron expression: {expr!r}.")
+    floor = settings.scheduler.min_interval_seconds // 60
+    if cron_gap_minutes(expr) < floor:
+        raise ValueError(f"A schedule can run every {floor} minutes at most.")
 
 
 def _normalize_schedule(
@@ -70,7 +74,8 @@ def _normalize_schedule(
 ) -> tuple[Optional[datetime], Optional[str], Optional[str]]:
     """Validate + normalize the per-kind schedule fields, returning the cleaned
     (run_at, cron_expr, timezone). Shared by create and edit so both enforce the
-    same rules (future runAt, min interval, valid cron/tz)."""
+    same rules (future runAt, valid cron/tz, and the same least time between two
+    runs for an interval and a cron rule)."""
     if kind == "one_off":
         if run_at is None:
             raise ValueError("runAt is required for a one_off task.")
@@ -152,6 +157,8 @@ class ScheduledTaskUpdate(BaseModel):
     notify: Optional[bool] = None
     maxRuns: Optional[int] = Field(None, ge=1)
     expiresAt: Optional[datetime] = None
+    # Take its end away: an omitted maxRuns / expiresAt leaves the one it has.
+    clearEnd: bool = False
     scheduleKind: Optional[ScheduleKind] = None
     runAt: Optional[datetime] = None
     intervalSeconds: Optional[int] = None

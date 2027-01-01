@@ -26,7 +26,6 @@ from deepagents.middleware.subagents import GENERAL_PURPOSE_SUBAGENT
 from core.logging import get_logger
 from core.security.internal_trust import internal_service_headers
 from core.settings import settings
-from harness.abstractions.subagent_tree import SUBAGENTS_KEY
 from harness.async_tasks.token import LAUNCH_TOKEN_HEADER, InheritedContext
 from harness.models.factory import harness_key
 
@@ -35,6 +34,10 @@ logger = get_logger(__name__)
 #: deepagents' general-purpose sub-agent. Every agent has it at the top level,
 #: declared or not.
 GENERAL_PURPOSE_NAME: str = GENERAL_PURPOSE_SUBAGENT["name"]
+
+#: The key on a sub-agent spec that holds its own sub-agents
+#: (``harness.abstractions.subagent_tree``). Here, so this module needs nothing of the agents.
+SUBAGENTS_KEY = "subagents"
 
 #: The path prefix the Agent Protocol router is mounted at.
 PROTOCOL_PREFIX = "/ap"

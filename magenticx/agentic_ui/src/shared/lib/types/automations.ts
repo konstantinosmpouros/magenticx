@@ -59,6 +59,9 @@ export type ScheduleFormInitial = {
   scheduleKind?: ScheduleKind | string;
   scheduleSpec?: Record<string, unknown>;
   timezone?: string | null;
+  /** Its end, when it has one: shown, and it can be taken away. */
+  maxRuns?: number | null;
+  expiresAt?: Date | null;
 };
 
 /** The Automations page's status filter (its toolbar's filter menu). */

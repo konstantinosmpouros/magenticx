@@ -21,9 +21,9 @@ class CommandInvocation(BaseModel):
 class CommandOut(BaseModel):
     """One command for one agent; ``available`` false keeps it listed, with the reason.
 
-    An ``agent`` command (plan 50 R10: ``/workflow``) hands its turn to another
+    An ``agent`` command (plan 50 R10: ``/research``) hands its turn to another
     platform agent: ``agent`` is its slug and ``agentName`` the name the
-    composer shows ("Workflow builder").
+    composer shows ("Deep research").
     """
 
     name: str
@@ -39,13 +39,13 @@ class CommandOut(BaseModel):
     #: The requirement the user lacks when that is why it is unavailable
     #: (``web_search``: no web search server in Plugins; plan 06).
     unavailableCode: Optional[str] = None
-    #: An agent command's own hourly start limit (``None`` = ``BUILDS_PER_HOUR``).
+    #: How many times an hour a user may start an agent command (``None`` = no limit).
     runsPerHour: Optional[int] = Field(default=None, ge=1, le=100)
     #: An agent command's longest wait on the user, in seconds (``None`` = no limit):
     #: past it the run manager cancels the paused run (plan 06 §3.4).
     pauseSeconds: Optional[int] = Field(default=None, ge=60, le=86_400)
-    #: When a run counts against ``runsPerHour``: every ``turn`` on the agent, or only
-    #: the ``start`` the agent reports (plan 06: a research counts when its plan starts).
+    #: ``start``: the agent reports its real start, which is what ``runsPerHour`` counts
+    #: (plan 06: a research counts when its plan starts). A ``turn`` is never counted.
     countsOn: Literal["turn", "start"] = "turn"
 
 

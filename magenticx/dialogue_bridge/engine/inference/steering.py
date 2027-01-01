@@ -123,7 +123,7 @@ async def steerable(db: AsyncSession, run_id: str, *, agent_id: str, has_command
     run_agent = await db.scalar(select(MessageTable.agent_id).where(MessageTable.id == run_id))
     if run_agent is None or run_agent != agent_id:
         return False
-    # A hidden agent's run (plan 50 R10: an agent command's build) reads no
+    # A hidden agent's run (plan 50 R10: an agent command's research) reads no
     # interjections: the message waits and becomes the next turn.
     return not is_hidden_agent(await get_agent_by_id(run_agent))
 
