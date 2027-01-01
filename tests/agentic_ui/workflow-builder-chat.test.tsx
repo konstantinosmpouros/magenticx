@@ -717,11 +717,10 @@ describe("the build card", () => {
     });
   });
 
-  it("says publish, not save, while it changes a saved workflow", () => {
+  it("says what the approval changes while it changes a saved workflow", () => {
     renderCard(blockOf([...FIRST_BUILD, build({ buildId: "b1", workflowId: "wf_1", stage: "building", progress: 0.7, existing: true })]), "live");
     fireEvent.click(screen.getByRole("button", { name: "Show the steps" }));
-    expect(screen.getByText("Nothing runs until you publish it.")).toBeInTheDocument();
-    expect(screen.queryByText("Nothing runs until you review and save it.")).toBeNull();
+    expect(screen.getByText("It runs as before until you approve the changes.")).toBeInTheDocument();
   });
 
   it("shows every step of a long workflow, as small modules", () => {
@@ -760,11 +759,10 @@ describe("the build card", () => {
     const card = screen.getByTestId("workflow-build-ended");
     expect(card).toHaveAttribute("data-phase", "stopped");
     expect(within(card).getByText("Stopped")).toBeInTheDocument();
-    expect(within(card).getByText("Workflow draft · 3 steps")).toBeInTheDocument();
-    expect(screen.getByText("Stopped. The draft keeps what was built so far.")).toBeInTheDocument();
+    expect(within(card).getByText("Workflow · 3 steps")).toBeInTheDocument();
     const footer = within(card).getByTestId("workflow-card-footer");
-    expect(within(footer).getByRole("button", { name: "Open draft" })).toBeInTheDocument();
-    expect(within(footer).getByRole("button", { name: "Details" })).toBeInTheDocument();
+    expect(footer).toHaveTextContent("Nothing was saved.");
+    expect(within(footer).getAllByRole("button").map((one) => one.getAttribute("aria-label"))).toEqual(["Details"]);
   });
 
   it("waits calmly for the answers while the questions are asked", () => {
@@ -793,8 +791,7 @@ describe("the build card", () => {
     const card = screen.getByTestId("workflow-build-ended");
     expect(card).toHaveAttribute("data-phase", "failed");
     expect(within(card).getByText("Failed")).toBeInTheDocument();
-    expect(screen.getByText("The build failed. Nothing was built.")).toBeInTheDocument();
-    expect(within(card).queryByRole("button", { name: "Open draft" })).toBeNull();
+    expect(screen.getByText("Nothing was saved.")).toBeInTheDocument();
     expect(within(card).getByRole("button", { name: "Details" })).toBeInTheDocument();
   });
 

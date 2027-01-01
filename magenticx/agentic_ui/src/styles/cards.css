@@ -16,6 +16,11 @@
   animation: card-breathe 4s ease-in-out infinite;
 }
 
+/* The step being tried out. */
+.card-glow {
+  animation: card-glow 1.3s ease-in-out infinite;
+}
+
 /* A signal passing through a workflow's wires: again and again while it is
    built, once when it is done. --card-at: when this wire's turn comes. */
 .card-signal {
@@ -50,6 +55,11 @@
   50% {
     opacity: 0.75;
     transform: scale(1.15);
+  }
+}
+@keyframes card-glow {
+  50% {
+    opacity: 0.45;
   }
 }
 @keyframes card-signal {

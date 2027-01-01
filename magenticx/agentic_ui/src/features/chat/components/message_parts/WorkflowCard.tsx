@@ -5,48 +5,70 @@
  * (`WorkflowScene`), always the whole of it. The build, the draft and a build
  * that ended early fill its head and its row (`WorkflowBuildCard`,
  * `WorkflowDraftTile`); the card around them stays the same one, so the board
- * passes from being built to being done.
+ * passes from being built to being done. When nothing came of it the board folds away.
  */
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, CheckCircle2, CircleStop, RotateCcw, type LucideIcon } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CirclePause, CircleStop, RotateCcw, type LucideIcon } from "lucide-react";
 
-import type { WorkflowBuildGraph } from "@/shared/lib/types";
+import type { WorkflowBuildBlock, WorkflowBuildGraph } from "@/shared/lib/types";
 import { cardStatusLabel, type WorkflowCardStatus } from "@/features/chat/lib/workflowBuildView";
 import { CommandCardScene, CommandCardSurface } from "./command_card/CommandCard";
 import { CommandCardBody, CommandCardNotice } from "./command_card/CommandCardParts";
-import { WorkflowScene } from "./command_card/scenes/WorkflowScene";
+import { Collapse } from "../Collapse";
+import { WorkflowScene, type WorkflowBoardState } from "./command_card/scenes/WorkflowScene";
 
 const NO_STEPS: ReadonlySet<string> = new Set();
 
 export function WorkflowCard({
   graph,
-  building,
+  board,
+  adding = false,
+  tests,
   troubled = NO_STEPS,
   sceneTestId,
   onOpen,
   head,
   row,
+  working,
   ...rest
 }: Omit<ComponentPropsWithoutRef<typeof CommandCardSurface>, "children"> & {
-  /** The steps so far; null with `building` is a board that waits for its first, else no board. */
+  /** The steps so far; none yet on a board that is `building` is one that waits for its first, else no board. */
   graph: WorkflowBuildGraph | null;
-  building: boolean;
+  /** How the board stands; null: none is shown. */
+  board: WorkflowBoardState | null;
+  /** A step is being added now. */
+  adding?: boolean;
+  /** The steps the agent tried on their own. */
+  tests?: WorkflowBuildBlock["tests"];
   /** The steps with something left to fix. */
   troubled?: ReadonlySet<string>;
   sceneTestId: string;
   /** Opens the draft: a mouse shortcut on the board beside the button that does it, so it is out of the tab order. */
   onOpen?: () => void;
   head: ReactNode;
+  /** Null: the head says it all. */
   row: ReactNode;
+  /** The row is how far the work is, else what can be done with the result. */
+  working: boolean;
 }) {
   const { t } = useTranslation("chat");
+  const shown = board === "building" || graph?.nodes.length ? board : null;
   return (
-    <CommandCardSurface entrance={building} {...rest}>
-      {building || graph?.nodes.length ? (
+    <CommandCardSurface entrance={board === "building"} {...rest}>
+      <Collapse open={shown !== null}>
         <div className="relative border-b border-border/60" data-testid="workflow-card-header">
           <CommandCardScene testId={sceneTestId}>
-            {(width) => <WorkflowScene width={width} graph={graph} building={building} troubled={troubled} />}
+            {(width) => (
+              <WorkflowScene
+                width={width}
+                graph={graph}
+                state={shown ?? "whole"}
+                adding={adding}
+                tests={tests}
+                troubled={troubled}
+              />
+            )}
           </CommandCardScene>
           {onOpen ? (
             <button
@@ -59,16 +81,21 @@ export function WorkflowCard({
             />
           ) : null}
         </div>
-      ) : null}
-      <CommandCardBody working={building} head={head} row={row} />
+      </Collapse>
+      <CommandCardBody working={working} head={head} row={row} />
     </CommandCardSurface>
   );
 }
 
-const STATUS_LOOK: Partial<Record<WorkflowCardStatus, { icon?: LucideIcon; tone?: "warning" | "destructive" }>> = {
+const STATUS_LOOK: Partial<Record<WorkflowCardStatus, { icon?: LucideIcon; tone?: "success" | "warning" | "destructive" }>> = {
   saved: { icon: CheckCircle2 },
   published: { icon: CheckCircle2 },
   reverted: { icon: RotateCcw },
+  on: { icon: CheckCircle2, tone: "success" },
+  onChanged: { icon: CheckCircle2, tone: "success" },
+  paused: { icon: CirclePause },
+  needs: { icon: AlertTriangle, tone: "warning" },
+  needsChange: { icon: AlertTriangle, tone: "warning" },
   issues: { icon: AlertTriangle, tone: "warning" },
   failed: { icon: AlertTriangle, tone: "destructive" },
   stopped: { icon: CircleStop },

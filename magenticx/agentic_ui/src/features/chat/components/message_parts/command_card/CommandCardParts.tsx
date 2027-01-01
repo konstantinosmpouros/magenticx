@@ -19,8 +19,8 @@
  * the step list with its skipped state is not in shadcn/ui, and AI Elements'
  * `Task` (the details panel's plan rows) is a disclosure.
  */
-import { useId, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import { animate, AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Check, ChevronDown, CircleDashed, Square, type LucideIcon } from "lucide-react";
 
 import { useTaskClock } from "@/features/chat/hooks/useTaskClock";
@@ -118,6 +118,7 @@ export function CommandCardClock({ startedAt }: { startedAt: number | null }) {
 
 const NOTICE_TONE = {
   quiet: "text-muted-foreground",
+  success: "font-medium text-[color-mix(in_srgb,hsl(var(--success))_66%,hsl(var(--foreground)))]",
   // Between the tone and the text's own colour: it has to read at this size in every theme.
   warning: "font-medium text-[color-mix(in_srgb,hsl(var(--warning))_72%,hsl(var(--foreground)))]",
   destructive: "font-medium text-[color-mix(in_srgb,hsl(var(--destructive))_78%,hsl(var(--foreground)))]",
@@ -217,24 +218,58 @@ export function CommandCardSwap({ name, children }: { name: string; children: Re
   );
 }
 
+/** What a row holds; it says its height as it comes, before it is painted. */
+function RowContent({ onHeight, children }: { onHeight: (height: number) => void; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const tell = useRef(onHeight);
+  useLayoutEffect(() => {
+    if (box.current) tell.current(box.current.offsetHeight);
+  }, []);
+  return <div ref={box}>{children}</div>;
+}
+
 /**
  * Head and row in the card's padding. The row is a {@link CommandCardWork},
- * then a {@link CommandCardActions} in the same place: they cross-fade.
+ * then a {@link CommandCardActions} in the same place, or nothing: they
+ * cross-fade, and a row of another height takes its room gradually, so what is
+ * under the card never jumps.
  */
 export function CommandCardBody({ head, row, working }: { head: ReactNode; row: ReactNode; working: boolean }) {
   const transition = useCardTransition();
+  const box = useRef<HTMLDivElement>(null);
+  // As last painted: what a new row starts from.
+  const height = useRef<number | null>(null);
+  useEffect(() => {
+    const node = box.current;
+    if (!node || typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(() => {
+      height.current = node.offsetHeight;
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  const easeTo = (next: number) => {
+    const node = box.current;
+    const was = height.current;
+    if (!node || was === null || was === next) return;
+    // From this frame on, not the next: the animation writes its first height a frame later.
+    node.style.height = `${was}px`;
+    void animate(node, { height: [was, next] }, transition({ duration: 0.28, ease: EASE_ENTER })).then(() => {
+      node.style.height = "";
+    });
+  };
   return (
     <div className="relative p-4">
       {head}
-      <div className="relative mt-3">
+      <div ref={box} className="relative">
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.div
-            key={working ? "work" : "result"}
+            key={working ? "work" : row ? "result" : "none"}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1, transition: transition({ duration: 0.25, delay: 0.1 }) }}
             exit={{ opacity: 0, transition: transition({ duration: 0.15 }) }}
           >
-            {row}
+            <RowContent onHeight={easeTo}>{row ? <div className="pt-3">{row}</div> : null}</RowContent>
           </motion.div>
         </AnimatePresence>
       </div>
@@ -256,28 +291,36 @@ export function CommandCardWork({
   /** What the row opens, for a screen reader: "Show the steps". */
   label: string;
   count: ReactNode;
+  /** Null: there is nothing to open, and the row is not pressed. */
   steps: ReactNode;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [opened, setOpen] = useState(false);
+  const open = opened && steps !== null;
   const id = useId();
   return (
     <div>
       <div className="relative flex h-9 items-center gap-4">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={open ? id : undefined}
-          aria-label={label}
-          onClick={() => setOpen((was) => !was)}
-          className="touch-hit absolute inset-y-0 -inset-x-2 rounded-lg transition-colors hover:bg-[hsl(var(--hover-surface)/0.5)] focus-ring"
-        />
+        {steps === null ? null : (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={open ? id : undefined}
+            aria-label={label}
+            onClick={() => setOpen((was) => !was)}
+            className="touch-hit absolute inset-y-0 -inset-x-2 rounded-lg transition-colors hover:bg-[hsl(var(--hover-surface)/0.5)] focus-ring"
+          />
+        )}
         <div className="pointer-events-none relative flex min-w-0 flex-1 items-center">{children}</div>
         <span className="pointer-events-none relative flex shrink-0 items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
           <span data-testid="command-card-count">{count}</span>
           <ChevronDown
             aria-hidden
-            className={cn("h-3.5 w-3.5 transition-transform duration-200 motion-reduce:transition-none", open && "rotate-180")}
+            className={cn(
+              "h-3.5 w-3.5 transition-[transform,opacity] duration-200 motion-reduce:transition-none",
+              open && "rotate-180",
+              steps === null && "opacity-0",
+            )}
           />
         </span>
       </div>

@@ -278,7 +278,7 @@ export const RenderChartPayloadSchema = z.object({
 // ------------------------------------------------------
 // Card events are camelCase with nulls dropped (the agents service's
 // `card_value`), so absent fields are optional; nullish still accepts a null.
-const WORKFLOW_BUILD_STAGES = ["asking", "planning", "building", "checking", "done", "failed"] as const;
+const WORKFLOW_BUILD_STAGES = ["asking", "planning", "building", "checking", "approving", "done", "failed"] as const;
 
 const WorkflowBuildGraphSchema = z.object({
   nodes: z
@@ -296,8 +296,10 @@ export const WorkflowBuildPayloadSchema = z.object({
   log: z.object({ ts: z.number(), text: z.string().max(300) }).nullish(),
   graph: WorkflowBuildGraphSchema.nullish(),
   progress: z.number().min(0).max(1),
-  /** A workflow the user already saved, changed by this build: nothing runs until they publish. */
+  /** A workflow the user already saved, changed by this build. */
   existing: z.boolean().nullish(),
+  /** A step the agent is trying on its own, or how that went. */
+  test: z.object({ stepId: z.string().min(1).max(64), status: z.enum(["running", "passed", "failed"]) }).nullish(),
 });
 
 export const WorkflowDraftPayloadSchema = z.object({
@@ -320,6 +322,13 @@ export const WorkflowDraftPayloadSchema = z.object({
   summary: z.string().nullish(),
   status: z.enum(["done", "finished_with_issues", "stopped"]),
   existing: z.boolean().nullish(),
+  /** Absent on an answer from before the one approval: its draft was left to review. */
+  approval: z.enum(["waiting", "approved", "declined", "not_asked"]).nullish(),
+  live: z.boolean().nullish(),
+  /** When its schedule runs next, ISO in UTC. */
+  nextRun: z.string().nullish(),
+  /** What only the user can give before it can go live, one sentence each. */
+  needs: z.array(z.string()).max(50).nullish(),
 });
 
 // ------------------------------------------------------

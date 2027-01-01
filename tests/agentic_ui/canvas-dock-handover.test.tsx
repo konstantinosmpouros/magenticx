@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from "vitest";
  *
  * Pinned: the canvas and a side panel (Deep research's details) hand the slot
  * over at the width it had — the newcomer takes the old room, so the chat
- * never reflows — and only a handover fades (opening from nothing keeps the
+ * never reflows, except for a live page, which has its own width — and only a handover fades (opening from nothing keeps the
  * canvas's own entrance); the canvas shows its skeleton in the very commit
  * it opens (its chunk is loaded without suspending); and when a run ends or
  * presents a document, a closed canvas's cached reads are dropped (the next
@@ -46,10 +46,14 @@ const asideOf = (openId: string | null): CanvasDockAside => ({
   onClose: vi.fn(),
 });
 
-function Dock({ document, aside }: { document: CanvasDockDocument | null; aside: CanvasDockAside }) {
+function Dock({ document, page = false, aside }: { document: CanvasDockDocument | null; page?: boolean; aside: CanvasDockAside }) {
   return (
     <QueryClientProvider client={new QueryClient()}>
-      <CanvasDock document={document} aside={aside}>
+      <CanvasDock
+        document={document}
+        page={page ? { label: "page", render: () => <p>page</p>, onClose: vi.fn() } : null}
+        aside={aside}
+      >
         <p>chat</p>
       </CanvasDock>
     </QueryClientProvider>
@@ -86,6 +90,25 @@ describe("the side slot changing hands", () => {
     const again = screen.getAllByTestId("side-dock").at(-1)!;
     expect(again).toHaveAttribute("data-held-width", "420");
     expect(again).toHaveAttribute("data-handover", "true");
+  });
+
+  it("opens a live page at the width it has from its card, and gives the panel its own back", () => {
+    const fromCard = render(<Dock document={null} page aside={asideOf(null)} />);
+    const width = screen.getByTestId("canvas-dock-document").style.width;
+    fromCard.unmount();
+
+    const view = render(<Dock document={null} aside={asideOf("conversation")} />);
+    measure(screen.getByTestId("side-dock"), 420);
+    view.rerender(<Dock document={null} page aside={asideOf(null)} />);
+    const page = screen.getByTestId("canvas-dock-document");
+    expect(page.style.width).toBe(width);
+    // Still one step: it fades in where the panel was.
+    expect(page.className).not.toContain("slide-in-from-right-4");
+    measure(page, 704);
+    view.rerender(<Dock document={null} aside={asideOf("conversation")} />);
+    const panel = screen.getAllByTestId("side-dock").at(-1)!;
+    expect(panel).not.toHaveAttribute("data-held-width");
+    expect(panel).toHaveAttribute("data-handover", "true");
   });
 
   it("moves a panel that opens or closes together with the chat, never lifted over it", () => {

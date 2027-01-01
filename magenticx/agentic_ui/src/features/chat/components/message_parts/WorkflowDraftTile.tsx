@@ -1,5 +1,6 @@
 /**
- * The finished draft on the workflow's card (plan 50 R10): what fills its head
+ * The draft of an answer from before the one approval (`WorkflowOutcome` has
+ * what came after it), on the workflow's card (plan 50 R10): what fills its head
  * and its row once the build is done. The head: its name, "Workflow draft · 4
  * steps" and how it stands (the issues left to fix, Saved, Updating…). The row:
  * **Review draft** (the builder, with the "Draft from chat" banner), "Nothing
