@@ -1,180 +1,191 @@
 /**
- * One version of a live page in the chat. While it is built: a sketch of a
- * page on the soft wash, which becomes the code being written, the title and
+ * One version of a live page in the chat: a work card (`command_card/`) whose
+ * scene is the code the agent writes with the page growing out of it
+ * (`PageScene`). Under it the title and the time, what is being done now and
+ * Stop (it stops the whole answer), and the files with their lines, which open
  * the steps (`livePageProgress`, from the answer's own tool calls, which are
  * then not drawn a second time under it).
- * Ready, it becomes the page itself in small (the same `layoutId`), with what
- * it shows of the user's, a download and Open; the whole card opens it beside
- * the chat. The quiet ends are one row: the run ended before the page was ready,
- * or a later version exists (it still opens its own). Where the conversation's
- * pages are not at hand (`LivePagesContext`: a public share) the card is that
- * row too, without the page and without actions.
+ *
+ * When the page is ready the sheet in the scene opens to the edges and is the
+ * page itself in small, with what it shows of the user's, Open and a download;
+ * the whole card opens it beside the chat. The quiet ends are the head alone:
+ * the run ended before the page was ready, or a later version exists (it still
+ * opens its own). Where the conversation's pages are not at hand
+ * (`LivePagesContext`: a public share) the card is that too, without the page
+ * and without actions.
  *
  * Its state is the answer's `LivePageBlock` (folded from the card events, so it
- * replays on reload) and the run's status. Built from the shared parts of a
- * command's card (`command_card/`).
+ * replays on reload) and the run's status.
  */
 import type { MouseEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "framer-motion";
-import { CircleStop, Download, LoaderCircle, PanelsTopLeft } from "lucide-react";
+import { Download, LoaderCircle, PanelsTopLeft } from "lucide-react";
 
-import { livePageProgress, type LivePageFile, type LivePageRun } from "@/features/chat/lib/livePageSteps";
+import { livePageProgress, livePageSketch, type LivePageProgress, type LivePageRun } from "@/features/chat/lib/livePageSteps";
 import { CHAT_SCROLL_ROOT } from "@/features/chat/lib/thumbnailContext";
 import { LivePagePreview } from "@/features/livepages/components/LivePagePreview";
 import { useLivePageDownload } from "@/features/livepages/hooks/useLivePageDownload";
 import { useLivePages, type LivePages } from "@/features/livepages/lib/livePagesContext";
 import { pageSummary } from "@/features/livepages/lib/pageFiles";
 import { hasLaterVersion } from "@/features/livepages/lib/pageVersions";
-import type { LivePageBlock, LivePageVersion, RunTimeline } from "@/shared/lib/types";
-import { EASE_ENTER } from "@/shared/lib/motion/panels";
+import type { LivePageBlock, RunTimeline } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
-import { CommandCardSurface } from "./command_card/CommandCard";
+import { CommandCardScene, CommandCardSurface } from "./command_card/CommandCard";
 import {
+  CommandCardActions,
+  CommandCardBody,
+  CommandCardClock,
   CommandCardHead,
   CommandCardIconButton,
-  CommandCardLiveLine,
-  CommandCardPreview,
   CommandCardSteps,
+  CommandCardStop,
+  CommandCardSwap,
+  CommandCardWork,
 } from "./command_card/CommandCardParts";
 import { OPEN_SURFACE, OpenCue } from "./command_card/OpenSurface";
+import { PageScene } from "./command_card/scenes/PageScene";
 
-/** The card's width (px): as wide as a research's, so the chat's cards line up. */
-const CARD_WIDTH = 440;
-
-/** A page before there is one: its big picture and two smaller pieces, then the code it is written in, newest lines last. */
-function PageSketch({ code }: { code: string }) {
+/** How far the page is: its files with their lines, or before there is one, the step under way; it opens onto all the steps. */
+function PageWork({ progress }: { progress: LivePageProgress }) {
+  const { t } = useTranslation(["livepages", "chat"]);
+  const { steps, files, lineCount } = progress;
+  const step = steps.find(({ state }) => state === "active") ?? steps[0];
   return (
-    <CommandCardPreview>
-      <div className="absolute left-1/2 top-5 h-[200px] w-4/5 -translate-x-1/2 overflow-hidden rounded-t-xl border-border/60 bg-background shadow-[0_10px_30px_-10px_hsl(var(--scrim)/0.28)] dark:border dark:border-b-0">
-        {code ? (
-          // As tall as the sheet is in view, and held at its end: that is where it is being written.
-          <div
-            className="flex h-[156px] flex-col justify-end overflow-hidden px-3.5 pb-2.5 motion-safe:animate-in motion-safe:fade-in"
-            data-testid="live-page-code"
-          >
-            <pre className="shrink-0 whitespace-pre-wrap font-mono text-[9px] leading-[13px] text-muted-foreground [overflow-wrap:anywhere]">
-              {code}
-              <span className="ml-px inline-block h-2.5 w-[1.5px] translate-y-0.5 bg-primary motion-safe:animate-pulse" />
-            </pre>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-3 p-4">
-            <span className="h-[72px] rounded-lg bg-primary/15 motion-safe:animate-pulse" />
-            <span className="flex gap-3">
-              <span className="h-14 flex-1 rounded-lg bg-muted" />
-              <span className="h-14 flex-1 rounded-lg bg-muted" />
-            </span>
-          </div>
-        )}
-      </div>
-    </CommandCardPreview>
-  );
-}
-
-/** The files being written, each with its growing number of lines. A row of its own each, so a number that grows moves nothing. */
-function PageFiles({ files }: { files: readonly LivePageFile[] }) {
-  const { t } = useTranslation("chat");
-  return (
-    <ul className="text-[12px] leading-[18px] text-muted-foreground" data-testid="live-page-line">
-      {files.map((file) => (
-        <li key={file.name} className="flex gap-3">
-          <span className={cn("min-w-0 flex-1 truncate", file.writing && "shimmer-text motion-safe:animate-shimmer-text")}>{file.name}</span>
-          {file.lines ? <span className="shrink-0 tabular-nums">{t("toolViews.lines", { count: file.lines })}</span> : null}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function PageBuilding({ block, title, timeline }: { block: LivePageBlock; title: string; timeline: RunTimeline | null }) {
-  const { t } = useTranslation(["livepages", "common"]);
-  const { steps, live, files, code } = livePageProgress(block, timeline);
-  return (
-    <CommandCardSurface
-      entrance
-      width={CARD_WIDTH}
-      aria-label={t("card.ariaBuilding", { title })}
-      aria-busy
-      data-testid="live-page-card"
-      data-phase="building"
+    <CommandCardWork
+      label={t("chat:workCard.showSteps")}
+      count={lineCount ? t("chat:toolViews.lines", { count: lineCount }) : ""}
+      steps={
+        <CommandCardSteps
+          label={t("steps.label")}
+          steps={steps.map((one) => ({ ...one, stateLabel: t(`steps.state.${one.state}`) }))}
+        />
+      }
     >
-      <PageSketch code={code} />
-      <div className="px-4 pb-3 pt-3.5">
-        <p
-          className="line-clamp-2 text-[15px] font-semibold leading-5 text-foreground [overflow-wrap:anywhere]"
-          data-testid="live-page-title"
-        >
-          {title}
-        </p>
-        <div className="mt-2.5">
-          <CommandCardSteps
-            label={t("steps.label")}
-            steps={steps.map((step) => ({ ...step, stateLabel: t(`steps.state.${step.state}`) }))}
-            live={files.length ? <PageFiles files={files} /> : <CommandCardLiveLine text={live} testId="live-page-line" />}
-          />
-        </div>
-      </div>
-    </CommandCardSurface>
+      {files.length ? (
+        <ul className="flex min-w-0 flex-1 gap-4 overflow-hidden font-mono text-xs" data-testid="live-page-files-written">
+          {files.map((file, index) => (
+            <li
+              key={file.name}
+              className={cn(
+                "flex min-w-0 gap-1.5",
+                file.writing ? "text-foreground" : "text-muted-foreground",
+                // A phone has room for two: the older one is in the steps' count.
+                index < files.length - 2 && "hidden [@container(min-width:25rem)]:flex",
+              )}
+            >
+              <span className="truncate">{file.name}</span>
+              {file.lines ? <span className="tabular-nums text-muted-foreground">{file.lines}</span> : null}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">{step.text}</span>
+      )}
+    </CommandCardWork>
   );
 }
 
-function PageReady({ page, title, pages }: { page: LivePageVersion; title: string; pages: LivePages }) {
+/** The card from the page's start until it can be opened: the same one, so the scene passes from one to the other. */
+function PageWhole({
+  block,
+  title,
+  timeline,
+  pages,
+}: {
+  block: LivePageBlock;
+  title: string;
+  timeline: RunTimeline | null;
+  pages: LivePages | null;
+}) {
   const { t } = useTranslation(["livepages", "common"]);
   const { downloading, download } = useLivePageDownload(pages);
+  const page = pages ? block.ready : null;
+  const progress = page ? null : livePageProgress(block, timeline);
+  const sketch = livePageSketch(block, timeline);
   return (
     <CommandCardSurface
-      width={CARD_WIDTH}
-      aria-label={t("card.aria", { title })}
-      className="relative"
+      entrance={!page}
+      aria-label={t(page ? "card.aria" : "card.ariaBuilding", { title })}
+      aria-busy={!page}
       data-testid="live-page-card"
-      data-phase="ready"
+      data-phase={page ? "ready" : "building"}
     >
-      <button
-        type="button"
-        onClick={(event: MouseEvent<HTMLElement>) => pages.open(page.versionId, event.currentTarget)}
-        aria-label={t("card.openAria", { title })}
-        className={OPEN_SURFACE}
-        data-testid="live-page-open"
-      />
-      <div className="pointer-events-none relative">
-        <CommandCardPreview>
-          <LivePagePreview
-            userId={pages.userId}
-            conversationId={pages.conversationId}
-            versionId={page.versionId}
-            title={title}
-            scrollRoot={CHAT_SCROLL_ROOT}
-          />
-        </CommandCardPreview>
-        <div className="border-t border-border/60 px-4 py-3">
-          <CommandCardHead
-            title={title}
-            titleTestId="live-page-title"
-            subline={<p data-testid="live-page-summary">{pageSummary(page)}</p>}
-            action={
-              <div className="flex shrink-0 items-center gap-1.5">
-                <CommandCardIconButton
-                  icon={downloading ? LoaderCircle : Download}
-                  iconClassName={cn("h-4 w-4", downloading && "motion-safe:animate-spin")}
-                  label={t("download.label", { title })}
-                  title={t("download.short")}
-                  aria-busy={downloading || undefined}
-                  onClick={() => void download(page)}
-                  className="pointer-events-auto"
-                />
-                <OpenCue secondary>{t("common:actions.open")}</OpenCue>
-              </div>
-            }
-          />
-        </div>
+      {page && pages ? (
+        <button
+          type="button"
+          onClick={(event: MouseEvent<HTMLElement>) => pages.open(page.versionId, event.currentTarget)}
+          aria-label={t("card.openAria", { title })}
+          className={OPEN_SURFACE}
+          data-testid="live-page-open"
+        />
+      ) : null}
+      <div className={cn("relative", page && "pointer-events-none")}>
+        <CommandCardScene className="border-b border-border/60">
+          {(width) => (
+            <PageScene
+              width={width}
+              code={progress?.code ?? ""}
+              codeLine={progress?.codeLine ?? null}
+              sketch={sketch}
+              page={
+                page && pages ? (
+                  <LivePagePreview
+                    userId={pages.userId}
+                    conversationId={pages.conversationId}
+                    versionId={page.versionId}
+                    title={title}
+                    scrollRoot={CHAT_SCROLL_ROOT}
+                    // The drawing of the page is under it until the page itself has loaded.
+                    skeleton={!sketch}
+                  />
+                ) : null
+              }
+            />
+          )}
+        </CommandCardScene>
+        <CommandCardBody
+          working={!page}
+          head={
+            <CommandCardHead
+              icon={PanelsTopLeft}
+              state={page ? "over" : "work"}
+              title={title}
+              titleTestId="live-page-title"
+              time={progress ? <CommandCardClock startedAt={progress.startedAt} /> : null}
+              line={page ? pageSummary(page) : (progress?.live ?? "")}
+              lineTestId={page ? "live-page-summary" : "live-page-line"}
+              action={!page && pages?.onStop ? <CommandCardStop label={t("card.stopAria", { title })} onStop={pages.onStop} /> : null}
+            />
+          }
+          row={
+            page ? (
+              <CommandCardActions
+                icons={
+                  <CommandCardIconButton
+                    icon={downloading ? LoaderCircle : Download}
+                    iconClassName={cn("h-4 w-4", downloading && "motion-safe:animate-spin")}
+                    label={t("download.label", { title })}
+                    title={t("download.short")}
+                    aria-busy={downloading || undefined}
+                    onClick={() => void download(page)}
+                    className="pointer-events-auto"
+                  />
+                }
+              >
+                <OpenCue>{t("common:actions.open")}</OpenCue>
+              </CommandCardActions>
+            ) : progress ? (
+              <PageWork progress={progress} />
+            ) : null
+          }
+        />
       </div>
     </CommandCardSurface>
   );
 }
 
-/** The one-row card: a page not made, an earlier version, or a page that cannot be opened from here. */
-function PageRow({
+/** The head alone: a page not made, an earlier version, or a page that cannot be opened from here. */
+function PageQuiet({
   phase,
   title,
   line,
@@ -188,9 +199,7 @@ function PageRow({
   const { t } = useTranslation(["livepages", "common"]);
   return (
     <CommandCardSurface
-      width={CARD_WIDTH}
       aria-label={t("card.ariaLine", { title, line })}
-      className="relative"
       data-testid="live-page-card"
       data-phase={phase}
     >
@@ -203,13 +212,14 @@ function PageRow({
           data-testid="live-page-open"
         />
       ) : null}
-      <div className={cn("relative px-4 py-3", onOpen && "pointer-events-none")}>
+      <div className={cn("relative p-4", onOpen && "pointer-events-none")}>
         <CommandCardHead
-          icon={phase === "stopped" ? CircleStop : PanelsTopLeft}
-          tone="muted"
+          icon={PanelsTopLeft}
+          state="over"
           title={title}
           titleTestId="live-page-title"
-          subline={<p data-testid="live-page-summary">{line}</p>}
+          line={line}
+          lineTestId="live-page-summary"
           action={onOpen ? <OpenCue secondary>{t("common:actions.open")}</OpenCue> : null}
         />
       </div>
@@ -220,39 +230,30 @@ function PageRow({
 export function LivePageCard({
   block,
   run,
-  messageId,
   timeline,
 }: {
   block: LivePageBlock;
   run: LivePageRun;
-  messageId?: string;
   /** The whole answer: the steps are read from its tool calls. */
   timeline: RunTimeline | null;
 }) {
   const { t } = useTranslation(["livepages", "common"]);
-  const reduce = useReducedMotion() ?? false;
   const pages = useLivePages();
   const title = block.title || t("card.untitled");
-  const layoutId = `live-page-${messageId ?? "answer"}-${block.id}`;
   const page = block.ready;
 
-  let key: string;
+  let name: string;
   let body: ReactNode;
-  if (!page) {
-    key = run === "live" ? "building" : "stopped";
-    body =
-      run === "live" ? (
-        <PageBuilding block={block} title={title} timeline={timeline} />
-      ) : (
-        <PageRow phase="stopped" title={title} line={t("card.stopped")} />
-      );
-  } else if (!pages) {
-    key = "plain";
-    body = <PageRow phase="plain" title={title} line={pageSummary(page)} />;
-  } else if (hasLaterVersion(pages.versions, page)) {
-    key = "earlier";
+  if (!page && run !== "live") {
+    name = "stopped";
+    body = <PageQuiet phase="stopped" title={title} line={t("card.stopped")} />;
+  } else if (page && !pages) {
+    name = "plain";
+    body = <PageQuiet phase="plain" title={title} line={pageSummary(page)} />;
+  } else if (page && pages && hasLaterVersion(pages.versions, page)) {
+    name = "earlier";
     body = (
-      <PageRow
+      <PageQuiet
         phase="earlier"
         title={title}
         line={t("card.earlier")}
@@ -260,21 +261,8 @@ export function LivePageCard({
       />
     );
   } else {
-    key = "ready";
-    body = <PageReady page={page} title={title} pages={pages} />;
+    name = "card";
+    body = <PageWhole block={block} title={title} timeline={timeline} pages={pages} />;
   }
-
-  return (
-    <LayoutGroup id={layoutId}>
-      <AnimatePresence mode="popLayout" initial={false}>
-        <motion.div
-          key={key}
-          layoutId={layoutId}
-          transition={{ layout: { duration: reduce ? 0 : 0.36, ease: EASE_ENTER } }}
-        >
-          {body}
-        </motion.div>
-      </AnimatePresence>
-    </LayoutGroup>
-  );
+  return <CommandCardSwap name={name}>{body}</CommandCardSwap>;
 }

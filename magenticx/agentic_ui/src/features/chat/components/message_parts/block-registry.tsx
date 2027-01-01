@@ -135,7 +135,6 @@ export const BLOCK_REGISTRY: Record<
     <LivePageCard
       block={block as LivePageBlock}
       run={ctx.runStatus}
-      messageId={ctx.message?.id}
       timeline={ctx.timeline ?? null}
     />
   ),

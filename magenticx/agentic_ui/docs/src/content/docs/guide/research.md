@@ -37,6 +37,8 @@ Deep research also uses more tokens. You can start up to five of each kind an ho
 4. It shows a plan. Choose **Start**, **Narrow it**, or **Change direction** and say how. You can change the plan twice.
 5. Leave it to work. You can close the page.
 
+While it works, its card shows the question it is at, what it reads, and how far it is. Choose the line at the bottom of the card for the whole plan. In Deep research each question is a star: the telescope points at the one it studies, and the finished ones are joined. The square stops it.
+
 The research waits up to 30 minutes for your answer to a question or the plan. Then it closes, and you can send your question again.
 
 :::tip[Ask well]

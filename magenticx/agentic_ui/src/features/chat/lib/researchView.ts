@@ -3,10 +3,9 @@
  * state is unit-tested without rendering.
  *
  * One research is one card: while the run goes it is the **working card** (the
- * plan's questions with their state, a bar with one piece for each, one live
- * line; the log and the meters live in the details panel); once
- * `RESEARCH_REPORT` arrives it is the **report tile**, the report's first page
- * in small. A run that ended without a report is the same card, compact, with
+ * question it is at, one live line, how far it is; the log and the meters live
+ * in the details panel); once `RESEARCH_REPORT` arrives the same card is the
+ * **report tile**. A run that ended without a report is the same card, compact, with
  * its own line: **answered** (stage `done`, no report: the agent replied in
  * chat — never a failure), **stopped** (the
  * user's Stop: no report event, the run's own status says it; the draft is
@@ -20,6 +19,7 @@ import { citationHostname } from "@/shared/lib/citations";
 import { i18n } from "@/shared/lib/i18n";
 import { formatNumber } from "@/shared/lib/i18n/format";
 import { isHttpUrl } from "@/shared/lib/schemas";
+import { siteHost } from "@/shared/lib/siteIcons";
 import type {
   AttachmentOut,
   CitationSource,
@@ -27,6 +27,7 @@ import type {
   ResearchBlock,
   ResearchExhaustedBy,
   ResearchMode,
+  ResearchReport,
   ResearchSearchSource,
   ResearchStage,
   RunTimeline,
@@ -34,10 +35,6 @@ import type {
   TimelineTerminalStatus,
   TimelineToolExecution,
 } from "@/shared/lib/types";
-import type { CommandCardSegment } from "@/features/chat/components/message_parts/command_card/CommandCardParts";
-
-/** The card's width on a wide screen (px), in every state; a phone gets the message's width. */
-export const RESEARCH_CARD_WIDTH = 440;
 
 /** The run the card belongs to: still going, or how it ended (unknown on an old answer). */
 export type ResearchRunStatus = "live" | TimelineTerminalStatus | undefined;
@@ -146,7 +143,7 @@ export function researchSourceCount(block: Pick<ResearchBlock, "report" | "count
   return block.report?.sourceCount ?? Math.max(block.counters?.sources ?? 0, answerCount);
 }
 
-type ResearchQuestion = NonNullable<ResearchBlock["plan"]>["questions"][number];
+export type ResearchQuestion = NonNullable<ResearchBlock["plan"]>["questions"][number];
 
 /**
  * The plan's questions as the working card shows them. While the report is
@@ -159,32 +156,21 @@ export function researchQuestions(block: Pick<ResearchBlock, "plan" | "stage">):
   return questions.map((question) => (question.status === "active" ? { ...question, status: "done" } : question));
 }
 
+/** One piece of the working card's bar: behind, being worked on, or still ahead. */
+type ResearchSegment = "done" | "live" | "ahead";
+
 /**
  * The working card's bar, a piece per question (none without a plan). One piece
  * is always live, because a full bar would say the research is over: the active
  * question's, else the first one ahead, else the last (the report is being written).
  */
-export function researchSegments(questions: readonly ResearchQuestion[]): CommandCardSegment[] {
+export function researchSegments(questions: readonly ResearchQuestion[]): ResearchSegment[] {
   const active = questions.findIndex((question) => question.status === "active");
   const ahead = questions.findIndex((question) => question.status === "pending");
   const live = active >= 0 ? active : ahead >= 0 ? ahead : questions.length - 1;
   return questions.map((question, index) =>
     index === live ? "live" : question.status === "pending" ? "ahead" : "done",
   );
-}
-
-/** How many of the plan's questions were looked into: a skipped or never started one is not counted. */
-export function researchedQuestionCount(block: Pick<ResearchBlock, "plan">): number {
-  return (block.plan?.questions ?? []).filter(({ status }) => status === "done" || status === "active").length;
-}
-
-/** "42 s", "1 min 4 s"; null under a second, where a number says nothing. */
-export function researchElapsedLabel(seconds: number | null): string | null {
-  if (seconds === null || seconds < 1) return null;
-  const minutes = Math.floor(seconds / 60);
-  return minutes
-    ? i18n.t("chat:research.elapsed.ms", { m: minutes, s: seconds % 60 })
-    : i18n.t("chat:research.elapsed.s", { s: seconds });
 }
 
 /**
@@ -295,6 +281,36 @@ export function researchSourceRows(
   const rows = sources.map((source) => ({ source, number: numbers.get(source.id) ?? null }));
   const cited = rows.filter((row) => row.number !== null).sort((a, b) => a.number! - b.number!);
   return [...cited, ...rows.filter((row) => row.number === null)];
+}
+
+/** The sites the research found, each once, in the order it found them: a site's place in the card never changes. */
+export function researchSites(sources: readonly CitationSource[]): string[] {
+  return [...new Set(sources.map((source) => siteHost(source.url)).filter(Boolean))];
+}
+
+/** Which question the work is at, counted from 1; null without a plan. */
+export function researchQuestionNumber(questions: readonly ResearchQuestion[]): number | null {
+  const live = researchSegments(questions).indexOf("live");
+  return live < 0 ? null : live + 1;
+}
+
+/**
+ * The finished card's one line: "Research · 14 sources · 1 still open". What is
+ * still open is the report's own list. The plan's statuses are not read for
+ * it: the service closes them when the work ends, so a question a budget cut
+ * short reads done there, and one the agent never marked reads skipped.
+ */
+export function researchReportLine(block: Pick<ResearchBlock, "mode" | "plan">, report: ResearchReport): string {
+  const questions = block.mode === "deep" ? (block.plan?.questions.length ?? 0) : 0;
+  const open = report.openQuestions.length;
+  return [
+    researchModeLabel(block.mode),
+    questions ? i18n.t("chat:research.questionCount", { count: questions }) : null,
+    i18n.t("chat:research.sourceCount", { count: report.sourceCount }),
+    open ? i18n.t("chat:research.stillOpen", { count: open }) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 /**

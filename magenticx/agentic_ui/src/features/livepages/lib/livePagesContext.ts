@@ -16,6 +16,8 @@ export type LivePages = {
   versions: readonly LivePageVersion[];
   /** Opens a version beside the chat; `anchor` is what was clicked, kept in place as the chat narrows. */
   open: (versionId: string, anchor?: HTMLElement | null) => void;
+  /** Stops the answer that is being written, and the page it makes with it; null while none is. */
+  onStop: (() => void) | null;
 };
 
 export const LivePagesContext = createContext<LivePages | null>(null);

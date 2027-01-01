@@ -13,7 +13,7 @@ A live page is a small website that an agent makes for you in a chat: a trip wit
 
 Attach the files that belong in it and say what you want: "make a page of our week on Naxos from these photos, with the costs from the Excel".
 
-A card appears in the answer and shows the steps while the agent looks at your files and writes the page. When it is ready, the card shows the page itself in small.
+A card appears in the answer. While the agent writes, it shows the code and, over it, the page taking shape. Choose the line with the files to see the steps. The square stops the whole answer. When the page is ready, the card shows it in small.
 
 ## Open it
 
@@ -24,6 +24,14 @@ Choose the card. The page opens beside the chat, and on a phone over it. **Full 
 | **Page** | Shows the page. |
 | **Files** | Lists what the page is made of, and the files of yours that it shows. |
 | **Download** | Saves everything as a ZIP. |
+
+## Find a page again
+
+The side panel has a **Live pages** tab. Open the panel with the button at the top right, then choose **Live pages**. It lists every page of the conversation, the latest first, and says what the agent does on one it is still making.
+
+- Choose a page to open it. The arrow at its top left brings you back to the list. The × closes the page.
+- **Earlier versions** are under a page that has been changed.
+- **Download** is at the end of each row. With a mouse, it shows when you point at the row.
 
 ## Change it
 

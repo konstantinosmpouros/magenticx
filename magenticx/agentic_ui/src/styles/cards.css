@@ -1,0 +1,74 @@
+/* The chat's work cards (features/chat command_card: Live page, Research, Deep
+   research, Workflow): the few things in their scenes that move on their own
+   while the work goes on. Opacity and transform only, each on an element of its
+   own, so the compositor runs them and a ten minute research costs the page
+   nothing between events.
+
+   `.card-loop` marks every one of them: a card that is off screen
+   (`data-still`, cardMotion.ts) and reduced motion hold them still. */
+
+.card-caret {
+  animation: card-caret 1.1s step-end infinite;
+}
+
+/* The star of the question being looked into. */
+.card-breathe {
+  animation: card-breathe 4s ease-in-out infinite;
+}
+
+/* A signal passing through a workflow's wires: again and again while it is
+   built, once when it is done. --card-at: when this wire's turn comes. */
+.card-signal {
+  opacity: 0;
+  animation: card-signal 3.2s var(--card-at, 0s) infinite;
+}
+.card-signal-once {
+  opacity: 0;
+  animation: card-signal-once 0.7s var(--card-at, 0s) 1 both;
+}
+
+[data-still] .card-loop {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-loop {
+    animation: none;
+  }
+}
+
+@keyframes card-caret {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes card-breathe {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 0.75;
+    transform: scale(1.15);
+  }
+}
+@keyframes card-signal {
+  0%,
+  18%,
+  100% {
+    opacity: 0;
+  }
+  6%,
+  12% {
+    opacity: 1;
+  }
+}
+@keyframes card-signal-once {
+  30% {
+    opacity: 1;
+  }
+  0%,
+  100% {
+    opacity: 0;
+  }
+}

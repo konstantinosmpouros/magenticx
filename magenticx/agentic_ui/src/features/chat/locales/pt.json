@@ -1372,7 +1372,6 @@
     "ariaWaiting": "Aguardando o fluxo de trabalho {{title}}",
     "ariaUpdating": "Atualizando o fluxo de trabalho {{title}}",
     "ariaBuilding": "Construindo o fluxo de trabalho {{title}}",
-    "placeholder": "As etapas aparecem aqui à medida que são adicionadas.",
     "buildProgress": "Progresso da construção",
     "draft": "Rascunho do fluxo de trabalho",
     "draftWith": "Rascunho do fluxo de trabalho · {{detail}}",
@@ -1404,7 +1403,6 @@
     "assumptions": "Premissas",
     "summary": "Resumo",
     "workflow": "Fluxo de trabalho",
-    "captionVersion": "{{kind}} v{{version}} · {{steps}}",
     "caption": "{{kind}} · {{steps}}",
     "stoppedEarly": "Parado antes do fim",
     "warnings_one": "{{count}} aviso",
@@ -1418,7 +1416,6 @@
     "buildDetails": "Detalhes da construção",
     "discardDraft": "Descartar rascunho",
     "tileAria": "{{kind}} {{name}}",
-    "more": "+{{count}} mais",
     "noteSave": "Nada é executado até você salvar.",
     "discard": "Descartar",
     "discardTitle": "Descartar este rascunho?",
@@ -1440,6 +1437,20 @@
     "changedSinceBody": "Veja as alterações mais recentes e tente de novo.",
     "changes": "Alterações",
     "changesLoading": "A carregar as alterações…"
+  },
+  "workCard": {
+    "showPlan": "Mostrar o plano",
+    "showSteps": "Mostrar as etapas",
+    "nOf": "{{n}} de {{count}}",
+    "stage": {
+      "choose": "Escolher",
+      "add": "Adicionar",
+      "check": "Verificar"
+    },
+    "assumptions_one": "{{count}} premissa",
+    "assumptions_many": "{{count}} premissas",
+    "assumptions_other": "{{count}} premissas",
+    "reviewDraft": "Revisar rascunho"
   },
   "planUi": {
     "plan": "Plano",
@@ -1567,28 +1578,13 @@
       "failed": "Falhou antes de escrever um relatório",
       "answered": "Respondida no chat, sem relatório"
     },
-    "reportKind": {
-      "research": "Relatório de pesquisa",
-      "deep": "Relatório de pesquisa aprofundada"
-    },
     "openReport": "Abrir relatório",
-    "sourcesSoFar_one": "{{count}} fonte até agora",
-    "sourcesSoFar_other": "{{count}} fontes até agora",
-    "sourcesSoFar_many": "{{count}} fontes até agora",
     "questionCount_one": "{{count}} pergunta",
     "questionCount_other": "{{count}} perguntas",
     "questionCount_many": "{{count}} perguntas",
     "stillOpen_one": "{{count}} ainda em aberto",
     "stillOpen_other": "{{count}} ainda em aberto",
     "stillOpen_many": "{{count}} ainda em aberto",
-    "elapsed": {
-      "s": "{{s}} s",
-      "ms": "{{m}} min {{s}} s"
-    },
-    "page": {
-      "summary": "Resumo",
-      "findings": "Conclusões"
-    },
     "openReportAria": "Abrir relatório: {{title}}",
     "openDraftAria": "Abrir rascunho: {{title}}",
     "detailsAria": "Detalhes de «{{title}}»",
@@ -1767,6 +1763,7 @@
       "browser": "Navegador",
       "plan": "Plano",
       "files": "Arquivos",
+      "pages": "Páginas interativas",
       "used": "Usados aqui"
     },
     "runningCount_one": "{{count}} em execução",
@@ -1787,6 +1784,10 @@
     "outputs": "Resultados",
     "yourFiles": "Seus arquivos",
     "openFile": "Abrir {{name}}",
+    "earlierVersions_one": "{{count}} versão anterior",
+    "earlierVersions_many": "{{count}} versões anteriores",
+    "earlierVersions_other": "{{count}} versões anteriores",
+    "earlierOf": "Versões anteriores de {{title}}",
     "web": "Pesquisa na web",
     "showAll": "Mostrar todos os {{total}}",
     "connectors": "Conectores",
@@ -1811,6 +1812,10 @@
       "files": {
         "title": "Nenhum arquivo ainda",
         "text": "O que o agente cria e o que você anexa aparecerá aqui."
+      },
+      "pages": {
+        "title": "Nenhuma página interativa ainda",
+        "text": "Os pequenos sites que o agente cria para você aparecerão aqui."
       },
       "used": {
         "title": "Nada usado ainda",

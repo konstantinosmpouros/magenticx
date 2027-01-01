@@ -1322,7 +1322,6 @@
     "ariaWaiting": "Warte auf Workflow {{title}}",
     "ariaUpdating": "Workflow {{title}} wird aktualisiert",
     "ariaBuilding": "Workflow {{title}} wird gebaut",
-    "placeholder": "Schritte erscheinen hier, sobald sie hinzugefügt werden.",
     "buildProgress": "Baufortschritt",
     "draft": "Workflow-Entwurf",
     "draftWith": "Workflow-Entwurf · {{detail}}",
@@ -1354,7 +1353,6 @@
     "assumptions": "Annahmen",
     "summary": "Zusammenfassung",
     "workflow": "Workflow",
-    "captionVersion": "{{kind}} v{{version}} · {{steps}}",
     "caption": "{{kind}} · {{steps}}",
     "stoppedEarly": "Vorzeitig gestoppt",
     "warnings_one": "{{count}} Warnung",
@@ -1367,7 +1365,6 @@
     "buildDetails": "Baudetails",
     "discardDraft": "Entwurf verwerfen",
     "tileAria": "{{kind}} {{name}}",
-    "more": "+{{count}} weitere",
     "noteSave": "Nichts läuft, bis du ihn speicherst.",
     "discard": "Verwerfen",
     "discardTitle": "Diesen Entwurf verwerfen?",
@@ -1389,6 +1386,19 @@
     "changedSinceBody": "Sieh dir die neuesten Änderungen an und versuche es erneut.",
     "changes": "Änderungen",
     "changesLoading": "Änderungen werden geladen…"
+  },
+  "workCard": {
+    "showPlan": "Plan anzeigen",
+    "showSteps": "Schritte anzeigen",
+    "nOf": "{{n}} von {{count}}",
+    "stage": {
+      "choose": "Wählen",
+      "add": "Hinzufügen",
+      "check": "Prüfen"
+    },
+    "assumptions_one": "{{count}} Annahme",
+    "assumptions_other": "{{count}} Annahmen",
+    "reviewDraft": "Entwurf prüfen"
   },
   "planUi": {
     "plan": "Plan",
@@ -1513,25 +1523,11 @@
       "failed": "Fehlgeschlagen, bevor ein Bericht entstand",
       "answered": "Im Chat beantwortet, kein Bericht"
     },
-    "reportKind": {
-      "research": "Recherchebericht",
-      "deep": "Tiefenrecherche-Bericht"
-    },
     "openReport": "Bericht öffnen",
-    "sourcesSoFar_one": "Bisher {{count}} Quelle",
-    "sourcesSoFar_other": "Bisher {{count}} Quellen",
     "questionCount_one": "{{count}} Frage",
     "questionCount_other": "{{count}} Fragen",
     "stillOpen_one": "{{count}} noch offen",
     "stillOpen_other": "{{count}} noch offen",
-    "elapsed": {
-      "s": "{{s}} s",
-      "ms": "{{m}} min {{s}} s"
-    },
-    "page": {
-      "summary": "Zusammenfassung",
-      "findings": "Ergebnisse"
-    },
     "openReportAria": "Bericht öffnen: {{title}}",
     "openDraftAria": "Entwurf öffnen: {{title}}",
     "detailsAria": "Details zu „{{title}}“",
@@ -1682,6 +1678,7 @@
       "browser": "Browser",
       "plan": "Plan",
       "files": "Dateien",
+      "pages": "Live-Seiten",
       "used": "Hier verwendet"
     },
     "runningCount_one": "{{count}} aktiv",
@@ -1699,6 +1696,9 @@
     "outputs": "Ergebnisse",
     "yourFiles": "Deine Dateien",
     "openFile": "{{name}} öffnen",
+    "earlierVersions_one": "{{count}} frühere Version",
+    "earlierVersions_other": "{{count}} frühere Versionen",
+    "earlierOf": "Frühere Versionen von {{title}}",
     "web": "Websuche",
     "showAll": "Alle {{total}} anzeigen",
     "connectors": "Konnektoren",
@@ -1722,6 +1722,10 @@
       "files": {
         "title": "Noch keine Dateien",
         "text": "Was der Agent erstellt und was du anhängst, erscheint hier."
+      },
+      "pages": {
+        "title": "Noch keine Live-Seiten",
+        "text": "Die kleinen Websites, die der Agent für dich erstellt, erscheinen hier."
       },
       "used": {
         "title": "Noch nichts verwendet",

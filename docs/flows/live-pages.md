@@ -216,21 +216,25 @@ The outline is one element beside `<body>`, in the top layer and in a closed sha
 
 | State | When | What it shows |
 | --- | --- | --- |
-| building | not ready, the run is live | a sketch of a page, then in the same sheet the newest lines of the code being written; the title, the steps |
-| ready | ready, no later version | the page in small, what it shows of the user's, download, Open |
+| building | not ready, the run is live | the newest lines of the code being written, and over their corner the page as far as it is written; the title and the time, what is done now, Stop, and the files with their lines |
+| ready | ready, no later version | the same card: that sheet opens to the edges and the real page in small fades in; what it shows of the user's, or how many files it has, Open, download |
 | stopped | not ready, the run is over | "Stopped before the page was ready" |
 | earlier | a later version is on this branch | one quiet row that opens its own version |
 | plain | no `LivePagesContext` (a public share) | title and counts, no page, no actions |
 
-**While it is written**, "Write the page" lists its newest three files, each with its growing number of lines, several at once when the agent writes them side by side. Only the newest lines are drawn, without highlighting. A file that has not said its path yet is held back from the thoughts, so no row comes and goes under the card.
+**While it is written**, the row under the title names its newest three files, each with its growing number of lines, several at once when the agent writes them side by side. Only the newest lines of code are drawn, without highlighting. A file that has not said its path yet is held back from the thoughts, so no row comes and goes under the card. **Stop** is the composer's Stop: it ends the whole answer.
 
-**The steps** (`features/chat/lib/livePageSteps.ts`) come from the answer's own tool calls between the two events: uploads looked at or read, files written in the page's folder. `TimelineSequence` leaves those calls out of the thoughts. Commands, and calls that failed or were refused, stay there. `start_page` and `present_page` send no tool events, so "Check the page" is inferred: nothing is being written and every file `index.html` names is there.
+**The page beside its code** (`features/chat/lib/pageSketch.ts`) is a drawing, not the page: nothing of the page runs or loads before it is ready. The pieces of `index.html` that are written so far (its top, up to six boxes, which of them have a title or a picture) and the colours its CSS gives them, variables followed. Only a plain colour is taken from the CSS, never an address. When nothing can be drawn (a page its script builds, a small change inside a file) the code has the whole width.
+
+**The steps** (`features/chat/lib/livePageSteps.ts`), which that row opens, come from the answer's own tool calls between the two events: uploads looked at or read, files written in the page's folder. `TimelineSequence` leaves those calls out of the thoughts. Commands, and calls that failed or were refused, stay there. `start_page` and `present_page` send no tool events, so "Check the page" is inferred: nothing is being written and every file `index.html` names is there.
 
 **The address** (`useLivePageAddress`) is asked for once per version and shared by the card and the panel. It lives in the query cache only: never in our URL, in storage or in a log. It is renewed 5 minutes before it expires. Only a path under `/api/v1/pages/live/` is ever put in a frame.
 
 **The page in small** (`LivePagePreview`) is the page laid out 1280 px wide and scaled with a transform, in an inert `sandbox="allow-scripts"` frame. It loads within 320 px of the view and is dropped when far. At most 3 run at once.
 
 **The panel** (`LivePagePanel`) stands in the canvas's place (`CanvasDock`), opened by `?page=<versionId>`. A page and a document never share the URL. The frame (`allow-scripts allow-forms`) stays mounted while the panel is resized, covers the chat or shows the files. The versions come from the cards of the branch on screen. Files lists the page's folder and the uploads it shows, with the ZIP at the foot.
+
+**The side panel's Live pages tab** (`PagesTab`, rows from `branchPages` in `features/chat/lib/conversationPanel.ts`) lists the branch's pages, one row per folder, the one changed last first: the title, "3 files · Version 2", when its answer began. Under a page with more versions, "2 earlier versions" opens the list of them. A page being made is on top and says the card's live line; when it already has a version, its row opens that one. Everything is read from the messages the chat holds, and there is no endpoint. Opening a page from the tab takes the panel's place, and then the page has a **back arrow**: it, Escape and the browser's Back return to the tab (`usePanelPage`), and the X leaves for the chat. A page opened from its card has no arrow. The Files tab does not list a page's own files: they are in `conversation_files`, and only a presented file becomes an attachment.
 
 **Send to chat** (`usePageMessages`) hears only the panel's own frame (`event.source`; a sandboxed frame has no origin to compare), only `{type: "magenticx:send-to-chat", text}` with nothing more in it, and only just after the user pressed something. The text goes after what is in the message box and is never sent. Over 4,000 characters it is refused whole.
 

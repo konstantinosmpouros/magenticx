@@ -1372,7 +1372,6 @@
     "ariaWaiting": "Esperando al flujo de trabajo {{title}}",
     "ariaUpdating": "Actualizando el flujo de trabajo {{title}}",
     "ariaBuilding": "Creando el flujo de trabajo {{title}}",
-    "placeholder": "Los pasos aparecen aquí a medida que se añaden.",
     "buildProgress": "Progreso de la creación",
     "draft": "Borrador de flujo de trabajo",
     "draftWith": "Borrador de flujo de trabajo · {{detail}}",
@@ -1404,7 +1403,6 @@
     "assumptions": "Supuestos",
     "summary": "Resumen",
     "workflow": "Flujo de trabajo",
-    "captionVersion": "{{kind}} v{{version}} · {{steps}}",
     "caption": "{{kind}} · {{steps}}",
     "stoppedEarly": "Detenido antes de tiempo",
     "warnings_one": "{{count}} advertencia",
@@ -1418,7 +1416,6 @@
     "buildDetails": "Detalles de la creación",
     "discardDraft": "Descartar borrador",
     "tileAria": "{{kind}} {{name}}",
-    "more": "+{{count}} más",
     "noteSave": "No se ejecuta nada hasta que lo guardes.",
     "discard": "Descartar",
     "discardTitle": "¿Descartar este borrador?",
@@ -1440,6 +1437,20 @@
     "changedSinceBody": "Revisa los últimos cambios e inténtalo de nuevo.",
     "changes": "Cambios",
     "changesLoading": "Cargando los cambios…"
+  },
+  "workCard": {
+    "showPlan": "Mostrar el plan",
+    "showSteps": "Mostrar los pasos",
+    "nOf": "{{n}} de {{count}}",
+    "stage": {
+      "choose": "Elegir",
+      "add": "Añadir",
+      "check": "Comprobar"
+    },
+    "assumptions_one": "{{count}} supuesto",
+    "assumptions_many": "{{count}} supuestos",
+    "assumptions_other": "{{count}} supuestos",
+    "reviewDraft": "Revisar borrador"
   },
   "planUi": {
     "plan": "Plan",
@@ -1567,28 +1578,13 @@
       "failed": "Falló antes de redactar un informe",
       "answered": "Respondida en el chat, sin informe"
     },
-    "reportKind": {
-      "research": "Informe de investigación",
-      "deep": "Informe de investigación a fondo"
-    },
     "openReport": "Abrir informe",
-    "sourcesSoFar_one": "{{count}} fuente hasta ahora",
-    "sourcesSoFar_other": "{{count}} fuentes hasta ahora",
-    "sourcesSoFar_many": "{{count}} fuentes hasta ahora",
     "questionCount_one": "{{count}} pregunta",
     "questionCount_other": "{{count}} preguntas",
     "questionCount_many": "{{count}} preguntas",
     "stillOpen_one": "{{count}} aún abierta",
     "stillOpen_other": "{{count}} aún abiertas",
     "stillOpen_many": "{{count}} aún abiertas",
-    "elapsed": {
-      "s": "{{s}} s",
-      "ms": "{{m}} min {{s}} s"
-    },
-    "page": {
-      "summary": "Resumen",
-      "findings": "Hallazgos"
-    },
     "openReportAria": "Abrir informe: {{title}}",
     "openDraftAria": "Abrir borrador: {{title}}",
     "detailsAria": "Detalles de «{{title}}»",
@@ -1767,6 +1763,7 @@
       "browser": "Navegador",
       "plan": "Plan",
       "files": "Archivos",
+      "pages": "Páginas en vivo",
       "used": "Usado aquí"
     },
     "runningCount_one": "{{count}} en curso",
@@ -1787,6 +1784,10 @@
     "outputs": "Resultados",
     "yourFiles": "Tus archivos",
     "openFile": "Abrir {{name}}",
+    "earlierVersions_one": "{{count}} versión anterior",
+    "earlierVersions_many": "{{count}} versiones anteriores",
+    "earlierVersions_other": "{{count}} versiones anteriores",
+    "earlierOf": "Versiones anteriores de {{title}}",
     "web": "Búsqueda web",
     "showAll": "Mostrar los {{total}}",
     "connectors": "Conectores",
@@ -1811,6 +1812,10 @@
       "files": {
         "title": "Aún no hay archivos",
         "text": "Lo que crea el agente y lo que adjuntas aparecerá aquí."
+      },
+      "pages": {
+        "title": "Aún no hay páginas en vivo",
+        "text": "Los pequeños sitios web que el agente crea para ti aparecerán aquí."
       },
       "used": {
         "title": "Aún no se ha usado nada",

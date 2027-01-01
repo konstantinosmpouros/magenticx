@@ -1322,7 +1322,6 @@
     "ariaWaiting": "Αναμονή για τη ροή εργασιών {{title}}",
     "ariaUpdating": "Ενημέρωση της ροής εργασιών {{title}}",
     "ariaBuilding": "Δημιουργία της ροής εργασιών {{title}}",
-    "placeholder": "Τα βήματα εμφανίζονται εδώ καθώς προστίθενται.",
     "buildProgress": "Πρόοδος δημιουργίας",
     "draft": "Πρόχειρη ροή εργασιών",
     "draftWith": "Πρόχειρη ροή εργασιών · {{detail}}",
@@ -1354,7 +1353,6 @@
     "assumptions": "Παραδοχές",
     "summary": "Σύνοψη",
     "workflow": "Ροή εργασιών",
-    "captionVersion": "{{kind}} v{{version}} · {{steps}}",
     "caption": "{{kind}} · {{steps}}",
     "stoppedEarly": "Διακόπηκε νωρίς",
     "warnings_one": "{{count}} προειδοποίηση",
@@ -1367,7 +1365,6 @@
     "buildDetails": "Λεπτομέρειες δημιουργίας",
     "discardDraft": "Απόρριψη πρόχειρου",
     "tileAria": "{{kind}} {{name}}",
-    "more": "+{{count}} ακόμη",
     "noteSave": "Τίποτα δεν εκτελείται μέχρι να το αποθηκεύσετε.",
     "discard": "Απόρριψη",
     "discardTitle": "Απόρριψη αυτού του πρόχειρου;",
@@ -1389,6 +1386,19 @@
     "changedSinceBody": "Δες τις τελευταίες αλλαγές και δοκίμασε ξανά.",
     "changes": "Αλλαγές",
     "changesLoading": "Φόρτωση αλλαγών…"
+  },
+  "workCard": {
+    "showPlan": "Εμφάνιση του πλάνου",
+    "showSteps": "Εμφάνιση των βημάτων",
+    "nOf": "{{n}} από {{count}}",
+    "stage": {
+      "choose": "Επιλογή",
+      "add": "Προσθήκη",
+      "check": "Έλεγχος"
+    },
+    "assumptions_one": "{{count}} παραδοχή",
+    "assumptions_other": "{{count}} παραδοχές",
+    "reviewDraft": "Έλεγχος πρόχειρου"
   },
   "planUi": {
     "plan": "Πλάνο",
@@ -1513,25 +1523,11 @@
       "failed": "Απέτυχε πριν γραφτεί αναφορά",
       "answered": "Απάντησε στη συνομιλία, χωρίς αναφορά"
     },
-    "reportKind": {
-      "research": "Αναφορά έρευνας",
-      "deep": "Αναφορά βαθιάς έρευνας"
-    },
     "openReport": "Άνοιγμα αναφοράς",
-    "sourcesSoFar_one": "{{count}} πηγή ως τώρα",
-    "sourcesSoFar_other": "{{count}} πηγές ως τώρα",
     "questionCount_one": "{{count}} ερώτηση",
     "questionCount_other": "{{count}} ερωτήσεις",
     "stillOpen_one": "{{count}} ακόμα ανοιχτή",
     "stillOpen_other": "{{count}} ακόμα ανοιχτές",
-    "elapsed": {
-      "s": "{{s}} δ.",
-      "ms": "{{m}} λ. {{s}} δ."
-    },
-    "page": {
-      "summary": "Σύνοψη",
-      "findings": "Ευρήματα"
-    },
     "openReportAria": "Άνοιγμα αναφοράς: {{title}}",
     "openDraftAria": "Άνοιγμα προσχεδίου: {{title}}",
     "detailsAria": "Λεπτομέρειες για «{{title}}»",
@@ -1682,6 +1678,7 @@
       "browser": "Πρόγραμμα περιήγησης",
       "plan": "Σχέδιο",
       "files": "Αρχεία",
+      "pages": "Ζωντανές σελίδες",
       "used": "Χρησιμοποιήθηκαν"
     },
     "runningCount_one": "{{count}} εκτελείται",
@@ -1699,6 +1696,9 @@
     "outputs": "Αποτελέσματα",
     "yourFiles": "Τα αρχεία σας",
     "openFile": "Άνοιγμα: {{name}}",
+    "earlierVersions_one": "{{count}} προηγούμενη έκδοση",
+    "earlierVersions_other": "{{count}} προηγούμενες εκδόσεις",
+    "earlierOf": "Προηγούμενες εκδόσεις: {{title}}",
     "web": "Αναζήτηση στον ιστό",
     "showAll": "Εμφάνιση και των {{total}}",
     "connectors": "Συνδέσεις",
@@ -1722,6 +1722,10 @@
       "files": {
         "title": "Κανένα αρχείο ακόμη",
         "text": "Όσα φτιάχνει ο πράκτορας και όσα επισυνάπτετε θα εμφανίζονται εδώ."
+      },
+      "pages": {
+        "title": "Καμία ζωντανή σελίδα ακόμη",
+        "text": "Οι μικρές ιστοσελίδες που φτιάχνει ο πράκτορας για εσάς θα εμφανίζονται εδώ."
       },
       "used": {
         "title": "Τίποτα ακόμη",

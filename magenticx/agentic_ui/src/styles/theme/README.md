@@ -20,10 +20,12 @@ links and buttons use `--theme-primary`: one of the swatches, deepened until
 white text on it reaches 4.5:1 (on Obsidian, lifted until it reads on black).
 Each theme file says which swatch it uses and why. The orb's halo uses
 `--orb-glow-1..3` (`../orb.css`); sub-agent cards use `--subagent-active*`
-(the primary and the glow). A gradient that starts at the primary ends at
-`--primary-end` (`to-primary-end`: the research card's icon, bar and wash): a
-violet from `light.css`, or the theme's own swatch where the violet would clash,
-always deep enough for a white icon (on the dark themes, light enough for a dark one).
+(the primary and the glow).
+
+The chat's work cards have tokens of their own: `--night-*` (the gold mark on its
+dark tile, and Deep research's sky and book, at night in every theme) and
+`--research*` (Research's ground, sheet and bar). `light.css` and `obsidian.css`
+set them; no other theme needs to.
 
 ## How a theme is applied
 

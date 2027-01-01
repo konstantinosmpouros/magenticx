@@ -1322,7 +1322,6 @@
     "ariaWaiting": "Waiting on workflow {{title}}",
     "ariaUpdating": "Updating workflow {{title}}",
     "ariaBuilding": "Building workflow {{title}}",
-    "placeholder": "Steps appear here as they are added.",
     "buildProgress": "Build progress",
     "draft": "Workflow draft",
     "draftWith": "Workflow draft · {{detail}}",
@@ -1354,7 +1353,6 @@
     "assumptions": "Assumptions",
     "summary": "Summary",
     "workflow": "Workflow",
-    "captionVersion": "{{kind}} v{{version}} · {{steps}}",
     "caption": "{{kind}} · {{steps}}",
     "stoppedEarly": "Stopped early",
     "warnings_one": "{{count}} warning",
@@ -1367,7 +1365,6 @@
     "buildDetails": "Build details",
     "discardDraft": "Discard draft",
     "tileAria": "{{kind}} {{name}}",
-    "more": "+{{count}} more",
     "noteSave": "Nothing runs until you save it.",
     "discard": "Discard",
     "discardTitle": "Discard this draft?",
@@ -1389,6 +1386,19 @@
     "changedSinceBody": "Look at the latest changes, then try again.",
     "changes": "Changes",
     "changesLoading": "Loading the changes…"
+  },
+  "workCard": {
+    "showPlan": "Show the plan",
+    "showSteps": "Show the steps",
+    "nOf": "{{n}} of {{count}}",
+    "stage": {
+      "choose": "Choose",
+      "add": "Add",
+      "check": "Check"
+    },
+    "assumptions_one": "{{count}} assumption",
+    "assumptions_other": "{{count}} assumptions",
+    "reviewDraft": "Review draft"
   },
   "planUi": {
     "plan": "Plan",
@@ -1513,25 +1523,11 @@
       "failed": "Failed before writing a report",
       "answered": "Answered in chat, no report"
     },
-    "reportKind": {
-      "research": "Research report",
-      "deep": "Deep research report"
-    },
     "openReport": "Open report",
-    "sourcesSoFar_one": "{{count}} source so far",
-    "sourcesSoFar_other": "{{count}} sources so far",
     "questionCount_one": "{{count}} question",
     "questionCount_other": "{{count}} questions",
     "stillOpen_one": "{{count}} still open",
     "stillOpen_other": "{{count}} still open",
-    "elapsed": {
-      "s": "{{s}} s",
-      "ms": "{{m}} min {{s}} s"
-    },
-    "page": {
-      "summary": "Summary",
-      "findings": "Findings"
-    },
     "openReportAria": "Open report: {{title}}",
     "openDraftAria": "Open draft: {{title}}",
     "detailsAria": "Details of “{{title}}”",
@@ -1682,6 +1678,7 @@
       "browser": "Browser",
       "plan": "Plan",
       "files": "Files",
+      "pages": "Live pages",
       "used": "Used here"
     },
     "runningCount_one": "{{count}} running",
@@ -1699,6 +1696,9 @@
     "outputs": "Outputs",
     "yourFiles": "Your files",
     "openFile": "Open {{name}}",
+    "earlierVersions_one": "{{count}} earlier version",
+    "earlierVersions_other": "{{count}} earlier versions",
+    "earlierOf": "Earlier versions of {{title}}",
     "web": "Web search",
     "showAll": "Show all {{total}}",
     "connectors": "Connectors",
@@ -1722,6 +1722,10 @@
       "files": {
         "title": "No files yet",
         "text": "What the agent makes and what you attach will show here."
+      },
+      "pages": {
+        "title": "No live pages yet",
+        "text": "The small websites the agent makes for you will show here."
       },
       "used": {
         "title": "Nothing used yet",

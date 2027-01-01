@@ -1,14 +1,15 @@
 /**
  * What the conversation's side panel lists, read off the branch on screen: its
  * agents split into the ones that wait for the user, the ones at work and the
- * ones that ended, the files on it,
+ * ones that ended, the files and the live pages on it,
  * and what its answers used (sites, connectors, memory). Pure; nothing here is
  * loaded for the panel, it is the conversation the chat already holds.
  */
 import { settledTimeline } from "@/features/inference/settledTimeline";
 import { taskAncestry } from "@/features/inference/taskTree";
-import type { AsyncTaskTreeState, AttachmentOut, CitationSourceMap, MessageOut, RunTimeline, TimelineToolExecution } from "@/shared/lib/types";
+import type { AsyncTaskTreeState, AttachmentOut, CitationSourceMap, LivePageVersion, MessageOut, RunTimeline, TimelineToolExecution } from "@/shared/lib/types";
 import { siteHost } from "@/shared/lib/siteIcons";
+import { pageVersions } from "@/features/livepages/lib/pageVersions";
 
 import {
   flattenAgentNodes,
@@ -18,6 +19,7 @@ import {
   type AgentMapAnswer,
   type AgentMapNode,
 } from "./agentMap";
+import { livePageProgress } from "./livePageSteps";
 import type { McpToolOriginOf } from "./mcpToolDirectory";
 import { buildTaskCardTree } from "./taskTreeAdapter";
 import { asToolArgs, parseToolArgs } from "./toolPresentation";
@@ -101,6 +103,54 @@ export function branchFiles(messages: readonly MessageOut[]): { outputs: PanelFi
     }
   }
   return { outputs: [...outputs.values()].reverse(), uploads: uploads.reverse() };
+}
+
+/** One version of a page, and when the answer that made it began. */
+export type PanelPageVersion = { version: LivePageVersion; madeAt: Date };
+export type PanelPage = {
+  folder: string;
+  title: string;
+  /** Null while its first version is being made. */
+  latest: PanelPageVersion | null;
+  /** The versions before it, newest first. */
+  earlier: PanelPageVersion[];
+  /** What the agent does on it right now, as its card says it; null when it is not at work on it. */
+  building: string | null;
+};
+
+/**
+ * The live pages of the branch, one entry per page (its folder) however many
+ * versions it has: the one being made first, then the one made or changed last.
+ */
+export function branchPages(
+  messages: readonly MessageOut[],
+  live: { messageId: string | null; timeline: RunTimeline | null },
+): PanelPage[] {
+  const pages = new Map<string, PanelPageVersion[]>();
+  for (const message of messages) {
+    for (const version of pageVersions([message], live)) {
+      const made = (pages.get(version.folder) ?? []).filter((one) => one.version.versionId !== version.versionId);
+      pages.delete(version.folder);
+      pages.set(version.folder, [...made, { version, madeAt: new Date(message.created_at) }]);
+    }
+  }
+  const found = [...pages].reverse().map(([folder, made]): PanelPage => {
+    const [latest, ...earlier] = made.sort((a, b) => b.version.version - a.version.version);
+    return { folder, title: latest.version.title, latest, earlier, building: null };
+  });
+  const atWork = new Map<string, PanelPage>();
+  for (const block of live.timeline?.blocks ?? []) {
+    if (block.kind !== "live_page" || block.ready) continue;
+    const there = found.find((page) => page.folder === block.folder);
+    atWork.set(block.folder, {
+      folder: block.folder,
+      title: block.title || there?.title || "",
+      latest: there?.latest ?? null,
+      earlier: there?.earlier ?? [],
+      building: livePageProgress(block, live.timeline).live,
+    });
+  }
+  return [...[...atWork.values()].reverse(), ...found.filter((page) => !atWork.has(page.folder))];
 }
 
 export type UsedSite = { host: string; pages: number };

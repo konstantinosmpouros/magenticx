@@ -1,182 +1,355 @@
 /**
- * The parts of a command card that shows a piece of work and then its result
- * (first Research and Deep research; a live page's card is made of the same
- * ones), for use inside `CommandCardSurface`:
+ * What is under the scene of a work card (`CommandCard.tsx`), the same on all
+ * four:
  *
- * - {@link CommandCardPreview}: the soft wash on top, with the result in small on it;
- * - {@link CommandCardHead}: the icon tile ({@link CommandCardIcon}), the title, one
- *   quiet line, and a corner action;
- * - {@link CommandCardProgress}: the bar, one piece per step, or one continuous bar;
- * - {@link CommandCardSteps}: the steps with their state, the live line under the active one;
- * - {@link CommandCardLiveLine}: that line: what is happening now, with a shimmer;
- * - {@link CommandCardChip}: a count in a few words;
- * - {@link CommandCardIconButton}: an icon-only action (Stop, Download).
+ * - {@link CommandCardHead}: Orbi with the card's mark while it works, the mark
+ *   on its tile once it is over; the title, how long it has worked, one line,
+ *   and Stop;
+ * - {@link CommandCardWork}: the row that says how far it is, in the card's own
+ *   measure, and opens onto its steps ({@link CommandCardSteps});
+ * - {@link CommandCardActions}: in the same place, what can be done with the
+ *   result;
+ * - {@link CommandCardSwap}: one card giving way to another of a different shape;
+ * - {@link CommandCardNotice}: a word about the result that must not be missed
+ *   ("Partial", "2 issues to fix");
+ * - {@link CommandCardIconButton}: an action that is only an icon.
  *
- * The foot is `CommandCardFooter`, shared with the Workflow builder's card. The
- * accent runs from the primary colour to `--primary-end`, which every theme has.
- * Written here because no ready-made component is any of these: a segmented bar
- * and a step list with a live line in it are not in shadcn/ui, and AI Elements'
- * `Task` (the details panel's plan rows) is a disclosure. The chat's
- * `PlanStepList` has no place for a live line and no skipped state.
+ * The mark is one gold symbol on a dark tile, the same on every card and in
+ * every theme. Written here because no ready-made component is any of these:
+ * the step list with its skipped state is not in shadcn/ui, and AI Elements'
+ * `Task` (the details panel's plan rows) is a disclosure.
  */
-import type { ComponentPropsWithoutRef, ReactNode } from "react";
+import { useId, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Check, CircleDashed, type LucideIcon } from "lucide-react";
+import { Check, ChevronDown, CircleDashed, Square, type LucideIcon } from "lucide-react";
 
+import { useTaskClock } from "@/features/chat/hooks/useTaskClock";
+import { formatAgentDuration } from "@/features/chat/lib/agentMap";
 import { cn } from "@/shared/lib/utils";
 import { EASE_ENTER } from "@/shared/lib/motion/panels";
+import { Companion } from "@/shared/ui/companion";
+import { Collapse } from "../../Collapse";
+import { useCardOnScreen, useCardTransition } from "./cardMotion";
 
-/** The band on top of a finished card: a soft wash, and on it the result in small (decoration only). */
-export function CommandCardPreview({ children }: { children: ReactNode }) {
+/** The mark's ground: Deep research's night sky, on every card. */
+const MARK =
+  "bg-[linear-gradient(160deg,hsl(var(--night-cover)),hsl(var(--night-sky)))] text-[hsl(var(--night-star))] shadow-[inset_0_0_0_1px_hsl(var(--night-star)/0.35)]";
+
+/** Orbi's edge (px), as on a sub-agent's card. */
+const ORBI_PX = 30;
+
+/** `work`: it is busy; `wait`: it needs the user; `over`: it ended, whichever way. */
+export type CommandCardState = "work" | "wait" | "over";
+
+/** Orbi with the card's mark at its corner, or the mark on its tile. */
+function CommandCardFace({ icon: Icon, state }: { icon: LucideIcon; state: CommandCardState }) {
+  const onScreen = useCardOnScreen();
+  const transition = useCardTransition();
   return (
-    <div
-      aria-hidden
-      className="relative h-44 select-none overflow-hidden bg-[linear-gradient(160deg,hsl(var(--primary)/0.13),hsl(var(--primary-end)/0.13)_70%,transparent)]"
-      data-testid="command-card-preview"
-    >
-      {children}
-    </div>
-  );
-}
-
-/** What an icon tile says by its look: the work or its result, a quiet ending, or a failure. */
-export type CommandCardIconTone = "accent" | "muted" | "destructive";
-
-const ICON_TONE: Record<CommandCardIconTone, string> = {
-  accent: "bg-gradient-to-br from-primary to-primary-end text-primary-foreground",
-  muted: "bg-muted text-muted-foreground",
-  destructive: "bg-destructive/10 text-destructive",
-};
-
-/** The card's icon on its rounded tile. */
-export function CommandCardIcon({ icon: Icon, tone = "accent" }: { icon: LucideIcon; tone?: CommandCardIconTone }) {
-  return (
-    <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl", ICON_TONE[tone])} aria-hidden>
-      <Icon className="h-[18px] w-[18px]" />
+    <span className="relative h-8 w-8 shrink-0" aria-hidden>
+      <AnimatePresence initial={false}>
+        {state === "over" ? (
+          <motion.span
+            key="mark"
+            initial={{ opacity: 0, scale: 0.5 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={transition({ duration: 0.3, ease: EASE_ENTER, delay: 0.08 })}
+            className={cn("absolute inset-0 grid origin-bottom-right place-items-center rounded-[10px]", MARK)}
+          >
+            <Icon className="h-4 w-4" />
+          </motion.span>
+        ) : (
+          <motion.span
+            key="orbi"
+            exit={{ opacity: 0, scale: 0.7 }}
+            transition={transition({ duration: 0.2 })}
+            className="agent-orbi absolute inset-0 grid place-items-center"
+            data-still={onScreen ? undefined : ""}
+          >
+            <Companion compact size={ORBI_PX} state={state === "wait" ? "surprised" : "thinking"} />
+            <span className="absolute -bottom-1 -right-1.5 rounded-full ring-2 ring-card">
+              <span className={cn("grid h-4 w-4 place-items-center rounded-full", MARK)}>
+                <Icon className="h-2.5 w-2.5" strokeWidth={2.5} />
+              </span>
+            </span>
+          </motion.span>
+        )}
+      </AnimatePresence>
     </span>
   );
 }
 
-/** The card's head: its icon tile (left out where the result itself is shown), the title, one quiet line, and a corner action. */
+/** Text of one line that gives way to the next: a short cross-fade, always the same height. */
+export function CommandCardLine({
+  text,
+  className,
+  testId,
+}: {
+  text: string;
+  className?: string;
+  testId?: string;
+}) {
+  const transition = useCardTransition();
+  return (
+    <span className={cn("relative block h-5 min-w-0 overflow-hidden leading-5", className)}>
+      <AnimatePresence mode="popLayout" initial={false}>
+        <motion.span
+          key={text}
+          className="block truncate"
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={transition({ duration: 0.2, ease: EASE_ENTER })}
+          data-testid={testId}
+        >
+          {text}
+        </motion.span>
+      </AnimatePresence>
+    </span>
+  );
+}
+
+/** How long it has worked since `startedAt` (ms); it ticks by itself, so nothing around it renders with it. */
+export function CommandCardClock({ startedAt }: { startedAt: number | null }) {
+  const onScreen = useCardOnScreen();
+  const now = useTaskClock(onScreen && startedAt !== null);
+  return startedAt === null ? null : <>{formatAgentDuration(Math.max(0, now - startedAt))}</>;
+}
+
+const NOTICE_TONE = {
+  quiet: "text-muted-foreground",
+  // Between the tone and the text's own colour: it has to read at this size in every theme.
+  warning: "font-medium text-[color-mix(in_srgb,hsl(var(--warning))_72%,hsl(var(--foreground)))]",
+  destructive: "font-medium text-[color-mix(in_srgb,hsl(var(--destructive))_78%,hsl(var(--foreground)))]",
+} as const;
+
+/** A word about the result after its line; never cut short, whatever the line before it is. */
+export function CommandCardNotice({
+  tone = "quiet",
+  icon: Icon,
+  children,
+  ...rest
+}: ComponentPropsWithoutRef<"span"> & { tone?: keyof typeof NOTICE_TONE; icon?: LucideIcon }) {
+  return (
+    <span className={cn("flex shrink-0 items-center gap-1 whitespace-nowrap", NOTICE_TONE[tone])} {...rest}>
+      {Icon ? <Icon className="h-3.5 w-3.5" aria-hidden /> : null}
+      {children}
+    </span>
+  );
+}
+
+/** The card's head. */
 export function CommandCardHead({
   icon,
-  tone,
+  state,
   title,
   titleTestId,
-  subline,
+  time,
+  line,
+  lineTestId,
+  notice,
   action,
 }: {
-  icon?: LucideIcon;
-  tone?: CommandCardIconTone;
-  title: ReactNode;
+  icon: LucideIcon;
+  state: CommandCardState;
+  title: string;
   titleTestId?: string;
-  subline: ReactNode;
+  /** While it works: how long it has. */
+  time?: ReactNode;
+  /** What it does now, or what came out of it. */
+  line: string;
+  lineTestId?: string;
+  /** Said after the line, whole ({@link CommandCardNotice}). */
+  notice?: ReactNode;
+  /** Stop. */
   action?: ReactNode;
 }) {
   return (
     <div className="flex items-center gap-3">
-      {icon ? <CommandCardIcon icon={icon} tone={tone} /> : null}
+      <CommandCardFace icon={icon} state={state} />
       <div className="min-w-0 flex-1">
-        <p
-          className="line-clamp-2 text-[15px] font-semibold leading-5 text-foreground [overflow-wrap:anywhere]"
-          data-testid={titleTestId}
-        >
-          {title}
-        </p>
-        <div className="text-[12px] leading-[18px] text-muted-foreground">{subline}</div>
+        <div className="flex h-5 min-w-0 items-center gap-2">
+          <h3
+            className={cn(
+              "min-w-0 truncate font-semibold leading-5 text-foreground",
+              state === "over" ? "text-[15px]" : "text-sm",
+            )}
+            title={title}
+            data-testid={titleTestId}
+          >
+            {title}
+          </h3>
+          {time ? (
+            <span className="shrink-0 text-xs tabular-nums leading-5 text-muted-foreground" data-testid="command-card-time">
+              {time}
+            </span>
+          ) : null}
+        </div>
+        <div className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted-foreground">
+          <CommandCardLine text={line} testId={lineTestId} className={notice ? undefined : "flex-1"} />
+          {notice}
+        </div>
       </div>
       {action}
     </div>
   );
 }
 
-/** One piece of the bar: behind, being worked on, or still ahead. */
-export type CommandCardSegment = "done" | "live" | "ahead";
-
-/** A piece's fill: its layers cross-fade, so a step that ends never repaints the bar. */
-const SEGMENT_LAYER = "absolute inset-0 transition-opacity duration-300 motion-reduce:transition-none";
-
 /**
- * How far the work is: one piece per step, the live one with the gradient; with
- * no steps, one continuous bar filled to `value` (scaled, never resized).
+ * One card that becomes another of a different shape (a work that stopped, a
+ * version a later one replaced): they cross-fade. From the work to its result
+ * the card keeps its `name`, so it is the same card that changes.
  */
-export function CommandCardProgress({
-  label,
-  value,
-  valueText,
-  segments,
-}: {
-  label: string;
-  /** 0-1. */
-  value: number;
-  /** The same in words ("2 of 5 done"), read instead of the bare percentage. */
-  valueText?: string;
-  segments: readonly CommandCardSegment[];
-}) {
+export function CommandCardSwap({ name, children }: { name: string; children: ReactNode }) {
   const reduce = useReducedMotion() ?? false;
   return (
-    <div
-      className="flex h-1 gap-1"
-      role="progressbar"
-      aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(value * 100)}
-      aria-valuetext={valueText}
-    >
-      {segments.length ? (
-        segments.map((state, index) => (
-          <span
-            key={index}
-            className="relative min-w-0 flex-1 overflow-hidden rounded-full bg-primary/[0.13]"
-            data-segment={state}
+    <AnimatePresence mode="popLayout" initial={false}>
+      <motion.div
+        key={name}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0, transition: { duration: reduce ? 0 : 0.15 } }}
+        transition={{ duration: reduce ? 0 : 0.25, ease: EASE_ENTER }}
+      >
+        {children}
+      </motion.div>
+    </AnimatePresence>
+  );
+}
+
+/**
+ * Head and row in the card's padding. The row is a {@link CommandCardWork},
+ * then a {@link CommandCardActions} in the same place: they cross-fade.
+ */
+export function CommandCardBody({ head, row, working }: { head: ReactNode; row: ReactNode; working: boolean }) {
+  const transition = useCardTransition();
+  return (
+    <div className="relative p-4">
+      {head}
+      <div className="relative mt-3">
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.div
+            key={working ? "work" : "result"}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1, transition: transition({ duration: 0.25, delay: 0.1 }) }}
+            exit={{ opacity: 0, transition: transition({ duration: 0.15 }) }}
           >
-            <span className={cn(SEGMENT_LAYER, "bg-primary", state !== "done" && "opacity-0")} />
-            <span
-              className={cn(
-                SEGMENT_LAYER,
-                "bg-gradient-to-r from-primary via-primary-end via-55% to-primary/15",
-                state !== "live" && "opacity-0",
-              )}
-            />
-          </span>
-        ))
-      ) : (
-        <span className="relative min-w-0 flex-1 overflow-hidden rounded-full bg-primary/[0.13]">
-          <motion.span
-            className="absolute inset-0 origin-left bg-gradient-to-r from-primary to-primary-end"
-            initial={false}
-            animate={{ scaleX: value }}
-            transition={{ duration: reduce ? 0 : 0.4, ease: EASE_ENTER }}
-          />
-        </span>
-      )}
+            {row}
+          </motion.div>
+        </AnimatePresence>
+      </div>
     </div>
   );
 }
 
-/** What is happening now: one line of a fixed height that cross-fades when it changes and shimmers. */
-export function CommandCardLiveLine({ icon: Icon, text, testId }: { icon?: LucideIcon; text: string; testId?: string }) {
-  const reduce = useReducedMotion() ?? false;
+/**
+ * How far the work is, in its own measure, and at the end a count in words.
+ * The whole row opens the steps under it: a button laid beneath its content,
+ * so a progress bar in it is still read as one.
+ */
+export function CommandCardWork({
+  label,
+  count,
+  steps,
+  children,
+}: {
+  /** What the row opens, for a screen reader: "Show the steps". */
+  label: string;
+  count: ReactNode;
+  steps: ReactNode;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
   return (
-    <span className="flex items-center gap-1.5 text-muted-foreground">
-      {Icon ? <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden /> : null}
-      <span className="relative block h-[18px] min-w-0 flex-1 overflow-hidden">
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.span
-            key={text}
-            initial={reduce ? false : { opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reduce ? undefined : { opacity: 0, y: -4 }}
-            transition={{ duration: 0.22, ease: EASE_ENTER }}
-            className="shimmer-text block truncate text-[12px] leading-[18px] motion-safe:animate-shimmer-text"
-            data-testid={testId}
-          >
-            {text}
-          </motion.span>
-        </AnimatePresence>
-      </span>
-    </span>
+    <div>
+      <div className="relative flex h-9 items-center gap-4">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={open ? id : undefined}
+          aria-label={label}
+          onClick={() => setOpen((was) => !was)}
+          className="touch-hit absolute inset-y-0 -inset-x-2 rounded-lg transition-colors hover:bg-[hsl(var(--hover-surface)/0.5)] focus-ring"
+        />
+        <div className="pointer-events-none relative flex min-w-0 flex-1 items-center">{children}</div>
+        <span className="pointer-events-none relative flex shrink-0 items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
+          <span data-testid="command-card-count">{count}</span>
+          <ChevronDown
+            aria-hidden
+            className={cn("h-3.5 w-3.5 transition-transform duration-200 motion-reduce:transition-none", open && "rotate-180")}
+          />
+        </span>
+      </div>
+      <Collapse open={open} id={id}>
+        <div className="pt-2">{steps}</div>
+      </Collapse>
+    </div>
+  );
+}
+
+/** What can be done with the result: the main action, a quiet word, and the icon actions at the far end. */
+export function CommandCardActions({
+  note,
+  icons,
+  testId,
+  children,
+}: {
+  note?: ReactNode;
+  icons?: ReactNode;
+  testId?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2" data-testid={testId}>
+      {children}
+      {/* A note with too little room beside the action goes under it, and the icons with it. */}
+      <div className={cn("flex flex-1 items-center gap-3", note ? "min-w-44" : "min-w-0")}>
+        <div className="min-w-0 flex-1 text-xs leading-4 text-muted-foreground">{note}</div>
+        {icons ? <div className="-mr-2.5 flex shrink-0 gap-1">{icons}</div> : null}
+      </div>
+    </div>
+  );
+}
+
+/** An action that is only an icon (Details, Download); 44px on touch via `touch-hit`. */
+export function CommandCardIconButton({
+  icon: Icon,
+  label,
+  iconClassName = "h-4 w-4",
+  className,
+  ...props
+}: Omit<ComponentPropsWithoutRef<"button">, "children" | "type" | "aria-label"> & {
+  icon: LucideIcon;
+  /** The accessible name: what it does, and to what. */
+  label: string;
+  iconClassName?: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      className={cn(
+        "touch-hit relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring",
+        className,
+      )}
+      {...props}
+    >
+      <Icon className={iconClassName} aria-hidden />
+    </button>
+  );
+}
+
+/** Stop, at the head's far end. Like the composer's it asks nothing: what was made stays. */
+export function CommandCardStop({ label, onStop }: { label: string; onStop: () => void }) {
+  return (
+    <CommandCardIconButton
+      icon={Square}
+      iconClassName="h-3 w-3 fill-current"
+      label={label}
+      onClick={onStop}
+      className="-mr-2.5 hover:bg-destructive/10 hover:text-destructive"
+    />
   );
 }
 
@@ -201,104 +374,38 @@ function StepMark({ state }: { state: CommandCardStepState }) {
 }
 
 /**
- * The steps, the active one on a soft wash with the live line under it. While
- * no step is active the live line stands under the list (alone, when there are
- * no steps), so it always has one place and the card keeps its height. The
- * active step is set in medium weight; every step reserves the room its text
- * takes in that weight, so becoming active never wraps it onto another line.
+ * The steps of the work. The active one is set in medium weight; every step
+ * reserves the room its text takes in that weight, so becoming active never
+ * wraps it onto another line.
  */
-export function CommandCardSteps({
-  label,
-  steps,
-  live,
-}: {
-  label: string;
-  steps: readonly CommandCardStep[];
-  live: ReactNode;
-}) {
-  const hasActive = steps.some((step) => step.state === "active");
-  const liveRow = <div className={cn("pb-[5px] pt-[3px]", steps.length > 0 && "pl-[26px]")}>{live}</div>;
+export function CommandCardSteps({ label, steps }: { label: string; steps: readonly CommandCardStep[] }) {
   return (
-    <div>
-      {steps.length ? (
-        <ol aria-label={label}>
-          {steps.map((step) => {
-            const active = step.state === "active";
-            return (
-              <li key={step.id} aria-current={active ? "step" : undefined} data-state={step.state}>
-                <div
-                  className={cn(
-                    "-mx-2 flex items-start gap-2.5 rounded-[10px] px-2 py-[5px] text-[13px] leading-5 transition-colors duration-200",
-                    active ? "bg-primary/[0.06] text-foreground" : "text-muted-foreground",
-                  )}
-                >
-                  <span className="grid h-5 w-4 shrink-0 place-items-center" aria-hidden>
-                    <StepMark state={step.state} />
-                  </span>
-                  <span
-                    data-text={step.text}
-                    className="grid min-w-0 flex-1 [overflow-wrap:anywhere] before:invisible before:font-medium before:content-[attr(data-text)] before:[grid-area:1/1]"
-                  >
-                    <span className={cn("[grid-area:1/1]", active && "font-medium")}>{step.text}</span>
-                  </span>
-                  <span className="sr-only">{step.stateLabel}</span>
-                </div>
-                {active ? liveRow : null}
-              </li>
-            );
-          })}
-        </ol>
-      ) : null}
-      {hasActive ? null : liveRow}
-    </div>
-  );
-}
-
-/** A count in a few words, with its icon. */
-export function CommandCardChip({
-  icon: Icon,
-  children,
-  testId,
-}: {
-  icon: LucideIcon;
-  children: ReactNode;
-  testId?: string;
-}) {
-  return (
-    <span
-      className="inline-flex max-w-full items-center gap-[5px] rounded-lg bg-muted px-2 py-[3px] text-[12px] leading-[18px] tabular-nums text-muted-foreground"
-      data-testid={testId}
-    >
-      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-      <span className="truncate">{children}</span>
-    </span>
-  );
-}
-
-/** An icon-only action of the card (Stop, Download); 44px on touch via `touch-hit`. */
-export function CommandCardIconButton({
-  icon: Icon,
-  label,
-  iconClassName = "h-4 w-4",
-  className,
-  ...props
-}: Omit<ComponentPropsWithoutRef<"button">, "children" | "type" | "aria-label"> & {
-  icon: LucideIcon;
-  /** The accessible name: what it does, and to what. */
-  label: string;
-  iconClassName?: string;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      className={cn(
-        "touch-hit relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring",
-        className,
-      )}
-      {...props}
-    >
-      <Icon className={iconClassName} aria-hidden />
-    </button>
+    <ol aria-label={label}>
+      {steps.map((step) => {
+        const active = step.state === "active";
+        return (
+          <li
+            key={step.id}
+            aria-current={active ? "step" : undefined}
+            data-state={step.state}
+            className={cn(
+              "flex items-start gap-2.5 py-[5px] text-[13px] leading-5 transition-colors duration-200",
+              active ? "text-foreground" : "text-muted-foreground",
+            )}
+          >
+            <span className="grid h-5 w-4 shrink-0 place-items-center" aria-hidden>
+              <StepMark state={step.state} />
+            </span>
+            <span
+              data-text={step.text}
+              className="grid min-w-0 flex-1 [overflow-wrap:anywhere] before:invisible before:font-medium before:content-[attr(data-text)] before:[grid-area:1/1]"
+            >
+              <span className={cn("[grid-area:1/1]", active && "font-medium")}>{step.text}</span>
+            </span>
+            <span className="sr-only">{step.stateLabel}</span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

@@ -1372,7 +1372,6 @@
     "ariaWaiting": "En attente sur le workflow {{title}}",
     "ariaUpdating": "Mise à jour du workflow {{title}}",
     "ariaBuilding": "Création du workflow {{title}}",
-    "placeholder": "Les étapes apparaissent ici au fur et à mesure de leur ajout.",
     "buildProgress": "Progression de la création",
     "draft": "Brouillon de workflow",
     "draftWith": "Brouillon de workflow · {{detail}}",
@@ -1404,7 +1403,6 @@
     "assumptions": "Hypothèses",
     "summary": "Résumé",
     "workflow": "Workflow",
-    "captionVersion": "{{kind}} v{{version}} · {{steps}}",
     "caption": "{{kind}} · {{steps}}",
     "stoppedEarly": "Arrêté prématurément",
     "warnings_one": "{{count}} avertissement",
@@ -1418,7 +1416,6 @@
     "buildDetails": "Détails de la création",
     "discardDraft": "Abandonner le brouillon",
     "tileAria": "{{kind}} {{name}}",
-    "more": "+{{count}} de plus",
     "noteSave": "Rien ne s’exécute tant que vous ne l’avez pas enregistré.",
     "discard": "Abandonner",
     "discardTitle": "Abandonner ce brouillon ?",
@@ -1440,6 +1437,20 @@
     "changedSinceBody": "Regardez les dernières modifications, puis réessayez.",
     "changes": "Modifications",
     "changesLoading": "Chargement des modifications…"
+  },
+  "workCard": {
+    "showPlan": "Afficher le plan",
+    "showSteps": "Afficher les étapes",
+    "nOf": "{{n}} sur {{count}}",
+    "stage": {
+      "choose": "Choix",
+      "add": "Ajout",
+      "check": "Vérification"
+    },
+    "assumptions_one": "{{count}} hypothèse",
+    "assumptions_many": "{{count}} hypothèses",
+    "assumptions_other": "{{count}} hypothèses",
+    "reviewDraft": "Examiner le brouillon"
   },
   "planUi": {
     "plan": "Plan",
@@ -1567,28 +1578,13 @@
       "failed": "Échec avant la rédaction d'un rapport",
       "answered": "Réponse dans le chat, sans rapport"
     },
-    "reportKind": {
-      "research": "Rapport de recherche",
-      "deep": "Rapport de recherche approfondie"
-    },
     "openReport": "Ouvrir le rapport",
-    "sourcesSoFar_one": "{{count}} source pour l'instant",
-    "sourcesSoFar_other": "{{count}} sources pour l'instant",
-    "sourcesSoFar_many": "{{count}} sources pour l'instant",
     "questionCount_one": "{{count}} question",
     "questionCount_other": "{{count}} questions",
     "questionCount_many": "{{count}} questions",
     "stillOpen_one": "{{count}} encore ouverte",
     "stillOpen_other": "{{count}} encore ouvertes",
     "stillOpen_many": "{{count}} encore ouvertes",
-    "elapsed": {
-      "s": "{{s}} s",
-      "ms": "{{m}} min {{s}} s"
-    },
-    "page": {
-      "summary": "Résumé",
-      "findings": "Résultats"
-    },
     "openReportAria": "Ouvrir le rapport : {{title}}",
     "openDraftAria": "Ouvrir le brouillon : {{title}}",
     "detailsAria": "Détails de « {{title}} »",
@@ -1767,6 +1763,7 @@
       "browser": "Navigateur",
       "plan": "Plan",
       "files": "Fichiers",
+      "pages": "Pages interactives",
       "used": "Utilisés ici"
     },
     "runningCount_one": "{{count}} en cours",
@@ -1787,6 +1784,10 @@
     "outputs": "Résultats",
     "yourFiles": "Vos fichiers",
     "openFile": "Ouvrir {{name}}",
+    "earlierVersions_one": "{{count}} version précédente",
+    "earlierVersions_many": "{{count}} versions précédentes",
+    "earlierVersions_other": "{{count}} versions précédentes",
+    "earlierOf": "Versions précédentes de {{title}}",
     "web": "Recherche web",
     "showAll": "Afficher les {{total}}",
     "connectors": "Connecteurs",
@@ -1811,6 +1812,10 @@
       "files": {
         "title": "Aucun fichier pour l'instant",
         "text": "Ce que l'agent crée et ce que vous joignez apparaîtra ici."
+      },
+      "pages": {
+        "title": "Aucune page interactive pour l'instant",
+        "text": "Les petits sites web que l'agent crée pour vous apparaîtront ici."
       },
       "used": {
         "title": "Rien d'utilisé pour l'instant",

@@ -8,9 +8,12 @@
     "ariaBuilding": "Ζωντανή σελίδα: {{title}}, ετοιμάζεται",
     "ariaLine": "Ζωντανή σελίδα: {{title}}. {{line}}",
     "openAria": "Άνοιγμα της σελίδας: {{title}}",
-    "openEarlierAria": "Άνοιγμα της προηγούμενης έκδοσης: {{title}}"
+    "openEarlierAria": "Άνοιγμα της προηγούμενης έκδοσης: {{title}}",
+    "stopAria": "Διακοπή της σελίδας: {{title}}"
   },
   "count": {
+    "files_one": "{{count}} αρχείο",
+    "files_other": "{{count}} αρχεία",
     "photos_one": "{{count}} φωτογραφία",
     "photos_other": "{{count}} φωτογραφίες",
     "excel_one": "{{count}} Excel",
@@ -42,7 +45,8 @@
   "live": {
     "starting": "Ξεκινά",
     "reading": "Επιλογή όσων χρειάζεται η σελίδα",
-    "check": "Έλεγχος ότι όλα είναι στη θέση τους"
+    "check": "Έλεγχος ότι όλα είναι στη θέση τους",
+    "writing": "Γράφει το {{name}}…"
   },
   "panel": {
     "section": "σελίδα",
@@ -56,6 +60,7 @@
     "versionLatest": "Έκδοση {{version}} (τελευταία)",
     "fullscreen": "Πλήρης οθόνη",
     "exitFullscreen": "Έξοδος από την πλήρη οθόνη",
+    "back": "Πίσω στο πλαϊνό πλαίσιο",
     "close": "Κλείσιμο της σελίδας",
     "loading": "Φόρτωση της σελίδας",
     "errorTitle": "Η σελίδα δεν άνοιξε",

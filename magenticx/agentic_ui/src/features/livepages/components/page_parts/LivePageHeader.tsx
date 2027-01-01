@@ -1,11 +1,12 @@
 /**
- * The header over an open live page: its title (a menu of its versions, when
+ * The header over an open live page: the way back to the side panel when it was
+ * opened from there, its title (a menu of its versions, when
  * there are more), Page | Files, download, cover the chat (not where it always
  * does) and close. The height, the buttons and their hints are the canvas's,
  * since both stand in the same place.
  */
 import { useTranslation } from "react-i18next";
-import { ChevronDown, Download, LoaderCircle, Maximize2, Minimize2, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, Download, LoaderCircle, Maximize2, Minimize2, X } from "lucide-react";
 
 import { CanvasHint } from "@/features/canvas/components/canvas_parts/CanvasHint";
 import { HEADER_ICON_BUTTON } from "@/features/canvas/lib/headerButton";
@@ -30,6 +31,7 @@ export function LivePageHeader({
   downloading,
   onDownload,
   onSelectVersion,
+  onBack,
   slot,
 }: {
   /** Null while the conversation loads, or when it has no such page. */
@@ -41,6 +43,8 @@ export function LivePageHeader({
   downloading: boolean;
   onDownload: () => void;
   onSelectVersion: (versionId: string) => void;
+  /** Back to where the page was opened from; null when closing it is the only way. */
+  onBack: (() => void) | null;
   slot: LivePageSlot;
 }) {
   const { t } = useTranslation(["livepages", "common"]);
@@ -48,6 +52,13 @@ export function LivePageHeader({
   const cover = slot.fullscreen ? t("panel.exitFullscreen") : t("panel.fullscreen");
   return (
     <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border/70 px-2 sm:px-3 md:h-[var(--canvas-header-h,4rem)]">
+      {onBack ? (
+        <CanvasHint label={t("panel.back")}>
+          <button type="button" className={HEADER_ICON_BUTTON} aria-label={t("panel.back")} onClick={onBack}>
+            <ArrowLeft />
+          </button>
+        </CanvasHint>
+      ) : null}
       {page && versions.length > 1 ? (
         <DropdownMenu>
           <CanvasHint label={t("panel.versions")}>

@@ -1,7 +1,7 @@
 /**
  * A workflow spec drawn in miniature — the start page's template cards
- * (plan 50 R1, the preview's `MiniGraph`) and the chat's build card and
- * draft tile (R10): each step a kind tile, columns by
+ * (plan 50 R1, the preview's `MiniGraph`), and the order the board of the
+ * chat's workflow card (R10) takes its steps in: each step a kind tile, columns by
  * longest path from the trigger, the tiles of one column spread round the
  * middle. Pure: positions as fractions of the box, so the card scales it.
  *
@@ -19,21 +19,6 @@ export type MiniGraphSpec = {
   nodes: ReadonlyArray<{ id: string; kind: string }>;
   edges: ReadonlyArray<{ source: string; target: string }>;
 };
-
-/** A step tile's size in the drawing (SVG units). */
-export const MINI_GRAPH_TILE = 26;
-
-/** How far apart two columns sit in a fitted drawing (SVG units, tile included). */
-const FIT_COLUMN = 58;
-
-/**
- * How wide a fitted drawing is (SVG units, ~px at scale 1): what its columns
- * need, never narrower than a short chain reads well at. The chat card sizes
- * itself from it too.
- */
-export function miniGraphWidth(graph: Pick<WorkflowMiniGraph, "columns">): number {
-  return Math.max(150, (graph.columns - 1) * FIT_COLUMN + MINI_GRAPH_TILE);
-}
 
 /** How far apart two tiles of one column sit, as a fraction of the box's height. */
 const ROW_GAP = 0.42;

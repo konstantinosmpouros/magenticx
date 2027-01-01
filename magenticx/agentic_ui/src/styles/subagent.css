@@ -98,11 +98,14 @@
 }
 
 /* ---- A sub-agent's card in the answer (SubagentContainer.tsx) -------------
-   Orbi stops moving once the sub-agent has settled: only what works moves. */
+   Orbi stops moving once the sub-agent has settled: only what works moves. A
+   work card's Orbi (CommandCardParts.tsx) also stops while it is off screen.
+   Forced, because the small Orbi's own "thinking" rules are more specific. */
 .agent-orbi[data-still] .companion,
 .agent-orbi[data-still] .companion *,
+.agent-orbi[data-still] .companion::before,
 .agent-orbi[data-still] .companion *::before {
-  animation: none;
+  animation: none !important;
 }
 
 /* "Typing" and its three dots, while the sub-agent writes. */

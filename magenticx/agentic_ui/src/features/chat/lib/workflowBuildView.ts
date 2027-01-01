@@ -17,6 +17,7 @@ import { i18n } from "@/shared/lib/i18n";
 import type {
   TimelineTerminalStatus,
   WorkflowBuildBlock,
+  WorkflowBuildDraft,
   WorkflowBuildLogLine,
   WorkflowBuildStage,
 } from "@/shared/lib/types";
@@ -129,6 +130,11 @@ export function issuesLabel(count: number): string | null {
 /** "Workflow draft · 4 steps" / "1 step". */
 export function stepsLabel(steps: number): string {
   return i18n.t("chat:workflowBuild.steps", { count: steps });
+}
+
+/** The steps of a draft that still have something to fix, for the board; a warning marks none. */
+export function troubledSteps(draft: Pick<WorkflowBuildDraft, "issues">): ReadonlySet<string> {
+  return new Set(draft.issues.flatMap((issue) => (issue.severity === "error" && issue.nodeId ? [issue.nodeId] : [])));
 }
 
 /**

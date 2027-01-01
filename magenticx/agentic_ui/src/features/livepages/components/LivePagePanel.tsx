@@ -75,6 +75,7 @@ export function LivePagePanel({
   slot,
   onSelectVersion,
   onText,
+  onBack = null,
   ask,
 }: {
   target: LivePageTarget;
@@ -86,6 +87,8 @@ export function LivePagePanel({
   onSelectVersion: (versionId: string) => void;
   /** Adds text to the message box; null where there is none. */
   onText: ((text: string) => void) | null;
+  /** Back to the side panel the page was opened from; null when it was opened from its card. */
+  onBack?: (() => void) | null;
   /** Asks the agent about the page; null where nothing can be sent. */
   ask: LivePageAskControl | null;
 }) {
@@ -146,11 +149,18 @@ export function LivePagePanel({
     };
   }, []);
 
+  // Out of full screen first, or the next page would open covering the chat.
+  const goBack = onBack
+    ? () => {
+        if (slot.fullscreen) slot.onToggleFullscreen();
+        onBack();
+      }
+    : null;
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== "Escape" || event.defaultPrevented) return;
     event.stopPropagation();
     if (slot.fullscreen) slot.onToggleFullscreen();
-    else slot.onClose();
+    else (goBack ?? slot.onClose)();
   };
 
   return (
@@ -170,6 +180,7 @@ export function LivePagePanel({
         downloading={downloading}
         onDownload={() => page && void download(page)}
         onSelectVersion={onSelectVersion}
+        onBack={goBack}
         slot={slot}
       />
       <div ref={stage} className="relative min-h-0 flex-1 overflow-hidden">

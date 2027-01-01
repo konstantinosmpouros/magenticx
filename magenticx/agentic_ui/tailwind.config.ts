@@ -38,7 +38,6 @@ export default {
     			foreground: 'hsl(var(--foreground))',
     			primary: {
     				DEFAULT: 'hsl(var(--primary))',
-    				end: 'hsl(var(--primary-end))',
     				foreground: 'hsl(var(--primary-foreground))'
     			},
     			secondary: {

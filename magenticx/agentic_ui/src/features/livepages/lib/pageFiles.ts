@@ -95,6 +95,12 @@ export function uploadCounts(inputs: readonly LivePageFile[]): string[] {
   return counts.flatMap(([key, n]) => (n ? [i18n.t(key, { count: n })] : []));
 }
 
-/** The card's one line: "Live page · 18 photos · 1 Excel". */
-export const pageSummary = (page: Pick<LivePageVersion, "inputs">): string =>
-  [i18n.t("livepages:card.kind"), ...uploadCounts(page.inputs)].join(" · ");
+/** "3 files": what the agent wrote. */
+export const pageFileCount = (page: Pick<LivePageVersion, "files">): string =>
+  i18n.t("livepages:count.files", { count: page.files.length });
+
+/** The card's one line: "Live page · 18 photos · 1 Excel", or the page's own files when it shows none of the user's. */
+export const pageSummary = (page: Pick<LivePageVersion, "inputs" | "files">): string => {
+  const uploads = uploadCounts(page.inputs);
+  return [i18n.t("livepages:card.kind"), ...(uploads.length ? uploads : [pageFileCount(page)])].join(" · ");
+};

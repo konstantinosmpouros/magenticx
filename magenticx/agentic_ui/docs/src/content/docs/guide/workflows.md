@@ -48,7 +48,7 @@ Every weekday at 8, read https://example.com/status.
 If it says that something is down, write me two lines about it.
 ```
 
-It may ask a few questions. Then it gives you a draft, with **Open draft** and **Discard**. Look at it on the canvas. Nothing runs until you save and publish it. A draft you do not save is deleted after 30 days.
+It may ask a few questions. A card shows the steps as they are added. Then it gives you a draft: choose **Review draft** to look at it on the canvas, or **Discard draft** in the menu of the card. Nothing runs until you save and publish it. A draft you do not save is deleted after 30 days.
 
 You can also ask it to change a workflow you already have. It asks you before it does.
 
