@@ -104,6 +104,7 @@ export const isActiveRun = (run: InferenceRun | null | undefined) =>
 export const runHasAgentSignal = (run: InferenceRun, thoughts: string[]) =>
   thoughts.length > 0 ||
   (run.timeline?.blocks.some((block) => block.kind !== "user_interjection") ?? false) ||
+  Boolean(run.timeline?.drafts?.length) ||
   (run.pendingInterrupts ?? 0) > 0;
 
 /** The thoughts a run currently carries, preferring its folded timeline. */

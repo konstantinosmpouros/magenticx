@@ -330,6 +330,10 @@ function cardLine(status: SubagentRunStatus | null, subagent: SubagentItem, brie
   return STATUS_META[status].label;
 }
 
+/** More of a task being written than one line has room for. */
+const DRAFT_LINE_CHARS = 240;
+const draftLine = (task = ""): string => task.slice(-DRAFT_LINE_CHARS).replace(/\s+/g, " ").trimStart();
+
 type SubagentCardProps = {
   subagent: SubagentItem;
   index?: number;
@@ -338,6 +342,8 @@ type SubagentCardProps = {
   // Side-panel mode: expanding the card reveals the section headers only;
   // each section (and each tool) opens on demand instead of all at once.
   defaultCollapsedSections?: boolean;
+  /** Its start is still being written: its task types in on its line, its newest words in view. */
+  drafting?: boolean;
   /**
    * Opens the sub-agent somewhere else (the agent map drills into it): the
    * card stays a row and a click calls this instead of expanding it.
@@ -367,6 +373,7 @@ export function SubagentCard({
   subagent,
   index = 0,
   status = null,
+  drafting = false,
   defaultCollapsedSections = false,
   onOpen,
   nested,
@@ -382,7 +389,7 @@ export function SubagentCard({
   const hasInterrupts = interrupts.length > 0;
   const meta = status ? STATUS_META[status] : null;
   const active = status === "running";
-  const writing = active && Boolean(subagent.doing?.writing);
+  const writing = drafting || (active && Boolean(subagent.doing?.writing));
   const settled = status === "done" || status === "failed" || status === "cancelled";
   // An async task words its own time (live while it works); a blocking
   // sub-agent shows its duration once settled.
@@ -425,7 +432,7 @@ export function SubagentCard({
   }, [cardExpanded, promptExpanded, promptText]);
 
   return (
-    <div data-agent-card="" data-status={status ?? undefined} aria-busy={active || undefined}>
+    <div data-agent-card="" data-status={status ?? undefined} aria-busy={active || drafting || undefined}>
       <div className="flex min-w-0 items-center gap-1">
         <button
           type="button"
@@ -469,7 +476,14 @@ export function SubagentCard({
                     : "text-muted-foreground",
               )}
             >
-              <span className="min-w-0 truncate">{cardLine(status, subagent, promptText)}</span>
+              {drafting ? (
+                // Held at its end, so the words being written are the ones in view.
+                <span className="flex min-w-0 justify-end overflow-hidden whitespace-pre">
+                  <span className="shrink-0">{draftLine(subagent.description) || t("subagentCard.typing")}</span>
+                </span>
+              ) : (
+                <span className="min-w-0 truncate">{cardLine(status, subagent, promptText)}</span>
+              )}
               {writing ? (
                 <span aria-hidden="true" className="agent-typing">
                   <span />

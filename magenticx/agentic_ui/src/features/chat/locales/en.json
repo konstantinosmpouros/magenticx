@@ -421,7 +421,13 @@
     "run": "Running a command…",
     "searchWeb": "Searching the web…",
     "remember": "Saving a memory…",
-    "chart": "Drawing a chart…"
+    "chart": "Drawing a chart…",
+    "writeFiles_one": "Writing a file…",
+    "writeFiles_other": "Writing {{count}} files…",
+    "startSubagent": "Starting the {{name}} sub-agent…",
+    "startASubagent": "Starting a sub-agent…",
+    "startSubagents_one": "Starting a sub-agent…",
+    "startSubagents_other": "Starting {{count}} sub-agents…"
   },
   "toolOutcome": {
     "writingFile": "Writing {{file}}…",

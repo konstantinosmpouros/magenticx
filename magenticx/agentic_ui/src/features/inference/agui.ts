@@ -54,6 +54,8 @@ export const SOURCES_EVENT_NAMES = [SOURCES_EVENT_TYPE, "sources"] as const;
 // A running `execute` call's output, live only (the bridge never stores it):
 // `{toolCallId, stream: "stdout" | "stderr", text}`, replaced by the call's result.
 export const TOOL_OUTPUT_DELTA_EVENT_TYPE = "TOOL_OUTPUT_DELTA" as const;
+// A call whose result is a card of its own, while the model writes it; live only (never stored).
+export const TOOL_DRAFT_EVENT_TYPE = "TOOL_DRAFT" as const;
 
 export const PLAN_SNAPSHOT_EVENT_NAMES = [PLAN_SNAPSHOT_EVENT_TYPE, "plan_snapshot"] as const;
 
@@ -433,6 +435,14 @@ export const PageReadyPayloadSchema = PageStartedPayloadSchema.extend({
   files: z.array(PageFileSchema).max(1000),
   inputs: z.array(PageFileSchema).max(1000).nullish(),
   totalBytes: z.number().min(0),
+});
+
+export const ToolDraftPayloadSchema = z.object({
+  toolCallId: z.string().min(1).max(200),
+  tool: z.enum(["start_async_task", "render_chart"]),
+  // The arguments' JSON so far, whole each time and cut anywhere.
+  text: z.string().max(20_000),
+  done: z.boolean().nullish(),
 });
 
 export const BridgeRunExpiredPayloadSchema = z.object({

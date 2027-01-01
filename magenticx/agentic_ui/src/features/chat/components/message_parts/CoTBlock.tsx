@@ -24,6 +24,7 @@ import { toolIconFor } from "@/shared/lib/consts";
 import { useMcpToolOriginOf } from "@/features/chat/lib/mcpToolOriginContext";
 import { mcpToolName, mcpToolTitle } from "@/features/chat/lib/mcpToolPresentation";
 import { isHistoryRead, LOOK_BACK_TOOL } from "@/features/chat/lib/lookBack";
+import { newestSteps, shownSteps } from "@/features/chat/lib/liveSteps";
 import { stepGroups, type StepRow } from "@/features/chat/lib/stepGroups";
 import { isSubagentCheck } from "@/features/chat/lib/agentTalk";
 import { DISCOVER_TOOLS, foundSources, LOAD_TOOLS, loadedTools, lookTitle, subjectOrigin } from "@/features/chat/lib/onDemandTools";
@@ -54,7 +55,7 @@ import { mcpStepIcon } from "./tool_views/mcpStepIcon";
 import { ExecutePanel, type ExecuteApprovalFace } from "./tool_views/ExecutePanel";
 import { StepErrorLine } from "./tool_views/StepErrorLine";
 import { useTaskName } from "@/features/chat/hooks/useTaskName";
-import { stepFailed, streamingToolTitle } from "@/features/chat/lib/toolOutcome";
+import { isBeingWritten, stepFailed, streamingToolTitle } from "@/features/chat/lib/toolOutcome";
 import { partialToolArgs } from "@/shared/lib/partialToolArgs";
 import { ShimmeringText } from "@/shared/ui/shadcn-io/shimmering-text";
 import { MarkdownRenderer } from "@/shared/ui/markdownRenderer";
@@ -158,12 +159,15 @@ export const TimelineToolItem = memo(
     isLast = true,
     place,
     sole = false,
+    inPeek = false,
   }: {
     tool: TimelineToolExecution;
     runId: string;
     isLast?: boolean;
     place?: "row" | "nested";
     sole?: boolean;
+    /** In the collapsed block's preview: its pane comes and goes at once. */
+    inPeek?: boolean;
   }) => {
     const { t } = useTranslation("chat");
     const [choice, setChoice] = useState<boolean | null>(null);
@@ -188,7 +192,7 @@ export const TimelineToolItem = memo(
       [hasMark, mcpLogo, mcpSite],
     );
     const isMcp = mcpOrigin !== null || isMcpTool(tool.name);
-    const streaming = tool.state === "input-streaming" && typeof args === "string";
+    const streaming = isBeingWritten(tool, args);
     // The string values written so far, while the arguments stream: the views
     // fill in live (a command typing in, a diff building, argument rows).
     const liveArgs = useMemo(() => (streaming ? partialToolArgs(tool.argsText).values : null), [streaming, tool.argsText]);
@@ -321,6 +325,12 @@ export const TimelineToolItem = memo(
       );
     }
 
+    const body = (
+      <div className={cn(face === "rejected" && "opacity-60")}>
+        <ToolStepBody tool={tool} args={args} liveArgs={liveArgs} isMcp={isMcp} hasMeta={Boolean(meta)} />
+      </div>
+    );
+
     // Arguments still arriving show live, without waiting for a click.
     const finished = tool.state === "output-available" || tool.state === "output-error";
     const shown = (choice ?? (sole && finished)) || streaming;
@@ -337,12 +347,16 @@ export const TimelineToolItem = memo(
           }
         >
           {errorLine}
-          <CollapsibleContent className="space-y-3 pb-0.5 text-foreground outline-none">
-            {declined}
-            <div className={cn(face === "rejected" && "opacity-60")}>
-              <ToolStepBody tool={tool} args={args} liveArgs={liveArgs} isMcp={isMcp} hasMeta={Boolean(meta)} />
-            </div>
-          </CollapsibleContent>
+          {inPeek ? (
+            // The preview keeps the tallest it has been: a pane folding away
+            // while the next file's opens would leave it a pane too tall.
+            shown && <div className="pb-0.5 text-foreground">{body}</div>
+          ) : (
+            <CollapsibleContent className="space-y-3 pb-0.5 text-foreground outline-none">
+              {declined}
+              {body}
+            </CollapsibleContent>
+          )}
         </ChainOfThoughtStep>
       </Collapsible>
     );
@@ -604,6 +618,8 @@ type ThinkingBlockViewProps = {
   runId: string;
   // The run is streaming and this block is still receiving items.
   isLiveActive: boolean;
+  /** What is being done now beside its steps (a sub-agent or a chart being written): its header says that. */
+  doingNow?: string | null;
   /** How long it took, without the waits on the user; null when unknown. */
   ms?: number | null;
   /** The run ended here without completing: said beside what was done. */
@@ -620,6 +636,7 @@ export const CoTBlock = memo(
     block,
     runId,
     isLiveActive,
+    doingNow = null,
     ms = null,
     ended,
     open,
@@ -649,9 +666,9 @@ export const CoTBlock = memo(
     const liveTitle = useMemo(
       () =>
         isLiveActive
-          ? liveCoTTitle(block.items, mcpOriginOf)
+          ? (doingNow ?? liveCoTTitle(block.items, mcpOriginOf))
           : null,
-      [isLiveActive, block.items, mcpOriginOf],
+      [isLiveActive, doingNow, block.items, mcpOriginOf],
     );
     const rows = useMemo(() => (open ? stepGroups(block.items, mcpOriginOf) : []), [open, block.items, mcpOriginOf]);
     const awaitingApproval = block.items.some(
@@ -705,6 +722,7 @@ export const CoTBlock = memo(
             runId={runId}
             place={inPeek ? undefined : "row"}
             sole={!inPeek && block.items.length === 1}
+            inPeek={inPeek}
           />
         );
       }
@@ -754,11 +772,16 @@ export const CoTBlock = memo(
         renderItem(row.item)
       );
     };
-    // A running block, collapsed, shows its newest step under its header.
-    const lastIndex = block.items.length - 1;
-    const newest = isLiveActive && lastIndex >= 0 ? block.items[lastIndex] : null;
+    // A running block, collapsed, shows its newest step under its header, and
+    // the calls made side by side with it (three files at once).
+    const newest = isLiveActive ? newestSteps(block.items) : [];
     // A thought that is still only its headline is already the header itself.
-    const peekItem = newest?.kind === "thought" && isOnlyHeadline(newest.text) ? null : newest;
+    // And with a card being written under the block, its steps are over: they
+    // fold as that card comes, with the height the peek holds (a file's pane),
+    // which would stand as a hole above the card until its launch and then move
+    // it. Not while a file is still being written beside it.
+    const over = doingNow !== null && !newest.some((item) => item.kind === "tool" && item.state === "input-streaming");
+    const peek = over || (newest[0]?.kind === "thought" && isOnlyHeadline(newest[0].text)) ? [] : newest;
 
     return (
       <ChainOfThought
@@ -808,8 +831,13 @@ export const CoTBlock = memo(
             </span>
           )}
         </ChainOfThoughtHeader>
-        <ChainOfThoughtPeek stepKey={peekItem ? peekItem.id : null}>
-          {peekItem ? renderItem(peekItem, true) : null}
+        {/* Named by the first of them: one more beside it adds a row, it does not change the step. */}
+        <ChainOfThoughtPeek stepKey={peek[0]?.id ?? null}>
+          {peek.length > 1 ? (
+            <div className="space-y-2">{shownSteps(peek).map((item) => renderItem(item, true))}</div>
+          ) : peek.length ? (
+            renderItem(peek[0], true)
+          ) : null}
         </ChainOfThoughtPeek>
         <ChainOfThoughtContent className="space-y-3">
           {/* Only what was really done, one under the other: no closing "Done" row. */}

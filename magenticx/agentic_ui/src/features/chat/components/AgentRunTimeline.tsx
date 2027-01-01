@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { TimelineSequence } from "@/features/chat/components/message_parts/TimelineSequence";
 import { ShimmeringText } from "@/shared/ui/shadcn-io/shimmering-text";
 import { cn } from "@/shared/lib/utils";
+import { timelineHasParts } from "@/features/inference";
 import type { AttachmentOut, MessageOut, RunTimeline } from "@/shared/lib/types";
 
 type AgentRunTimelineProps = {
@@ -46,7 +47,7 @@ export function AgentRunTimeline({
 }: AgentRunTimelineProps) {
   const { t } = useTranslation("chat");
 
-  if (!timeline.blocks.length) {
+  if (!timelineHasParts(timeline)) {
     if (!isStreaming) return null;
     return (
       <div className={cn("flex w-full", className)}>

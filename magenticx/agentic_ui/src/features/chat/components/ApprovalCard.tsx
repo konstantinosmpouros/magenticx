@@ -14,6 +14,7 @@ import {
 } from "@/features/chat/components/approval_parts/ApprovalActionParts";
 import { ApprovalBatchRow } from "@/features/chat/components/approval_parts/ApprovalBatchRow";
 import { APPROVAL_EASE } from "@/features/chat/lib/approvalMotion";
+import { CLIP_CARD } from "@/features/chat/lib/paneHeight";
 import { ApprovalDetailPanel } from "@/features/chat/components/approval_parts/ApprovalDetailPanel";
 import { ApprovalReasonField } from "@/features/chat/components/approval_parts/ApprovalReasonField";
 import { ApprovalReceipt } from "@/features/chat/components/approval_parts/ApprovalReceipt";
@@ -304,6 +305,7 @@ export function ApprovalCard({
       aria-labelledby={shown ? undefined : titleId}
       aria-label={shown ? t("approval.aria") : undefined}
       data-busy={busy !== null}
+      {...CLIP_CARD}
       className={cn(
         "overflow-hidden rounded-[1.4rem] border bg-card [container-type:inline-size] outline-none shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_8px_24px_-12px_hsl(var(--foreground)/0.12)] transition-colors duration-200",
         takeover && "z-20",

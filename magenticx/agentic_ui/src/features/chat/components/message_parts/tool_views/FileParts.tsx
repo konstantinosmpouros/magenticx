@@ -2,7 +2,7 @@
  * The pieces a file tool's step is drawn with: a file as a chip (type icon,
  * name, its folder dimmed), a file pane (a header strip over the content),
  * content shown as what it is (Markdown rendered, CSV as a table, code
- * highlighted), a preview clipped with a fade that expands to its full height,
+ * highlighted), a preview clipped with a fade that expands (`ScrollClip`),
  * and a result saved to a file because it was too large.
  *
  * Written for this app: no shadcn / AI Elements part draws a file inline in a
@@ -11,16 +11,15 @@
  * semantic tokens only.
  */
 import { Trans, useTranslation } from "react-i18next";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import type { ReactNode } from "react";
 import { ChevronDown, Folder } from "lucide-react";
 import type { BundledLanguage } from "shiki";
 
 import { CodeBlock } from "@/shared/ui/ai-elements/code-block";
 import { MarkdownRenderer } from "@/shared/ui/markdownRenderer";
-import { EASE_ENTER, REVEAL_TIMING } from "@/shared/lib/motion/panels";
 import { fileIcon, fileIconTone, fileTypeOf } from "@/shared/lib/fileKind";
 import { cn } from "@/shared/lib/utils";
+import { ScrollClip } from "@/features/chat/components/ScrollClip";
 import { basename, languageForPath } from "@/features/chat/lib/toolPresentation";
 
 export const Quiet = ({ children }: { children: ReactNode }) => (
@@ -90,49 +89,39 @@ export function FilePane({
   );
 }
 
-/**
- * Content clipped to a preview height with a fade at the bottom, expanding to
- * its full height (animated, measured) behind "Show all".
- */
-export function Expandable({ children, collapsed = 168, unit }: { children: ReactNode; collapsed?: number; unit?: string }) {
+/** Content behind a preview with a fade at the bottom; "Show all" opens it, up to a point, then it scrolls inside. */
+export function Expandable({
+  children,
+  label,
+  collapsed = 168,
+  unit,
+}: {
+  children: ReactNode;
+  /** What is in it, for a screen reader. */
+  label: string;
+  collapsed?: number;
+  unit?: string;
+}) {
   const { t } = useTranslation("chat");
-  const ref = useRef<HTMLDivElement>(null);
-  const [full, setFull] = useState(0);
-  const [open, setOpen] = useState(false);
-  const reduce = useReducedMotion();
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const measure = () => setFull(el.scrollHeight);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  // A preview that is barely taller than the cut is shown whole.
-  const clips = full > collapsed + 32;
   return (
-    <div>
-      <motion.div
-        initial={false}
-        animate={{ height: !clips ? "auto" : open ? full : collapsed }}
-        transition={{ duration: reduce ? 0 : REVEAL_TIMING.open, ease: EASE_ENTER }}
-        className={cn("overflow-hidden", clips && !open && "[mask-image:linear-gradient(to_bottom,black_55%,transparent)]")}
-      >
-        <div ref={ref}>{children}</div>
-      </motion.div>
-      {clips ? (
+    <ScrollClip
+      label={label}
+      collapsed={collapsed}
+      animated
+      toggle={({ open, onToggle }) => (
         <button
           type="button"
-          onClick={() => setOpen((value) => !value)}
+          onClick={onToggle}
           aria-expanded={open}
           className="flex w-full items-center justify-center gap-1 border-t border-border/50 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-ring"
         >
           {open ? t("toolViews.showLess") : unit ? t("toolViews.showAllUnit", { unit }) : t("toolViews.showAll")}
           <ChevronDown aria-hidden className={cn("size-3 transition-transform duration-200", open && "rotate-180")} />
         </button>
-      ) : null}
-    </div>
+      )}
+    >
+      {children}
+    </ScrollClip>
   );
 }
 
@@ -212,16 +201,18 @@ export function EvictedView({ path, preview }: { path: string; preview: string }
           components={{ path: <span className="font-medium text-foreground" /> }}
         />
       </p>
-      <pre className="whitespace-pre-wrap break-words rounded-md bg-muted/30 px-3 py-2 font-mono text-[11.5px] leading-5">
-        {lines.map((line, index) => {
-          const gap = /^\.\.\. \[(\d+) lines truncated\] \.\.\.$/.exec(line.trim());
-          return (
-            <span key={index} className={cn("block", gap && "italic text-muted-foreground")}>
-              {gap ? t("toolViews.linesNotShown", { count: Number(gap[1]) }) : line}
-            </span>
-          );
-        })}
-      </pre>
+      <ScrollClip label={basename(path)}>
+        <pre className="whitespace-pre-wrap break-words rounded-md bg-muted/30 px-3 py-2 font-mono text-[11.5px] leading-5">
+          {lines.map((line, index) => {
+            const gap = /^\.\.\. \[(\d+) lines truncated\] \.\.\.$/.exec(line.trim());
+            return (
+              <span key={index} className={cn("block", gap && "italic text-muted-foreground")}>
+                {gap ? t("toolViews.linesNotShown", { count: Number(gap[1]) }) : line}
+              </span>
+            );
+          })}
+        </pre>
+      </ScrollClip>
     </div>
   );
 }

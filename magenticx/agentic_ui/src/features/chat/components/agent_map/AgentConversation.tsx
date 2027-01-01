@@ -11,6 +11,7 @@ import {
   taskChildrenIndex,
   useBackgroundTasksContext,
   type BackgroundTasksContextValue,
+  timelineHasParts,
 } from "@/features/inference";
 import {
   agentTranscript,
@@ -166,7 +167,7 @@ export function AgentConversation({ node, answer, from, onOpenNode }: AgentConve
     };
   }, [node.children]);
 
-  const hasReply = transcript.timeline.blocks.length > 0;
+  const hasReply = timelineHasParts(transcript.timeline);
 
   return (
     <div className="flex flex-1 flex-col gap-5">

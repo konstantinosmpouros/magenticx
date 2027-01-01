@@ -421,7 +421,13 @@
     "run": "Führt einen Befehl aus…",
     "searchWeb": "Sucht im Web…",
     "remember": "Speichert eine Erinnerung…",
-    "chart": "Erstellt ein Diagramm…"
+    "chart": "Erstellt ein Diagramm…",
+    "writeFiles_one": "Schreibt eine Datei…",
+    "writeFiles_other": "Schreibt {{count}} Dateien…",
+    "startSubagent": "Startet den Subagent {{name}}…",
+    "startASubagent": "Startet einen Subagent…",
+    "startSubagents_one": "Startet einen Subagent…",
+    "startSubagents_other": "Startet {{count}} Subagents…"
   },
   "toolOutcome": {
     "writingFile": "Schreibt {{file}}…",

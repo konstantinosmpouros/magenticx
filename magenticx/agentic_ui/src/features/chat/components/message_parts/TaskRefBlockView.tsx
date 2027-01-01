@@ -4,6 +4,7 @@ import { CornerDownRight } from "lucide-react";
 
 import { toTitleCase, useBackgroundTasksContext } from "@/features/inference";
 import type { TaskRefBlock } from "@/shared/lib/types";
+import { cn } from "@/shared/lib/utils";
 import { SubagentCard } from "./SubagentContainer";
 import { TaskTreeCards } from "./TaskTreeCards";
 
@@ -16,14 +17,17 @@ import { TaskTreeCards } from "./TaskTreeCards";
  * after the run that launched it has ended and the chat has moved on. Before
  * the tree knows the task (or outside a conversation, e.g. a shared view) the
  * card shows the launch alone, with no status — never a guessed one.
+ *
+ * `drafting`: the launch is still being written (`drawDraft`), so the card
+ * fills in with what it says so far.
  */
-export function TaskRefBlockView({ block }: { block: TaskRefBlock }) {
+export function TaskRefBlockView({ block, drafting = false }: { block: TaskRefBlock; drafting?: boolean }) {
   const { t } = useTranslation("chat");
   const tasks = useBackgroundTasksContext();
   const task = tasks?.tree.tasks[block.taskId];
   const roots = useMemo(() => (task ? [task] : []), [task]);
   return (
-    <div className="space-y-1.5">
+    <div className={cn("space-y-1.5", drafting && "motion-safe:animate-in motion-safe:fade-in")}>
       {block.action === "update" ? (
         <>
           <p className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
@@ -47,12 +51,13 @@ export function TaskRefBlockView({ block }: { block: TaskRefBlock }) {
         <SubagentCard
           subagent={{
             id: block.taskId,
-            label: toTitleCase(block.name),
+            label: toTitleCase(block.name) ?? t("cot.subagent"),
             type: block.name,
             description: block.description,
             prompt: block.description,
           }}
           status={null}
+          drafting={drafting}
         />
       )}
     </div>

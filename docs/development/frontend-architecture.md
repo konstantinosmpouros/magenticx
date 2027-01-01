@@ -721,6 +721,16 @@ lays a CSS calm patch under its face) and their WebGL loop is capped at 30 fps
 greeting pet's scenes are Web Animations on transform and opacity, sampled once
 when a scene starts. Its stage keeps one rAF loop, which writes a channel only
 when it changes, and a 250 ms scheduler timer; nothing plays in a hidden tab.
+**Tools while they are written.** One or several at once, the user sees them fill in:
+
+| What | Where | How |
+| --- | --- | --- |
+| A file | `CoTBlock`, `tool_views/FileToolViews.tsx` | A row each, named once its path is closed (`partialToolArgs`), the newest lines typing in (`lib/liveText.ts`, no highlighting); a finished one is a plain row again. Collapsed, the block shows the calls made side by side (`newestSteps`), four at most |
+| A sub-agent's start, a chart | `RunTimeline.drafts`, `drawDraft` (`block-registry.tsx`), `LazyChartCard` | Folded from the live-only `TOOL_DRAFT` ([contract](agui-protocol.md#calls-without-a-card-tool_draft)), kept beside the blocks and not in them, so a live answer's blocks are a reload's. The card that follows keeps its draft's key (`draftId`) and so its place. Gone when the answer goes on, asks or ends |
+| The header | `liveCoTTitle`, `draftsTitle` | "Writing 3 files…", "Starting the researcher sub-agent…" |
+
+**Long content opens up to a point.** Everything long inside an approval card, its record or a tool's row goes through `ScrollClip` (`features/chat/components/`): closed it is a preview, open it is at most half of the window (40 % on a phone, less inside a card with much around it: `lib/paneHeight.ts`) and scrolls inside, as a named group the keyboard reaches. What closes it stands outside of what scrolls. Don't give a pane a height of its own.
+
 The voice pet's sound level is one WebAudio analyser per stream, written to a
 CSS variable per frame (no React render). Long lists are virtualized through
 `shared/hooks/useVirtualList.ts`: a sidebar section above 60 rows (memoized

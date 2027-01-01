@@ -15,6 +15,7 @@ import { ChevronDown } from "lucide-react";
 import type { ThemedToken } from "shiki";
 
 import {
+  approvalSentence,
   fieldName,
   hasApprovalPanel,
   isLongApprovalDetail,
@@ -24,37 +25,37 @@ import {
 } from "@/features/chat/lib/approvalActions";
 import { getCachedTokens, tokenizeCode, type TokenizedCode } from "@/shared/lib/highlighter";
 import { cn } from "@/shared/lib/utils";
+import { ScrollClip } from "@/features/chat/components/ScrollClip";
 import { MarkdownRenderer } from "@/shared/ui/markdownRenderer";
 import { SiteIcon } from "@/shared/ui/site-icon";
 
 // How much of a long detail shows before "Show all": enough lines to tell
-// what it is. The cut fades out (a mask, so it works on any surface).
+// what it is. Opened, it scrolls inside, so Deny and Allow stay on the screen.
 const CLIP_PX = 184;
-const FADE = "linear-gradient(to bottom, black 55%, transparent)";
 const WRAP = "min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]";
 
-function Clipped({ long, label, children }: { long: boolean; label: string; children: ReactNode }) {
+/** `label`: the button's words; left out, the detail is shown whole while the card has room for it. */
+function Clipped({ long = false, label, name, children }: { long?: boolean; label?: string; name: string; children: ReactNode }) {
   const { t } = useTranslation("chat");
-  const [open, setOpen] = useState(false);
-  if (!long) return <>{children}</>;
   return (
-    <>
-      <div
-        className="overflow-hidden"
-        style={open ? undefined : { maxHeight: CLIP_PX, maskImage: FADE, WebkitMaskImage: FADE }}
-      >
-        {children}
-      </div>
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="focus-ring flex h-8 w-full items-center justify-center gap-1 border-t border-border/50 text-[11.5px] font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
-      >
-        <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")} aria-hidden />
-        {open ? t("approval.showLess") : label}
-      </button>
-    </>
+    <ScrollClip
+      label={name}
+      collapsed={long ? CLIP_PX : undefined}
+      long={long}
+      toggle={({ open, onToggle }) => (
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          className="focus-ring flex h-8 w-full items-center justify-center gap-1 border-t border-border/50 text-[11.5px] font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+        >
+          <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")} aria-hidden />
+          {open ? t("approval.showLess") : label}
+        </button>
+      )}
+    >
+      {children}
+    </ScrollClip>
   );
 }
 
@@ -130,7 +131,7 @@ function DiffLines({ before, after }: { before: string; after: string }) {
   );
 }
 
-/** A command, read whole before it runs: never clipped; a wrapped line hangs under the text. */
+/** A command, read whole before it runs: never behind a button; a wrapped line hangs under the text. */
 function TerminalLines({ command }: { command: string }) {
   return (
     <div className="bg-terminal px-4 py-3 font-mono text-[12.5px] leading-[1.65] text-terminal-foreground">
@@ -146,25 +147,34 @@ function TerminalLines({ command }: { command: string }) {
   );
 }
 
-function DetailBody({ detail }: { detail: ApprovalDetail }) {
+/** `name`: what is asked, the name of the area that scrolls. */
+function DetailBody({ detail, name }: { detail: ApprovalDetail; name: string }) {
   const { t } = useTranslation("chat");
   const long = isLongApprovalDetail(detail);
   switch (detail.kind) {
     case "code": {
       const lines = detail.code.split("\n").length;
       return (
-        <Clipped long={long} label={t("approval.showAllLines", { count: lines })}>
+        <Clipped long={long} name={name} label={t("approval.showAllLines", { count: lines })}>
           <CodeLines code={detail.code} language={detail.language} />
         </Clipped>
       );
     }
     case "diff":
-      return <DiffLines before={detail.before} after={detail.after} />;
+      return (
+        <Clipped name={name}>
+          <DiffLines before={detail.before} after={detail.after} />
+        </Clipped>
+      );
     case "terminal":
-      return <TerminalLines command={detail.command} />;
+      return (
+        <Clipped name={name}>
+          <TerminalLines command={detail.command} />
+        </Clipped>
+      );
     case "markdown":
       return (
-        <Clipped long={long} label={t("approval.readAll")}>
+        <Clipped long={long} name={name} label={t("approval.readAll")}>
           <div className="px-4 py-3 text-[13px] leading-relaxed [&_p]:my-1">
             <MarkdownRenderer content={detail.text} />
           </div>
@@ -172,30 +182,32 @@ function DetailBody({ detail }: { detail: ApprovalDetail }) {
       );
     case "urls":
       return (
-        <ul className="divide-y divide-border/50">
-          {detail.urls.map((url) => {
-            let host = url;
-            let path = "";
-            try {
-              const parsed = new URL(url);
-              host = parsed.hostname.replace(/^www\./, "");
-              path = parsed.pathname === "/" ? "" : parsed.pathname;
-            } catch {
-              /* shown as written */
-            }
-            return (
-              <li key={url} className="flex min-w-0 items-center gap-2.5 px-4 py-2 text-[12.5px]">
-                <SiteIcon site={url} size={16} />
-                <span className="shrink-0 font-medium text-foreground">{host}</span>
-                <span className="min-w-0 truncate text-muted-foreground">{path}</span>
-              </li>
-            );
-          })}
-        </ul>
+        <Clipped name={name}>
+          <ul className="divide-y divide-border/50">
+            {detail.urls.map((url) => {
+              let host = url;
+              let path = "";
+              try {
+                const parsed = new URL(url);
+                host = parsed.hostname.replace(/^www\./, "");
+                path = parsed.pathname === "/" ? "" : parsed.pathname;
+              } catch {
+                /* shown as written */
+              }
+              return (
+                <li key={url} className="flex min-w-0 items-center gap-2.5 px-4 py-2 text-[12.5px]">
+                  <SiteIcon site={url} size={16} />
+                  <span className="shrink-0 font-medium text-foreground">{host}</span>
+                  <span className="min-w-0 truncate text-muted-foreground">{path}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </Clipped>
       );
     case "fields":
       return (
-        <Clipped long={long} label={t("approval.showAll")}>
+        <Clipped long={long} name={name} label={t("approval.showAll")}>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 px-4 py-3 text-[12.5px]">
             {detail.fields.map((field, index) => (
               <div key={fieldName(field)} className="contents">
@@ -228,7 +240,7 @@ export function ApprovalDetailPanel({ action }: { action: ApprovalAction }) {
       {action.note ? (
         <p className={cn("px-4 text-[13px] text-muted-foreground", action.detail ? "pt-3" : "py-3")}>{action.note}</p>
       ) : null}
-      {action.detail ? <DetailBody detail={action.detail} /> : null}
+      {action.detail ? <DetailBody detail={action.detail} name={approvalSentence(action)} /> : null}
     </div>
   );
 }

@@ -14,6 +14,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * - the card: building with its steps, ready with what the page shows,
  *   stopped, an earlier version (opens its own), and without page or actions
  *   where the conversation is not at hand (a share);
+ * - while it is written, the newest code in place of the sketch and each file
+ *   with its lines;
  * - the steps come from the answer's own calls and are not drawn again there;
  *   a failed call and a command stay in the answer;
  * - the page in small: closed off, loaded near the view, dropped far from it,
@@ -40,7 +42,7 @@ import { useCanvasRoute } from "@/features/canvas/hooks/useCanvasRoute";
 import { CanvasDock } from "@/features/canvas/components/CanvasDock";
 import { LivePageCard } from "@/features/chat/components/message_parts/LivePageCard";
 import { TimelineSequence } from "@/features/chat/components/message_parts/TimelineSequence";
-import { livePageProgress } from "@/features/chat/lib/livePageSteps";
+import { itemsToldByPages, livePageProgress } from "@/features/chat/lib/livePageSteps";
 import { fixRequest } from "@/features/livepages/lib/pageError";
 import { createTimeline, finalizeTimeline, reduceTimelineEvents } from "@/features/inference/timeline";
 import { LivePagePanel } from "@/features/livepages/components/LivePagePanel";
@@ -295,6 +297,36 @@ describe("the card", () => {
     expect(items.map((item) => item.dataset.state)).toEqual(["active", "ahead", "ahead"]);
     expect(items[0]).toContainElement(within(card).getByTestId("live-page-line"));
     expect(within(card).queryByRole("button")).toBeNull();
+  });
+
+  it("keeps a file that has no name yet off the answer, until it is another's", () => {
+    const begun = (args: string) => [
+      { type: "TOOL_CALL_START", toolCallId: "new", toolCallName: "write_file" },
+      { type: "TOOL_CALL_ARGS", toolCallId: "new", delta: args },
+    ];
+    const told = (events: Event[]) => itemsToldByPages(fold([STARTED, ...events]), true).has("new");
+    expect(told(begun(""))).toBe(true);
+    expect(told(begun('{"file_path": "/conversation/output/na'))).toBe(true);
+    expect(told(begun('{"file_path": "/conversation/output/notes.md", "content": "'))).toBe(false);
+  });
+
+  it("shows the code being written, and each file with its lines", () => {
+    const begun = (name: string, text: string) => {
+      const [start, args] = call("write_file", { file_path: `/conversation/output/naxos/${name}`, content: text });
+      // Cut before the closing quote: it is still being written.
+      return [start, { ...args, delta: String(args.delta).slice(0, -2) }];
+    };
+    let card = renderCard([STARTED, ...begun("index.html", "")], "live", []);
+    expect(within(card).queryByTestId("live-page-code")).toBeNull();
+    cleanup();
+    card = renderCard([STARTED, ...writeFile("index.html", INDEX, false), ...begun("style.css", "a {}\nb {}"), ...begun("app.js", "let x")], "live", []);
+    expect(within(card).getByTestId("live-page-code")).toHaveTextContent("let x");
+    const files = within(card).getByTestId("live-page-line");
+    expect(within(files).getAllByRole("listitem").map((row) => row.textContent)).toEqual([
+      "index.html1 line",
+      "style.css2 lines",
+      "app.js1 line",
+    ]);
   });
 
   it("shows what the finished page has of the user's, opens it whole and downloads it", async () => {

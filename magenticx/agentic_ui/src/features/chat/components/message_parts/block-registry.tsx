@@ -22,6 +22,7 @@ import type {
   LivePageBlock,
   RunTimeline,
   StartedConversationBlock,
+  ToolDraft,
 } from "@/shared/lib/types";
 import { ArtifactCard } from "./ArtifactCard";
 import { CompactionMarker } from "./ConversationMarkers";
@@ -33,10 +34,11 @@ import { StartedConversationRow } from "./StartedConversationRow";
 import { TaskRefBlockView } from "./TaskRefBlockView";
 import { TaskSettledMarker } from "./TaskSettledMarker";
 import { UserInterjectionBlockView } from "./UserInterjectionBlockView";
-import { LazyChartCard } from "./LazyChartCard";
+import { ChartDraftCard, LazyChartCard } from "./LazyChartCard";
 import { WorkflowBuildCard } from "./WorkflowBuildCard";
 import { ResearchCard } from "./ResearchCard";
 import { LivePageCard } from "./LivePageCard";
+import { draftedChart, draftedStart } from "@/features/chat/lib/liveSteps";
 
 // Cross-block state the sequencer computes and threads to each object. The
 // data model deliberately doesn't carry these — they depend on a block's
@@ -69,6 +71,8 @@ export type BlockRenderContext = {
   ended?: "cancelled" | "failed";
   /** The whole run: still going, or how it ended (a Workflow builder card reads it). */
   runStatus?: "live" | TimelineTerminalStatus;
+  /** What is being written beside a thinking block's own steps, in words (`draftsTitle`). */
+  doingNow?: string | null;
   open: boolean;
   onOpenChange: () => void;
   // Threaded from ChatMessage so an inline artifact block can reconcile to the
@@ -82,6 +86,19 @@ export type BlockRenderContext = {
   /** The whole answer: the cards of a research and of a live page read their steps from it. */
   timeline?: RunTimeline;
 };
+
+/**
+ * A call being written whose result is a card of its own, drawn as that card
+ * filling in: a sub-agent being started (its name, its task typing in) or a
+ * chart (its title over a skeleton). A function, like the registry's: the
+ * element of a sub-agent is then the very one of its launch (`task_ref`), and
+ * the card stays when that comes.
+ */
+export function drawDraft(draft: ToolDraft): ReactNode {
+  if (draft.tool === "render_chart") return <ChartDraftCard {...draftedChart(draft)} />;
+  const block: TaskRefBlock = { kind: "task_ref", id: draft.toolCallId, taskId: "", ...draftedStart(draft) };
+  return <TaskRefBlockView block={block} drafting />;
+}
 
 // The construction object: maps each top-level block kind to its rendering
 // object. Keyed on TimelineBlock["kind"], so adding a block kind is a compile
@@ -179,6 +196,7 @@ export const BLOCK_REGISTRY: Record<
       block={block as ThinkingBlock}
       runId={ctx.runId}
       isLiveActive={ctx.isLiveActive}
+      doingNow={ctx.doingNow}
       ms={ctx.ms ?? null}
       ended={ctx.ended}
       open={ctx.open}

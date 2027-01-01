@@ -28,13 +28,14 @@ export function MessageTaskTree({ message, timeline }: MessageTaskTreeProps) {
     }
     return ids;
   }, [timeline]);
-  const roots = useMemo(
-    () =>
-      tasks
-        ? rootTasksForMessage(tasks.tree, message.id).filter((task) => !referenced.has(task.taskId))
-        : [],
-    [message.id, referenced, tasks],
-  );
+  // A start still drawn from its draft: its task runs a moment before the answer
+  // is told, and would stand here a second time meanwhile. The newest are those.
+  const starting = timeline?.drafts?.filter((draft) => draft.tool === "start_async_task").length ?? 0;
+  const roots = useMemo(() => {
+    if (!tasks) return [];
+    const rest = rootTasksForMessage(tasks.tree, message.id).filter((task) => !referenced.has(task.taskId));
+    return rest.slice(0, Math.max(0, rest.length - starting));
+  }, [message.id, referenced, starting, tasks]);
   if (!tasks || !roots.length) return null;
   return (
     <section aria-label={t("parts.backgroundTasks")} className="!mt-[var(--answer-gap)] space-y-1.5">

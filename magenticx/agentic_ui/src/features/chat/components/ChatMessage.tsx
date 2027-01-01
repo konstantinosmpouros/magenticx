@@ -31,7 +31,7 @@ import { AnswerSourcesPanel } from "./message_parts/AnswerSourcesPanel";
 import { useAnswerSources } from "@/features/chat/hooks/useAnswerSources";
 import { MessageTaskTree } from "./message_parts/MessageTaskTree";
 import { AgentRunTimeline } from "./AgentRunTimeline";
-import { useRunTimeline } from "@/features/inference";
+import { timelineHasParts, useRunTimeline } from "@/features/inference";
 import { ShimmeringText } from "@/shared/ui/shadcn-io/shimmering-text";
 
 /** The bubble, animatable: a user message opening into its editor glides to full width. */
@@ -301,7 +301,7 @@ function ChatMessageView({
   const isTempReply = isAi && String(message.id ?? "").startsWith("temp-");
   if (
     isTempReply ||
-    (isStreamingThisMessage && (timeline?.blocks.length ?? 0) === 0 && !showAttachments)
+    (isStreamingThisMessage && !timelineHasParts(timeline) && !showAttachments)
   ) {
     return null;
   }
@@ -374,7 +374,7 @@ function ChatMessageView({
                 onSubmitEdit={onSubmitEdit}
               />
             </>
-          ) : timeline && !(isStreamingThisMessage && timeline.blocks.length === 0) ? (
+          ) : timeline && !(isStreamingThisMessage && !timelineHasParts(timeline)) ? (
             // While the run's reply is live but the agent hasn't emitted its
             // first block yet (transition phase), render nothing — the thinking
             // orb below is the only "something is happening" signal. Rendering

@@ -11,7 +11,8 @@ import { parseEvictedToolResult } from "@/shared/lib/evictedToolResult";
 import { parseToolResultImages } from "@/shared/lib/schemas";
 import type { TimelineToolExecution } from "@/shared/lib/types";
 import { argFields } from "@/features/chat/lib/approvalPresentation";
-import { humaniseName, type ToolArgs } from "@/features/chat/lib/toolPresentation";
+import { humaniseName, toolTitle, type ToolArgs } from "@/features/chat/lib/toolPresentation";
+import { ScrollClip } from "@/features/chat/components/ScrollClip";
 import { HitlActionSummary } from "../HitlActionSummary";
 import { UnknownToolResult } from "../JsonResultView";
 import { EvictedView } from "./FileParts";
@@ -104,7 +105,11 @@ export function ReadableResult({ tool }: { tool: TimelineToolExecution }) {
   return (
     <UnknownToolResult
       tool={tool}
-      fallback={<p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-foreground/90">{result}</p>}
+      fallback={
+        <ScrollClip label={toolTitle(tool.name, null)}>
+          <p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-foreground/90">{result}</p>
+        </ScrollClip>
+      }
     />
   );
 }

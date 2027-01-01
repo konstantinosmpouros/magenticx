@@ -13,13 +13,14 @@ import type {
   TimelineBlock,
 } from "@/shared/lib/types";
 import { ArtifactTileRow } from "./ArtifactCard";
-import { BLOCK_REGISTRY, type BlockRenderContext } from "./block-registry";
+import { BLOCK_REGISTRY, drawDraft, type BlockRenderContext } from "./block-registry";
 import { CoTBlock } from "./CoTBlock";
 import { useStableHandlers } from "@/shared/hooks/useStableHandlers";
 import { withAgentTalk } from "@/features/chat/lib/agentTalk";
 import { stretchMs, workedMs, workStretches } from "@/features/chat/lib/workedRow";
 import { artifactRuns } from "@/features/chat/lib/artifactRuns";
 import { itemsToldByPages } from "@/features/chat/lib/livePageSteps";
+import { draftsTitle } from "@/features/chat/lib/liveSteps";
 
 /**
  * How sub-agent cards behave when the timeline is not an answer of its own —
@@ -57,6 +58,11 @@ type TimelineSequenceProps = {
    */
   fold?: boolean;
 };
+
+const draftKey = (toolCallId: string): string => `draft:${toolCallId}`;
+
+/** A card that was being written keeps the place of its draft, so it becomes the card instead of being swapped for it. */
+const keyOf = (block: TimelineBlock): string => ("draftId" in block && block.draftId ? draftKey(block.draftId) : block.id);
 
 // The timeline construction object: walks the folded block sequence, computes
 // the per-block state the data model doesn't carry (it depends on sibling
@@ -196,6 +202,8 @@ export function TimelineSequence({
   const blockMs = (block: ThinkingBlock, isLast: boolean): number | null =>
     workedMs(block, timeline.timing) ??
     (isLast && typeof fallbackThinkingSeconds === "number" ? fallbackThinkingSeconds * 1000 : null);
+  const drafts = (runLive && timeline.drafts) || [];
+  const doingNow = draftsTitle(drafts);
   let subagentIndex = -1;
   const nodes = renderBlocks.map((block, index) => {
     if (block.kind === "subagent") subagentIndex += 1;
@@ -221,6 +229,7 @@ export function TimelineSequence({
       ms: block.kind === "thinking" ? blockMs(block, isLast) : undefined,
       ended: lastWork.includes(index) ? ended : undefined,
       runStatus: runLive ? "live" : timeline.terminal ? timeline.terminalStatus : undefined,
+      doingNow: isLiveActive ? doingNow : null,
       open,
       onOpenChange: togglerFor(expandKey),
       message,
@@ -229,7 +238,7 @@ export function TimelineSequence({
       onPreviewAttachment,
       timeline,
     };
-    return <Fragment key={block.id}>{BLOCK_REGISTRY[block.kind](block, ctx)}</Fragment>;
+    return <Fragment key={keyOf(block)}>{BLOCK_REGISTRY[block.kind](block, ctx)}</Fragment>;
   });
 
   /** One stretch of work as one row: its thinking blocks' steps in one chain of thought. */
@@ -256,7 +265,7 @@ export function TimelineSequence({
 
   // Presented files that stand next to each other share one row of tiles that
   // wraps, instead of stacking one per line.
-  const drawn = artifactRuns(parts, (part) => renderBlocks["work" in part ? part.work[0] : part.shown]).map((run) =>
+  const drawn: ReactNode[] = artifactRuns(parts, (part) => renderBlocks["work" in part ? part.work[0] : part.shown]).map((run) =>
     run.kind === "single" ? (
       "work" in run.item ? stretch(run.item.work) : nodes[run.item.shown]
     ) : (
@@ -265,6 +274,14 @@ export function TimelineSequence({
       </ArtifactTileRow>
     ),
   );
+  // After everything, where their cards will come. In the same list as the blocks: that keeps the place.
+  for (const draft of drafts) {
+    drawn.push(
+      <Fragment key={draftKey(draft.toolCallId)}>
+        {drawDraft(draft)}
+      </Fragment>,
+    );
+  }
   return (
     <>
       {drawn}

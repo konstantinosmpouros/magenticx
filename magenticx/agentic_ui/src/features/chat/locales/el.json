@@ -421,7 +421,13 @@
     "run": "Εκτέλεση εντολής…",
     "searchWeb": "Αναζήτηση στο διαδίκτυο…",
     "remember": "Αποθήκευση μνήμης…",
-    "chart": "Σχεδίαση γραφήματος…"
+    "chart": "Σχεδίαση γραφήματος…",
+    "writeFiles_one": "Εγγραφή αρχείου…",
+    "writeFiles_other": "Εγγραφή {{count}} αρχείων…",
+    "startSubagent": "Εκκίνηση του υποπράκτορα {{name}}…",
+    "startASubagent": "Εκκίνηση υποπράκτορα…",
+    "startSubagents_one": "Εκκίνηση υποπράκτορα…",
+    "startSubagents_other": "Εκκίνηση {{count}} υποπρακτόρων…"
   },
   "toolOutcome": {
     "writingFile": "Εγγραφή {{file}}…",

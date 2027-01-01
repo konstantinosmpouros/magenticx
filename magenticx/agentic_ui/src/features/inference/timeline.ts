@@ -45,6 +45,8 @@ import {
   PAGE_STARTED_EVENT_TYPE,
   PageReadyPayloadSchema,
   PageStartedPayloadSchema,
+  TOOL_DRAFT_EVENT_TYPE,
+  ToolDraftPayloadSchema,
 } from "./agui";
 import { actionsToTell, AGENT_STARTS, askUserAnswers, askUserQuestions, hitlActionRequests, isAskUserInterrupt } from "./hitl";
 import { advancePlanTimings, planSnapshotTime } from "./planTiming";
@@ -77,8 +79,10 @@ import type {
   ResearchBlock,
   LivePageBlock,
   LivePageVersion,
+  ToolDraft,
 } from "@/shared/lib/types";
 import type { AsyncTaskStatus, CitationSource, SubagentItem } from "@/shared/lib/types";
+import { partialToolArgs } from "@/shared/lib/partialToolArgs";
 import { ASYNC_TASK_STATUSES, parseToolResultImages, toCitationSources, toContextBreakdown } from "@/shared/lib/schemas";
 
 // The single fold from raw AG-UI events to the rendered timeline structure
@@ -285,6 +289,55 @@ function eventEndTimestamp(event: RawEvent): number | undefined {
   if (typeof event.timestampEnd === "number") return event.timestampEnd;
   return eventTimestamp(event);
 }
+
+// ------------------------------------------------------
+// Calls being written whose result is a card of its own
+// ------------------------------------------------------
+/** `TOOL_DRAFT`: what is written so far. Kept beside the blocks, so a live answer's blocks are those of a reload. */
+function foldToolDraft(session: Session, event: RawEvent): void {
+  const parsed = ToolDraftPayloadSchema.safeParse(event.value);
+  if (!parsed.success) return;
+  const { toolCallId, tool, text, done } = parsed.data;
+  const drafts = session.state.drafts ?? [];
+  const known = drafts.find((one) => one.toolCallId === toolCallId);
+  const draft: ToolDraft = { toolCallId, tool, text: text || known?.text || "", done: Boolean(done) };
+  // Over before anything of it was shown: nothing to take the place of.
+  if (!known && draft.done) return;
+  session.state.drafts = known ? drafts.map((one) => (one === known ? draft : one)) : [...drafts, draft];
+}
+
+/**
+ * Drops the drafts whose call led to nothing: every one once the answer went
+ * on, waits for the user or ended (a stopped run finishes none of them), else
+ * the finished ones.
+ */
+function dropDrafts(session: Session, which: "all" | "finished" = "all"): void {
+  const drafts = session.state.drafts;
+  if (!drafts?.length) return;
+  if (which === "all") session.state.drafts = [];
+  else if (drafts.some((one) => one.done)) session.state.drafts = drafts.filter((one) => !one.done);
+}
+
+/** A finished draft's own card is the very next event; any other one says that there will be none. */
+const KEEPS_FINISHED_DRAFTS = new Set<unknown>([
+  TOOL_DRAFT_EVENT_TYPE,
+  TASK_LAUNCHED_EVENT_TYPE,
+  RENDER_CHART_EVENT_TYPE,
+]);
+
+/** Takes out the draft that became the card of `tool` now opening, and gives its id for the card to keep. */
+function takeDraft(session: Session, tool: ToolDraft["tool"]): string | undefined {
+  const drafts = session.state.drafts?.filter((one) => one.tool === tool) ?? [];
+  // None is finished when that event was missed (the stream came back after a cut): the one begun first.
+  const taken = drafts.find((one) => one.done) ?? drafts[0];
+  if (!taken) return undefined;
+  session.state.drafts = session.state.drafts?.filter((one) => one !== taken);
+  return taken.toolCallId;
+}
+
+/** Whether there is anything of the answer to draw yet. */
+export const timelineHasParts = (timeline: Pick<RunTimeline, "blocks" | "drafts"> | null | undefined): boolean =>
+  Boolean(timeline?.blocks.length || timeline?.drafts?.length);
 
 // ------------------------------------------------------
 // Automatic compaction (plan 34)
@@ -767,9 +820,11 @@ function pushChartBlock(
     session,
     (one) => one.kind === "chart" && data.chart_id !== "" && one.chartId === data.chart_id,
   );
+  const draftId = takeDraft(session, "render_chart");
   const block: ChartBlock = {
     kind: "chart",
     id: earlier ?? nextBlockId(session),
+    ...(draftId ? { draftId } : {}),
     chartId: data.chart_id,
     chartType: data.type,
     title: data.title,
@@ -816,12 +871,14 @@ function pushTaskRefBlock(session: Session, event: RawEvent): void {
     (block) => block.kind === "task_ref" && block.taskId === task_id,
   );
   if (exists) return;
+  const draftId = action === "update" ? undefined : takeDraft(session, "start_async_task");
   const fold = session.state.fold;
   closeThinking(session, eventTimestamp(event));
   fold.openContentIndex = null;
   const block: TaskRefBlock = {
     kind: "task_ref",
     id: nextBlockId(session),
+    ...(draftId ? { draftId } : {}),
     taskId: task_id,
     name: name || "sub-agent",
     ...(description ? { description } : {}),
@@ -1662,6 +1719,8 @@ function applyNestedTask(block: SubagentBlock, fold: TimelineFoldIndexes, key: s
  *   - `TASK_LAUNCHED` / `TASK_SETTLED_INLINE` (plan 41) are top-level only: an
  *     async task's events never arrive wrapped — each task streams on its own
  *     socket and is folded there as a top-level run of its own.
+ *   - `TOOL_DRAFT` the same: a task writes in its own stream, and a blocking
+ *     sub-agent's card has no place for a card being written.
  *   - `USER_INTERJECTION` (steering) is top-level only too: only the run the
  *     user talks to reads their messages.
  * Add a new event type to BOTH unless it falls into one of those groups.
@@ -1866,6 +1925,7 @@ function applySubagentInnerEvent(session: Session, key: string, inner: RawEvent)
 function applyEvent(session: Session, event: RawEvent): void {
   const type = event.type;
   if (typeof type !== "string") return;
+  if (!KEEPS_FINISHED_DRAFTS.has(type === "CUSTOM" ? event.name : type)) dropDrafts(session, "finished");
 
   if (type === TASK_LAUNCHED_EVENT_TYPE) {
     pushTaskRefBlock(session, event);
@@ -1910,6 +1970,11 @@ function applyEvent(session: Session, event: RawEvent): void {
     }
     if (name === USER_INTERJECTION_EVENT_TYPE) {
       pushUserInterjectionBlock(session, event);
+      return;
+    }
+
+    if (name === TOOL_DRAFT_EVENT_TYPE) {
+      foldToolDraft(session, event);
       return;
     }
 
@@ -2078,6 +2143,8 @@ function applyEvent(session: Session, event: RawEvent): void {
     }
 
     if (name === HITL_INTERRUPT_EVENT_TYPE) {
+      // Asked first: the approval card shows what was written.
+      dropDrafts(session);
       const approval = pushInterrupt(session, event.value);
       // The orchestrator's `task` call gated before it ran: its (unspawned)
       // sub-agent card waits on this approval.
@@ -2161,6 +2228,7 @@ function applyEvent(session: Session, event: RawEvent): void {
   }
 
   if (type === "THINKING_TEXT_MESSAGE_CONTENT") {
+    dropDrafts(session);
     appendThought(session, event);
     return;
   }
@@ -2198,6 +2266,7 @@ function applyEvent(session: Session, event: RawEvent): void {
   }
 
   if (TEXT_DELTA_TYPES.has(type)) {
+    dropDrafts(session);
     const content = ensureContent(session, eventTimestamp(event));
     content.text += String(event.delta ?? "");
     return;
@@ -2249,11 +2318,41 @@ export function reduceTimelineEvents(state: RunTimeline, events: RawEvent[]): Ru
   return session.state;
 }
 
+/**
+ * The run ended in the middle of a call's arguments: nothing writes them any
+ * more. What was written stays as the call's arguments, so its row names the
+ * file and opens to it instead of showing it as being written for good.
+ */
+function settleWriting(session: Session): void {
+  session.state.blocks.forEach((block, index) => {
+    if (block.kind !== "thinking") return;
+    block.items.forEach((item, at) => {
+      if (item.kind !== "tool" || item.state !== "input-streaming") return;
+      updateToolAt(blockForWrite<ThinkingBlock>(session, index), at, (tool) => ({
+        ...tool,
+        state: "input-available",
+        argsText: isWholeJson(tool.argsText) ? tool.argsText : JSON.stringify(partialToolArgs(tool.argsText).values),
+      }));
+    });
+  });
+}
+
+function isWholeJson(text: string): boolean {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // The Done sentinel: fires ONLY on a terminal run status — never on
 // THINKING_END — so a HITL-paused run keeps its open, done-less timeline.
 export function finalizeTimeline(state: RunTimeline, status: TimelineTerminalStatus): RunTimeline {
   if (state.terminal && state.terminalStatus === status) return state;
   const session = openSession(state);
+  dropDrafts(session);
+  settleWriting(session);
   closeThinking(session);
   session.state.fold.openContentIndex = null;
   for (const key of Object.keys(session.state.fold.subFolds)) {

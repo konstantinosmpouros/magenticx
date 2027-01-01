@@ -127,7 +127,7 @@ function MessageRow({ incoming, agent, text, report = false }: { incoming: boole
           </CollapsibleTrigger>
         </div>
         <CollapsibleContent className="min-w-0 pt-1 text-foreground outline-none [overflow-wrap:anywhere]">
-          <Expandable collapsed={360}>
+          <Expandable label={t(incoming ? "agentTalk.received" : "agentTalk.sent")} collapsed={360}>
             <MarkdownRenderer className="text-sm leading-6" content={text} />
           </Expandable>
         </CollapsibleContent>
@@ -259,7 +259,7 @@ function SessionRow({ agent, args, look }: { agent: OtherAgent; args: Record<str
           </CollapsibleTrigger>
         </div>
         <CollapsibleContent className="pt-2 outline-none">
-          <Expandable collapsed={240}>
+          <Expandable label={t("agentTalk.actions", { count: actions.length })} collapsed={240}>
             <ol className="space-y-1 border-l border-border pl-3">
               {actions.map((action) => (
                 <SessionActionRow key={action.n} action={action} />

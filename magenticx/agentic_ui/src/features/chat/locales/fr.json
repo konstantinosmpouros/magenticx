@@ -429,7 +429,15 @@
     "run": "Exécution d’une commande…",
     "searchWeb": "Recherche sur le web…",
     "remember": "Enregistrement d’un souvenir…",
-    "chart": "Création d’un graphique…"
+    "chart": "Création d’un graphique…",
+    "writeFiles_one": "Écriture d’un fichier…",
+    "writeFiles_many": "Écriture de {{count}} fichiers…",
+    "writeFiles_other": "Écriture de {{count}} fichiers…",
+    "startSubagent": "Lancement du sous-agent {{name}}…",
+    "startASubagent": "Lancement d’un sous-agent…",
+    "startSubagents_one": "Lancement d’un sous-agent…",
+    "startSubagents_many": "Lancement de {{count}} sous-agents…",
+    "startSubagents_other": "Lancement de {{count}} sous-agents…"
   },
   "toolOutcome": {
     "writingFile": "Écriture de {{file}}…",

@@ -27,6 +27,7 @@ import { NOTIFY_USER_TOOL } from "@/features/chat/lib/notifyUser";
 import { isHistoryRead, LOOK_BACK_TOOL } from "@/features/chat/lib/lookBack";
 import { DISCOVER_TOOLS } from "@/features/chat/lib/onDemandTools";
 import type { TimelineToolExecution } from "@/shared/lib/types";
+import { ScrollClip } from "@/features/chat/components/ScrollClip";
 import {
   ARCHIVE_CONVERSATIONS_TOOL,
   LIST_CONVERSATIONS_TOOL,
@@ -41,6 +42,7 @@ import {
   parsePastChats,
   REVIEW_SUGGESTIONS_TOOL,
   type ToolArgs,
+  toolTitle,
   undoDoubleEscaping,
 } from "@/features/chat/lib/toolPresentation";
 import {
@@ -64,22 +66,24 @@ const text = (args: ToolArgs, key: string): string => (typeof args[key] === "str
 const PANE = "min-w-0 rounded-md bg-muted/40 px-3 py-2 text-foreground";
 
 /** Prose the model wrote (a brief, a memory, instructions), rendered small. */
-const Prose = ({ content }: { content: string }) => (
-  <div className={PANE}>
-    <MarkdownRenderer className={COMPACT_MARKDOWN} content={undoDoubleEscaping(content)} />
+const Prose = ({ content, label }: { content: string; label: string }) => (
+  <div className="min-w-0 overflow-hidden rounded-md bg-muted/40 text-foreground">
+    <ScrollClip label={label}>
+      <MarkdownRenderer className={cn(COMPACT_MARKDOWN, "px-3 py-2")} content={undoDoubleEscaping(content)} />
+    </ScrollClip>
   </div>
 );
 
 /** `remember`: the one-line summary, then what was stored. */
-const MemoryView = ({ args }: { args: ToolArgs }) => (
+const MemoryView = ({ args, label }: { args: ToolArgs; label: string }) => (
   <div className="space-y-1.5">
     {text(args, "summary") ? <Quiet>{undoDoubleEscaping(text(args, "summary"))}</Quiet> : null}
-    {text(args, "content") ? <Prose content={text(args, "content")} /> : null}
+    {text(args, "content") ? <Prose label={label} content={text(args, "content")} /> : null}
   </div>
 );
 
 /** `create_skill`: when it is used, its instructions, its extra files. */
-const SkillView = ({ args }: { args: ToolArgs }) => {
+const SkillView = ({ args, label }: { args: ToolArgs; label: string }) => {
   const files = Array.isArray(args.files)
     ? args.files
         .map((file) => asToolArgs(file))
@@ -90,7 +94,7 @@ const SkillView = ({ args }: { args: ToolArgs }) => {
   return (
     <div className="space-y-1.5">
       {text(args, "description") ? <Quiet>{text(args, "description")}</Quiet> : null}
-      {text(args, "instructions") ? <Prose content={text(args, "instructions")} /> : null}
+      {text(args, "instructions") ? <Prose label={label} content={text(args, "instructions")} /> : null}
       {files.length ? (
         <ul className="flex flex-wrap gap-1.5">
           {files.map((path) => (
@@ -142,7 +146,7 @@ type ToolStepBodyProps = {
   tool: TimelineToolExecution;
   args: unknown;
   /** While the arguments stream: the string values written so far (`partialToolArgs`). */
-  liveArgs?: Record<string, string> | null;
+  liveArgs?: Readonly<Record<string, string>> | null;
   /** The step is an MCP server's tool (its title names the server). */
   isMcp: boolean;
   /** The row already shows a note built from the arguments (a query, a page). */
@@ -153,6 +157,8 @@ type ToolStepBodyProps = {
 export function ToolStepBody({ tool, args: rawArgs, liveArgs, isMcp, hasMeta }: ToolStepBodyProps) {
   const args = asToolArgs(rawArgs);
   const failed = tool.state === "output-error";
+  /** What a part of it that scrolls is called. */
+  const label = toolTitle(tool.name, rawArgs);
 
   // Canvas comments read as comments (even while streaming), their refusals in their own words.
   if (isCommentTool(tool.name)) {
@@ -166,9 +172,9 @@ export function ToolStepBody({ tool, args: rawArgs, liveArgs, isMcp, hasMeta }: 
   if (tool.name === LIST_COMMENTS_TOOL) return <CommentListingView tool={tool} />;
   if (tool.name === REVIEW_SUGGESTIONS_TOOL) return <SuggestionReviewResultView tool={tool} args={rawArgs} />;
   // Arguments still arriving: the tool's view fills in as they are written.
-  if (tool.state === "input-streaming" && typeof rawArgs === "string") {
+  if (liveArgs) {
     if (tool.name === "write_file") return <StreamingWrite argsText={tool.argsText} />;
-    const live = liveArgs ?? {};
+    const live = liveArgs;
     if (tool.name === "edit_file" && live.file_path) return <DiffView args={live} live />;
     if (isMcp && Object.keys(live).length) {
       return (
@@ -212,18 +218,18 @@ export function ToolStepBody({ tool, args: rawArgs, liveArgs, isMcp, hasMeta }: 
       body = failed || !tool.result ? null : <ToolOutput output={tool.result} bare />;
       break;
     case "remember":
-      body = <MemoryView args={a} />;
+      body = <MemoryView args={a} label={label} />;
       break;
     case "create_skill":
-      body = <SkillView args={a} />;
+      body = <SkillView args={a} label={label} />;
       break;
     // A launch or a follow-up shows as a step only when it failed: the brief it carried.
     case "start_async_task":
-      body = text(a, "description") ? <Prose content={text(a, "description")} /> : null;
+      body = text(a, "description") ? <Prose label={label} content={text(a, "description")} /> : null;
       break;
     case "message_agent":
     case "update_async_task":
-      body = text(a, "message") ? <Prose content={text(a, "message")} /> : null;
+      body = text(a, "message") ? <Prose label={label} content={text(a, "message")} /> : null;
       break;
     case "check_async_task":
       body = failed ? null : <CheckView tool={tool} args={a} />;
@@ -233,7 +239,7 @@ export function ToolStepBody({ tool, args: rawArgs, liveArgs, isMcp, hasMeta }: 
       break;
     // One that went through is a row of the conversation; here, waiting, refused or failed: its message.
     case START_CONVERSATION_TOOL:
-      body = text(a, "message") ? <Prose content={text(a, "message")} /> : null;
+      body = text(a, "message") ? <Prose label={label} content={text(a, "message")} /> : null;
       break;
     case RENAME_CONVERSATIONS_TOOL:
     case PIN_CONVERSATIONS_TOOL:
@@ -245,11 +251,11 @@ export function ToolStepBody({ tool, args: rawArgs, liveArgs, isMcp, hasMeta }: 
       break;
     // What the phone shows. Its result is the agent's; the row says when nothing was sent.
     case NOTIFY_USER_TOOL:
-      body = text(a, "message") ? <Prose content={text(a, "message")} /> : null;
+      body = text(a, "message") ? <Prose label={label} content={text(a, "message")} /> : null;
       break;
     // Written as short Markdown lists: what the agent saw of the user's own things.
     case "user_setup":
-      body = failed || !tool.result ? null : <Prose content={tool.result} />;
+      body = failed || !tool.result ? null : <Prose label={label} content={tool.result} />;
       break;
     case DISCOVER_TOOLS:
       body = <FoundSourcesView result={tool.result} />;

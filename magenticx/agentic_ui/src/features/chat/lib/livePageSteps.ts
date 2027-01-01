@@ -11,6 +11,7 @@ import { fileTypeOf } from "@/shared/lib/fileKind";
 import { partialToolArgs } from "@/shared/lib/partialToolArgs";
 import type { LivePageBlock, RunTimeline, TimelineToolExecution } from "@/shared/lib/types";
 
+import { countLines, newestLines } from "./liveText";
 import { stepFailed } from "./toolOutcome";
 import { basename, parseToolArgs } from "./toolPresentation";
 
@@ -25,10 +26,23 @@ export type LivePageStep = {
   state: "done" | "active" | "ahead";
 };
 
+/** A file of the page while it is written. */
+export type LivePageFile = {
+  name: string;
+  /** Its lines so far; null where they are not known (a change inside a file that is there). */
+  lines: number | null;
+  /** It is the one, or one of those, being written now. */
+  writing: boolean;
+};
+
 export type LivePageProgress = {
   steps: LivePageStep[];
   /** What is happening now, in one line. */
   live: string;
+  /** While the page is written: its newest files, in place of that line. */
+  files: LivePageFile[];
+  /** The newest code of the page; "" until its first characters. */
+  code: string;
 };
 
 const READ_TOOLS = new Set(["read_file", "view_image"]);
@@ -44,8 +58,38 @@ const UPLOAD_PATH = /^\/?(?:conversation\/)?input\/(.+)$/;
 /** An upload a command opens: in quotes (its name may have spaces), or up to the next space. */
 const UPLOAD_IN_COMMAND = /\binput\/(?:([^'"`\n]+?\.\w{1,8})(?=['"`])|([^\s'"`;|&()<>]+\.\w{1,8}))/g;
 
+/** The files shown under the step that writes them, and the lines of code over it. */
+const MAX_FILES = 3;
+const CODE_LINES = 14;
+
+// By call, for the two readers below: a settled one keeps its identity, and the
+// one being written is a new object with every piece, so it is read again.
+const paths = new WeakMap<TimelineToolExecution, string>();
+const written = new WeakMap<TimelineToolExecution, { lines: number | null; code: string }>();
+
 /** What a file tool was pointed at; "" while its arguments have not said yet. */
 function pathOf(tool: TimelineToolExecution): string {
+  let path = paths.get(tool);
+  if (path === undefined) {
+    path = readPath(tool);
+    paths.set(tool, path);
+  }
+  return path;
+}
+
+/** What a write has put down so far: its lines, and the newest of its code. */
+function writtenBy(tool: TimelineToolExecution): { lines: number | null; code: string } {
+  let read = written.get(tool);
+  if (!read) {
+    const { values } = partialToolArgs(tool.argsText);
+    const text = (tool.name === "edit_file" ? values.new_string : values.content) ?? "";
+    read = { lines: tool.name === "edit_file" ? null : countLines(text), code: newestLines(text, CODE_LINES) };
+    written.set(tool, read);
+  }
+  return read;
+}
+
+function readPath(tool: TimelineToolExecution): string {
   const read = (text: string) => {
     const { values, closed } = partialToolArgs(text);
     return ["file_path", "path"].map((key) => (closed.has(key) ? values[key] : "")).find(Boolean) ?? "";
@@ -90,7 +134,12 @@ export function itemsToldByPages(timeline: RunTimeline, live: boolean): Readonly
   const told = new Set<string>();
   for (const block of timeline.blocks) {
     if (block.kind !== "live_page" || (!block.ready && !live)) continue;
-    for (const tool of pageTools(block, timeline)) if (isTold(tool, block.folder)) told.add(tool.id);
+    for (const tool of pageTools(block, timeline)) {
+      // One that has not said its file yet is most likely the page's: its row
+      // would come and go under the card with every file.
+      const unnamed = !block.ready && tool.state === "input-streaming" && WRITE_TOOLS.has(tool.name) && !pathOf(tool);
+      if (unnamed || isTold(tool, block.folder)) told.add(tool.id);
+    }
   }
   return told;
 }
@@ -117,11 +166,11 @@ const running = (tool: TimelineToolExecution): boolean =>
 /** Whether the writing seems over: nothing is being written, and all that index.html names is there. */
 function isWritten(writes: TimelineToolExecution[], folder: string): boolean {
   if (writes.some(running)) return false;
-  const written = new Set(writes.map((tool) => pathOf(tool).replace(new RegExp(`^.*?output/${folder}/`), "")));
+  const there = new Set(writes.map((tool) => pathOf(tool).replace(new RegExp(`^.*?output/${folder}/`), "")));
   const index = writes.filter((tool) => tool.name === "write_file" && basename(pathOf(tool)) === "index.html").at(-1);
   // Changing a page that is there needs no new index.html.
   if (!index) return writes.every((tool) => tool.name === "edit_file");
-  return filesPointedTo(index).every((path) => written.has(path));
+  return filesPointedTo(index).every((path) => there.has(path));
 }
 
 /** The card's steps and its live line while the page is built. */
@@ -164,15 +213,26 @@ export function livePageProgress(block: LivePageBlock, timeline: RunTimeline | n
   const last = lastRead as { photo: boolean; name: string } | null;
   let active: LivePageStepId | null = null;
   let live = i18n.t("livepages:live.starting");
+  let pageFiles: LivePageFile[] = [];
   if (writes.length) {
     if (isWritten(writes, block.folder)) {
       active = "check";
       live = i18n.t("livepages:live.check");
     } else {
       active = "write";
-      // The newest last; only names already known.
-      const names = [...new Set(writes.map((tool) => basename(pathOf(tool))))];
-      live = names.slice(-3).join(", ");
+      // Each file once, as its latest write left it, in the order they began.
+      const latest = new Map<string, LivePageFile>();
+      for (const tool of writes) {
+        const path = pathOf(tool);
+        const { lines } = writtenBy(tool);
+        latest.set(path, {
+          name: basename(path),
+          lines: lines ?? latest.get(path)?.lines ?? null,
+          writing: tool.state === "input-streaming",
+        });
+      }
+      pageFiles = [...latest.values()].slice(-MAX_FILES);
+      live = pageFiles.map((file) => file.name).join(", ");
     }
   } else if (last) {
     active = last.photo ? "photos" : files.length > MAX_FILE_STEPS ? "files" : `read:${last.name}`;
@@ -190,5 +250,13 @@ export function livePageProgress(block: LivePageBlock, timeline: RunTimeline | n
     if (id === "write") return active === "check" ? "done" : "ahead";
     return "done";
   };
-  return { steps: order.map((step) => ({ ...step, state: stateOf(step.id) })), live };
+  // The one being written, else the last one that was: the picture never goes back to a sketch.
+  const coded = [...writes].reverse().filter((tool) => writtenBy(tool).code.trim());
+  const newest = coded.find((tool) => tool.state === "input-streaming") ?? coded[0];
+  return {
+    steps: order.map((step) => ({ ...step, state: stateOf(step.id) })),
+    live,
+    files: pageFiles,
+    code: newest ? writtenBy(newest).code : "",
+  };
 }

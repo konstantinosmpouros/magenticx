@@ -28,7 +28,7 @@ import {
   ZAxis,
   type LabelProps,
 } from "recharts";
-import { BarChart3, Download, Loader2 } from "lucide-react";
+import { Download, Loader2 } from "lucide-react";
 import type { ChartBlock, ChartSeries } from "@/shared/lib/types";
 import { downloadChartPng } from "@/features/chat/lib/chartExport";
 import {
@@ -38,6 +38,8 @@ import {
 } from "@/features/chat/lib/chartValueLabels";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { useToast } from "@/shared/hooks/use-toast";
+import { cn } from "@/shared/lib/utils";
+import { CHART_FRAME, CHART_HEIGHT, ChartCaption } from "./ChartFrame";
 import { toastError } from "@/shared/lib/toast";
 import {
   ChartContainer,
@@ -400,10 +402,11 @@ export function ChartCard({ block }: ChartCardProps) {
   };
 
   return (
-    <div className="w-full motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1">
+    // One that was there while it was written is already in its place.
+    <div className={cn("w-full", !block.draftId && "motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1")}>
       <figure
         ref={figureRef}
-        className="group/chart relative overflow-hidden rounded-2xl border border-border/50 bg-gradient-to-br from-muted/40 to-muted/5 p-3.5"
+        className={CHART_FRAME}
       >
         {/* Mirrors ArtifactCard: revealed on hover or keyboard focus so a long
             conversation isn't peppered with buttons. Hiding applies only where
@@ -431,21 +434,10 @@ export function ChartCard({ block }: ChartCardProps) {
           </button>
         </div>
 
-        <figcaption className="mb-2 pr-9">
-          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-primary/70">
-            <BarChart3 size={11} aria-hidden="true" />
-            <span>{t("chart.label")}</span>
-          </div>
-          <div className="mt-1.5 truncate text-sm font-semibold text-foreground">{block.title}</div>
-          {block.subtitle ? (
-            <div className="mt-0.5 line-clamp-2 text-xs leading-snug text-muted-foreground/80">
-              {block.subtitle}
-            </div>
-          ) : null}
-        </figcaption>
+        <ChartCaption title={block.title} subtitle={block.subtitle} />
         <ChartContainer
           config={config}
-          className="aspect-auto h-56 w-full"
+          className={cn("aspect-auto w-full", CHART_HEIGHT)}
           // The visual is decorative to a screen reader — the surrounding
           // assistant text describes the finding, and the tool prompts the
           // agent to do exactly that. The title still names it.

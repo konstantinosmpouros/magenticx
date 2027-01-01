@@ -6,7 +6,7 @@
  *    approval, exit 1, Stopped: time limit, Declined…), the duration and the
  *    chevron that opens the output;
  *  - `$ command`, wrapping; a long one clamps to six lines behind "Show all ·
- *    N lines" (height-animated);
+ *    N lines" (`ScrollClip`), and shows its newest six while it is written;
  *  - the output right below in the same panel, stderr red, then the sandbox's
  *    notes (files written back) as a muted last line. It opens by itself while
  *    the command runs and shows what it prints as it prints it (its newest
@@ -17,13 +17,14 @@
  */
 import { Trans, useTranslation } from "react-i18next";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { useReducedMotion } from "framer-motion";
 import { ChevronDown, Loader2, Terminal } from "lucide-react";
 
 import { Reveal } from "@/shared/ui/reveal";
-import { EASE_ENTER, REVEAL_TIMING } from "@/shared/lib/motion/panels";
 import { cn } from "@/shared/lib/utils";
 import type { TimelineLiveOutput, TimelineToolExecution } from "@/shared/lib/types";
+import { ScrollClip } from "@/features/chat/components/ScrollClip";
+import { newestLines } from "@/features/chat/lib/liveText";
 import type { ToolArgs } from "@/features/chat/lib/toolPresentation";
 import {
   commandPrograms,
@@ -35,6 +36,7 @@ import {
 /** The command's line height (`leading-5`) and how many lines show before "Show all". */
 const COMMAND_LINE_PX = 20;
 const COMMAND_CLAMP_LINES = 6;
+const COMMAND_CLAMP_PX = COMMAND_LINE_PX * COMMAND_CLAMP_LINES;
 
 /** How close to the bottom still counts as "at the end" (rounding, a last half line). */
 const FOLLOW_SLACK_PX = 12;
@@ -66,7 +68,7 @@ const TONE: Record<ExecuteStatusTone, string> = {
 };
 
 const CONTROL =
-  "touch-hit rounded text-terminal-foreground/60 transition-colors hover:bg-terminal-foreground/[0.06] hover:text-terminal-foreground focus-ring";
+  "relative touch-hit rounded text-terminal-foreground/60 transition-colors hover:bg-terminal-foreground/[0.06] hover:text-terminal-foreground focus-ring";
 
 /** Where the step's approval stands, as the chain of thought reads it. */
 export type ExecuteApprovalFace = "pending" | "decision-sent" | "approved" | "rejected" | null;
@@ -108,19 +110,6 @@ export function ExecutePanel({
         ? null
         : outcome.status;
 
-  // The command clamps to six lines; its height follows (clamped ↔ all of it), animated.
-  const [whole, setWhole] = useState(false);
-  const commandRef = useRef<HTMLElement>(null);
-  const [fullHeight, setFullHeight] = useState(0);
-  useLayoutEffect(() => {
-    const el = commandRef.current;
-    if (!el) return;
-    const measure = () => setFullHeight(el.scrollHeight);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
   // Live output follows its end while the reader is at the bottom; scrolling
   // up stops that until they scroll back down (or take the "Jump to latest").
   const outputRef = useRef<HTMLDivElement>(null);
@@ -137,11 +126,9 @@ export function ExecutePanel({
     if (atBottom !== following) setFollowing(atBottom);
   };
 
-  const clampPx = COMMAND_LINE_PX * COMMAND_CLAMP_LINES;
-  const long = fullHeight > clampPx + COMMAND_LINE_PX / 2;
   // The script's own lines; a long one-liner counts its wrapped lines instead.
   const scriptLines = command.split("\n").length;
-  const lineTotal = scriptLines > 1 ? scriptLines : Math.round(fullHeight / COMMAND_LINE_PX);
+  const linesIn = (height: number) => t("toolViews.lines", { count: scriptLines > 1 ? scriptLines : Math.round(height / COMMAND_LINE_PX) });
 
   return (
     <div
@@ -225,29 +212,33 @@ export function ExecutePanel({
           $
         </span>
         <div className="min-w-0 flex-1">
-          <motion.div
-            initial={false}
-            animate={{ height: long && !whole ? clampPx : fullHeight || "auto" }}
-            transition={{ duration: reduce ? 0 : REVEAL_TIMING.open, ease: EASE_ENTER }}
-            className="overflow-hidden"
-          >
-            <code ref={commandRef} className="block whitespace-pre-wrap break-words">
-              {command}
-              {tool.state === "input-streaming" ? (
-                <span aria-hidden className="ml-px inline-block h-3 w-[2px] translate-y-0.5 animate-pulse bg-terminal-prompt" />
-              ) : null}
-            </code>
-          </motion.div>
-          {long ? (
-            <button
-              type="button"
-              onClick={() => setWhole((value) => !value)}
-              aria-expanded={whole}
-              className={cn(CONTROL, "mt-0.5 px-1 font-sans text-[11px]")}
+          {tool.state === "input-streaming" ? (
+            // Being written: its newest lines, held at their end.
+            <div className="flex flex-col justify-end overflow-hidden" style={{ maxHeight: COMMAND_CLAMP_PX }}>
+              <code className="block shrink-0 whitespace-pre-wrap break-words">
+                {newestLines(command, COMMAND_CLAMP_LINES)}
+                <span aria-hidden className="ml-px inline-block h-3 w-[2px] translate-y-0.5 bg-terminal-prompt motion-safe:animate-pulse" />
+              </code>
+            </div>
+          ) : (
+            <ScrollClip
+              label={title}
+              collapsed={COMMAND_CLAMP_PX}
+              animated
+              toggle={({ open: whole, onToggle, fullHeight }) => (
+                <button
+                  type="button"
+                  onClick={onToggle}
+                  aria-expanded={whole}
+                  className={cn(CONTROL, "mt-0.5 px-1 font-sans text-[11px]")}
+                >
+                  {whole ? t("toolViews.showLess") : t("toolViews.showAllLines", { lines: linesIn(fullHeight) })}
+                </button>
+              )}
             >
-              {whole ? t("toolViews.showLess") : t("toolViews.showAllLines", { lines: t("toolViews.lines", { count: lineTotal }) })}
-            </button>
-          ) : null}
+              <code className="block whitespace-pre-wrap break-words">{command}</code>
+            </ScrollClip>
+          )}
         </div>
       </div>
 

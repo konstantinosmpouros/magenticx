@@ -216,11 +216,13 @@ The outline is one element beside `<body>`, in the top layer and in a closed sha
 
 | State | When | What it shows |
 | --- | --- | --- |
-| building | not ready, the run is live | a sketch of a page, the title, the steps |
+| building | not ready, the run is live | a sketch of a page, then in the same sheet the newest lines of the code being written; the title, the steps |
 | ready | ready, no later version | the page in small, what it shows of the user's, download, Open |
 | stopped | not ready, the run is over | "Stopped before the page was ready" |
 | earlier | a later version is on this branch | one quiet row that opens its own version |
 | plain | no `LivePagesContext` (a public share) | title and counts, no page, no actions |
+
+**While it is written**, "Write the page" lists its newest three files, each with its growing number of lines, several at once when the agent writes them side by side. Only the newest lines are drawn, without highlighting. A file that has not said its path yet is held back from the thoughts, so no row comes and goes under the card.
 
 **The steps** (`features/chat/lib/livePageSteps.ts`) come from the answer's own tool calls between the two events: uploads looked at or read, files written in the page's folder. `TimelineSequence` leaves those calls out of the thoughts. Commands, and calls that failed or were refused, stay there. `start_page` and `present_page` send no tool events, so "Check the page" is inferred: nothing is being written and every file `index.html` names is there.
 

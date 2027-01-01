@@ -58,7 +58,7 @@ export function CheckView({ tool, args }: { tool: TimelineToolExecution; args: T
       <TaskChip name={name} status={check.status} detail={check.error ? taskErrorWords(check.error) : undefined} />
       {check.answer ? (
         <div className="rounded-md bg-muted/30 px-3 py-2">
-          <Expandable>
+          <Expandable label={name}>
             <MarkdownRenderer className={COMPACT_MARKDOWN} content={undoDoubleEscaping(check.answer)} />
           </Expandable>
         </div>

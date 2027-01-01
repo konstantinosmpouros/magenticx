@@ -136,7 +136,7 @@ export function ApprovalBatchRow({
             disabled={disabled}
             onClick={decision === "reject" ? onClear : onReject}
             className={cn(
-              "focus-ring touch-hit flex h-7 w-7 items-center justify-center rounded-full transition-colors",
+              "focus-ring relative touch-hit [--touch-hit-w:28px] flex h-7 w-7 items-center justify-center rounded-full transition-colors",
               decision === "reject"
                 ? "bg-destructive text-destructive-foreground shadow-sm"
                 : "text-muted-foreground hover:text-destructive",
@@ -152,7 +152,7 @@ export function ApprovalBatchRow({
             disabled={disabled}
             onClick={onApprove}
             className={cn(
-              "focus-ring touch-hit flex h-7 w-7 items-center justify-center rounded-full transition-colors",
+              "focus-ring relative touch-hit [--touch-hit-w:28px] flex h-7 w-7 items-center justify-center rounded-full transition-colors",
               decision === "approve"
                 ? "bg-success text-success-foreground shadow-sm"
                 : "text-muted-foreground hover:text-success",

@@ -254,6 +254,8 @@ export type ChartSeries = {
 export type ChartBlock = {
   kind: "chart";
   id: string;
+  /** The draft it took the place of, live: the same place on the screen. */
+  draftId?: string;
   chartId: string;
   chartType: ChartType;
   title: string;
@@ -297,6 +299,8 @@ export type CompactionBlock = {
 export type TaskRefBlock = {
   kind: "task_ref";
   id: string;
+  /** The draft it took the place of, live: the same place on the screen. */
+  draftId?: string;
   taskId: string;
   name: string;
   description?: string;
@@ -551,6 +555,20 @@ export type TimelineBlock =
   | ResearchBlock
   | LivePageBlock;
 
+/**
+ * A call the agent is writing whose result is a card of its own (a sub-agent it
+ * starts, a chart), so there is no tool step to fill in (`TOOL_DRAFT`, live
+ * only). Never a block: it stands after all of them, where its card will come,
+ * and is gone with a reload. `text`: the arguments' JSON so far.
+ */
+export type ToolDraft = {
+  toolCallId: string;
+  tool: "start_async_task" | "render_chart";
+  text: string;
+  /** Written to its end: its card comes next, or never. */
+  done: boolean;
+};
+
 export type TimelineTerminalStatus = "completed" | "cancelled" | "failed";
 
 // Internal reducer bookkeeping. Carried on the timeline so the fold can
@@ -677,6 +695,8 @@ export type RunTiming = {
 
 export type RunTimeline = {
   blocks: TimelineBlock[];
+  /** What is being written now that is not in `blocks` yet, in the order it began. */
+  drafts?: readonly ToolDraft[];
   /** Latest main-agent context occupancy; absent until a call reports one. */
   context?: RunContextUsage | null;
   plan: PlanSnapshot | null;

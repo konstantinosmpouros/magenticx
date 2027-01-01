@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { BundledLanguage } from "shiki";
 
 import { MarkdownRenderer } from "@/shared/ui/markdownRenderer";
@@ -12,6 +12,7 @@ import {
 } from "@/features/chat/lib/approvalPresentation";
 import { useApprovalSummaries } from "@/features/chat/hooks/useApprovalSummaries";
 import { COMPACT_MARKDOWN } from "@/shared/lib/consts";
+import { ScrollClip } from "@/features/chat/components/ScrollClip";
 import { CodePane, TerminalCommand } from "./tool_views/Panes";
 
 /**
@@ -20,35 +21,35 @@ import { CodePane, TerminalCommand } from "./tool_views/Panes";
  * file as highlighted code. Shared by the approval bar (pending) and the
  * approval's record in the conversation (resolved), so both read the same.
  *
- * A long block starts clipped behind "Show more": the first lines are enough to
- * recognise what is being approved, and the bar must not push the conversation
- * off the screen.
+ * A long block starts clipped behind "Show more" and then scrolls inside
+ * (`ScrollClip`): the first lines are enough to recognise what is being
+ * approved, and the bar must not push the conversation off the screen.
  */
 
-const Clipped = ({ long, children }: { long: boolean; children: ReactNode }) => {
+/** The preview's height, px. */
+const CLIP_PX = 144;
+
+/** `long`: behind a preview; else whole, up to where a pane scrolls inside. */
+const Clipped = ({ long, label, children }: { long: boolean; label: string; children: ReactNode }) => {
   const { t } = useTranslation("chat");
-  const [open, setOpen] = useState(false);
-  if (!long) return <>{children}</>;
   return (
-    <div>
-      <div className={cn("relative", !open && "max-h-36 overflow-hidden")}>
-        {children}
-        {!open ? (
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-background to-transparent"
-          />
-        ) : null}
-      </div>
-      <button
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        aria-expanded={open}
-        className="mt-1 rounded text-[11px] font-medium text-primary hover:underline focus-ring"
-      >
-        {open ? t("parts.showLess") : t("parts.showMore")}
-      </button>
-    </div>
+    <ScrollClip
+      label={label}
+      collapsed={long ? CLIP_PX : undefined}
+      long={long}
+      toggle={({ open, onToggle }) => (
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          className="mt-1 rounded text-[11px] font-medium text-primary hover:underline focus-ring"
+        >
+          {open ? t("parts.showLess") : t("parts.showMore")}
+        </button>
+      )}
+    >
+      {children}
+    </ScrollClip>
   );
 };
 
@@ -57,8 +58,7 @@ const BlockLabel = ({ label }: { label?: string }) =>
     <p className="mb-1 text-[11px] font-medium text-muted-foreground">{label}</p>
   ) : null;
 
-const Block = ({ field, clip }: { field: Exclude<ApprovalField, { kind: "text" }>; clip: boolean }) => {
-  const long = clip && isLongField(field.value);
+const Block = ({ field, title }: { field: Exclude<ApprovalField, { kind: "text" }>; title: string }) => {
   let body: ReactNode;
   if (field.kind === "markdown") {
     body = (
@@ -84,7 +84,12 @@ const Block = ({ field, clip }: { field: Exclude<ApprovalField, { kind: "text" }
   return (
     <div className="min-w-0">
       <BlockLabel label={field.label} />
-      <Clipped long={long && !(field.kind === "code" && field.full)}>{body}</Clipped>
+      <Clipped
+        label={field.label || title}
+        long={isLongField(field.value) && !(field.kind === "code" && field.full)}
+      >
+        {body}
+      </Clipped>
     </div>
   );
 };
@@ -122,12 +127,9 @@ const group = (fields: ApprovalField[]): (TextField[] | ApprovalField)[] => {
 export function HitlActionSummary({
   summary,
   className,
-  clip = true,
 }: {
   summary: ApprovalSummary;
   className?: string;
-  /** `false` when the caller clamps the whole summary itself (the approval card). */
-  clip?: boolean;
 }) {
   if (!hasApprovalDetail(summary)) return null;
   return (
@@ -144,7 +146,7 @@ export function HitlActionSummary({
           <Block
             key={`${item.kind}-${index}`}
             field={item as Exclude<ApprovalField, { kind: "text" }>}
-            clip={clip}
+            title={summary.title}
           />
         ),
       )}

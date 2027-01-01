@@ -4,6 +4,7 @@ import {
   foldTimeline,
   resolveSubagentParents,
   subagentRunStatus,
+  timelineHasParts,
 } from "@/features/inference/timeline";
 import type { TaskCardTree } from "@/features/chat/lib/taskTreeAdapter";
 import type {
@@ -413,7 +414,7 @@ const TERMINAL_STATUS: Partial<Record<SubagentRunStatus, TimelineTerminalStatus>
  */
 export function agentTranscript(node: AgentMapNode, taskTimeline?: RunTimeline): AgentTranscript {
   const live = node.status === "running";
-  if (taskTimeline?.blocks.length) {
+  if (taskTimeline && timelineHasParts(taskTimeline)) {
     return {
       instruction: (node.block.prompt || node.block.description || "").trim(),
       live,

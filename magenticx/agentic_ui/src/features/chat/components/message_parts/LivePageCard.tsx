@@ -1,7 +1,8 @@
 /**
  * One version of a live page in the chat. While it is built: a sketch of a
- * page on the soft wash, the title and the steps (`livePageProgress`, from the
- * answer's own tool calls, which are then not drawn a second time under it).
+ * page on the soft wash, which becomes the code being written, the title and
+ * the steps (`livePageProgress`, from the answer's own tool calls, which are
+ * then not drawn a second time under it).
  * Ready, it becomes the page itself in small (the same `layoutId`), with what
  * it shows of the user's, a download and Open; the whole card opens it beside
  * the chat. The quiet ends are one row: the run ended before the page was ready,
@@ -18,7 +19,7 @@ import { useTranslation } from "react-i18next";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "framer-motion";
 import { CircleStop, Download, LoaderCircle, PanelsTopLeft } from "lucide-react";
 
-import { livePageProgress, type LivePageRun } from "@/features/chat/lib/livePageSteps";
+import { livePageProgress, type LivePageFile, type LivePageRun } from "@/features/chat/lib/livePageSteps";
 import { CHAT_SCROLL_ROOT } from "@/features/chat/lib/thumbnailContext";
 import { LivePagePreview } from "@/features/livepages/components/LivePagePreview";
 import { useLivePageDownload } from "@/features/livepages/hooks/useLivePageDownload";
@@ -41,24 +42,54 @@ import { OPEN_SURFACE, OpenCue } from "./command_card/OpenSurface";
 /** The card's width (px): as wide as a research's, so the chat's cards line up. */
 const CARD_WIDTH = 440;
 
-/** A page before there is one: its big picture and two smaller pieces. */
-function PageSketch() {
+/** A page before there is one: its big picture and two smaller pieces, then the code it is written in, newest lines last. */
+function PageSketch({ code }: { code: string }) {
   return (
     <CommandCardPreview>
-      <div className="absolute left-1/2 top-5 flex h-[200px] w-4/5 -translate-x-1/2 flex-col gap-3 rounded-t-xl border-border/60 bg-background p-4 shadow-[0_10px_30px_-10px_hsl(var(--scrim)/0.28)] dark:border dark:border-b-0">
-        <span className="h-[72px] rounded-lg bg-primary/15 motion-safe:animate-pulse" />
-        <span className="flex gap-3">
-          <span className="h-14 flex-1 rounded-lg bg-muted" />
-          <span className="h-14 flex-1 rounded-lg bg-muted" />
-        </span>
+      <div className="absolute left-1/2 top-5 h-[200px] w-4/5 -translate-x-1/2 overflow-hidden rounded-t-xl border-border/60 bg-background shadow-[0_10px_30px_-10px_hsl(var(--scrim)/0.28)] dark:border dark:border-b-0">
+        {code ? (
+          // As tall as the sheet is in view, and held at its end: that is where it is being written.
+          <div
+            className="flex h-[156px] flex-col justify-end overflow-hidden px-3.5 pb-2.5 motion-safe:animate-in motion-safe:fade-in"
+            data-testid="live-page-code"
+          >
+            <pre className="shrink-0 whitespace-pre-wrap font-mono text-[9px] leading-[13px] text-muted-foreground [overflow-wrap:anywhere]">
+              {code}
+              <span className="ml-px inline-block h-2.5 w-[1.5px] translate-y-0.5 bg-primary motion-safe:animate-pulse" />
+            </pre>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3 p-4">
+            <span className="h-[72px] rounded-lg bg-primary/15 motion-safe:animate-pulse" />
+            <span className="flex gap-3">
+              <span className="h-14 flex-1 rounded-lg bg-muted" />
+              <span className="h-14 flex-1 rounded-lg bg-muted" />
+            </span>
+          </div>
+        )}
       </div>
     </CommandCardPreview>
   );
 }
 
+/** The files being written, each with its growing number of lines. A row of its own each, so a number that grows moves nothing. */
+function PageFiles({ files }: { files: readonly LivePageFile[] }) {
+  const { t } = useTranslation("chat");
+  return (
+    <ul className="text-[12px] leading-[18px] text-muted-foreground" data-testid="live-page-line">
+      {files.map((file) => (
+        <li key={file.name} className="flex gap-3">
+          <span className={cn("min-w-0 flex-1 truncate", file.writing && "shimmer-text motion-safe:animate-shimmer-text")}>{file.name}</span>
+          {file.lines ? <span className="shrink-0 tabular-nums">{t("toolViews.lines", { count: file.lines })}</span> : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function PageBuilding({ block, title, timeline }: { block: LivePageBlock; title: string; timeline: RunTimeline | null }) {
   const { t } = useTranslation(["livepages", "common"]);
-  const { steps, live } = livePageProgress(block, timeline);
+  const { steps, live, files, code } = livePageProgress(block, timeline);
   return (
     <CommandCardSurface
       entrance
@@ -68,7 +99,7 @@ function PageBuilding({ block, title, timeline }: { block: LivePageBlock; title:
       data-testid="live-page-card"
       data-phase="building"
     >
-      <PageSketch />
+      <PageSketch code={code} />
       <div className="px-4 pb-3 pt-3.5">
         <p
           className="line-clamp-2 text-[15px] font-semibold leading-5 text-foreground [overflow-wrap:anywhere]"
@@ -80,7 +111,7 @@ function PageBuilding({ block, title, timeline }: { block: LivePageBlock; title:
           <CommandCardSteps
             label={t("steps.label")}
             steps={steps.map((step) => ({ ...step, stateLabel: t(`steps.state.${step.state}`) }))}
-            live={<CommandCardLiveLine text={live} testId="live-page-line" />}
+            live={files.length ? <PageFiles files={files} /> : <CommandCardLiveLine text={live} testId="live-page-line" />}
           />
         </div>
       </div>

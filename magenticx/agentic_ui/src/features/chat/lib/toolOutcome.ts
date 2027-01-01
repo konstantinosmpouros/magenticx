@@ -40,12 +40,24 @@ const str = (args: ToolArgs | null | undefined, key: string): string =>
 // Arguments still streaming
 // ---------------------------------------------------------------------------
 
+/** The tools that write a file: their step is there, and says so, before their first argument is. */
+const FILE_WRITERS = new Set(["write_file", "edit_file"]);
+
+/** A file that was written: its step says so, and nothing is being written any more. */
+export const isFileBack = (tool: TimelineToolExecution): boolean =>
+  FILE_WRITERS.has(tool.name) && (tool.state === "output-available" || tool.state === "output-error");
+
+/** Whether a call's arguments are still being written, from the moment that shows. */
+export const isBeingWritten = (tool: TimelineToolExecution, args: unknown): boolean =>
+  tool.state === "input-streaming" && (typeof args === "string" || (args === null && FILE_WRITERS.has(tool.name)));
+
 /**
- * The live title of a `write_file` whose arguments still stream ("Writing
- * summary.md…"), read from the partial arguments; null for any other tool,
- * whose title falls back to its label until its arguments are complete.
+ * The live title of a file being written or edited ("Writing summary.md…"),
+ * read from the partial arguments; null for any other tool, whose title falls
+ * back to its label until its arguments are complete.
  */
 export function streamingToolTitle(name: string, argsText: string): string | null {
+  if (name === "edit_file") return liveStepTitle(name, argsText);
   if (name !== "write_file") return null;
   const { values, closed } = partialToolArgs(argsText);
   return closed.has("file_path")

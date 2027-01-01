@@ -21,27 +21,17 @@ import {
   type ToolArgs,
 } from "@/features/chat/lib/toolPresentation";
 import { relativePath, splitRelative } from "@/features/chat/lib/toolOutcome";
+import { countLines, newestLines } from "@/features/chat/lib/liveText";
 import { partialToolArgs } from "@/shared/lib/partialToolArgs";
+import { ScrollClip } from "@/features/chat/components/ScrollClip";
 import { EvictedView, Expandable, FileChip, FileContent, FilePane, Quiet } from "./FileParts";
 
 const text = (args: ToolArgs, key: string): string => (typeof args[key] === "string" ? (args[key] as string) : "");
 
-const lineCount = (content: string): number => (content ? content.replace(/\n$/, "").split("\n").length : 0);
 const lines = (count: number): string => i18n.t("chat:toolViews.lines", { count });
 
-/** Lines of a file still being written that the live pane shows: its newest ones. */
-const LIVE_TAIL_LINES = 14;
-
-/** The last `count` lines of `content` — what a growing file pane shows, so the
- * text being written stays in view and a long file is never rendered whole. */
-const tailLines = (content: string, count: number): string => {
-  let at = content.length;
-  for (let seen = 0; seen < count; seen += 1) {
-    at = at > 0 ? content.lastIndexOf("\n", at - 1) : -1;
-    if (at < 0) return content;
-  }
-  return content.slice(at + 1);
-};
+/** Lines of a file or an edit still being written that the live pane shows: its newest ones. */
+const LIVE_TAIL_LINES = 10;
 
 const KIND_NAMES: Record<string, string> = {
   markdown: "Markdown",
@@ -160,15 +150,19 @@ function GrepContent({ files, base, pattern }: { files: GrepFile[]; base: string
       </div>
       <Reveal open={Boolean(open)}>
         {shown ? (
-          <div className="overflow-hidden rounded-md border border-border/50 bg-muted/20 py-1 font-mono text-[11.5px] leading-5">
-            {shown.lines.map((hit) => (
-              <div key={hit.line} className="flex gap-3 px-2">
-                <span className="w-7 shrink-0 select-none text-right tabular-nums text-muted-foreground/70">{hit.line}</span>
-                <span className="min-w-0 whitespace-pre-wrap break-words">
-                  <Hit line={hit.text} pattern={pattern} />
-                </span>
+          <div className="overflow-hidden rounded-md border border-border/50 bg-muted/20 font-mono text-[11.5px] leading-5">
+            <ScrollClip label={basename(shown.path)}>
+              <div className="py-1">
+                {shown.lines.map((hit) => (
+                  <div key={hit.line} className="flex gap-3 px-2">
+                    <span className="w-7 shrink-0 select-none text-right tabular-nums text-muted-foreground/70">{hit.line}</span>
+                    <span className="min-w-0 whitespace-pre-wrap break-words">
+                      <Hit line={hit.text} pattern={pattern} />
+                    </span>
+                  </div>
+                ))}
               </div>
-            ))}
+            </ScrollClip>
           </div>
         ) : null}
       </Reveal>
@@ -202,10 +196,10 @@ export function WriteView({ args }: { args: ToolArgs }) {
   const path = text(args, "file_path");
   const content = text(args, "content");
   const language = languageForPath(path) as string;
-  const count = lines(lineCount(content));
+  const count = lines(countLines(content));
   return (
     <FilePane path={path} kind={`${language === "text" ? t("toolViews.plainText") : (KIND_NAMES[language] ?? language)} · ${count}`}>
-      <Expandable unit={count}>
+      <Expandable label={basename(path)} unit={count}>
         <FileContent path={path} content={content} />
       </Expandable>
     </FilePane>
@@ -222,13 +216,16 @@ export function StreamingWrite({ argsText }: { argsText: string }) {
     <FilePane
       path={path || t("toolViews.fileFallback")}
       live={path ? t("toolViews.writing", { name: basename(path) }) : t("toolViews.writingAFile")}
-      kind={content ? lines(lineCount(content)) : undefined}
+      kind={content ? lines(countLines(content)) : undefined}
     >
       {content ? (
-        <pre className="max-h-56 overflow-hidden whitespace-pre-wrap break-words px-3 py-2 font-mono text-xs leading-5 text-foreground/90">
-          {tailLines(content, LIVE_TAIL_LINES)}
-          <span aria-hidden className="ml-px inline-block h-3.5 w-[2px] translate-y-0.5 animate-pulse bg-primary" />
-        </pre>
+        // Held at its end: lines that wrap push the oldest out at the top, never the one being written.
+        <div className="flex max-h-56 flex-col justify-end overflow-hidden px-3 py-2">
+          <pre className="shrink-0 whitespace-pre-wrap break-words font-mono text-xs leading-5 text-foreground/90">
+            {newestLines(content, LIVE_TAIL_LINES)}
+            <span aria-hidden className="ml-px inline-block h-3.5 w-[2px] translate-y-0.5 bg-primary motion-safe:animate-pulse" />
+          </pre>
+        </div>
       ) : (
         <div className="space-y-1.5 px-3 py-3" aria-label={t("toolViews.waitingContent")}>
           {[72, 54, 63].map((width) => (
@@ -242,7 +239,8 @@ export function StreamingWrite({ argsText }: { argsText: string }) {
 
 /**
  * `edit_file`: the lines it removes and adds — the same view whether it worked
- * or not, and building line by line while its arguments stream (`live`).
+ * or not, and building line by line while its arguments stream (`live`: its
+ * newest lines only, as a file's).
  */
 export function DiffView({ args, live = false }: { args: ToolArgs; live?: boolean }) {
   const { t } = useTranslation("chat");
@@ -264,16 +262,27 @@ export function DiffView({ args, live = false }: { args: ToolArgs; live?: boolea
       <span className="min-w-0 whitespace-pre-wrap break-words">{line || " "}</span>
     </div>
   );
+  const label = t("toolViews.changesTo", { name: basename(path) });
+  const rows = [
+    ...removed.map((line, index) => ({ sign: "-" as const, line, index })),
+    ...added.map((line, index) => ({ sign: "+" as const, line, index })),
+  ];
+  const changes = (
+    <div className="shrink-0 py-1 font-mono text-[11.5px] leading-5" aria-label={label}>
+      {(live ? rows.slice(-LIVE_TAIL_LINES) : rows).map(({ sign, line, index }) => row(sign, line, index))}
+    </div>
+  );
   return (
     <FilePane
       path={path}
       live={live ? t("toolViews.editing", { name: basename(path) }) : undefined}
       kind={`−${removed.length} +${added.length}${args.replace_all === true ? t("toolViews.everyOccurrence") : ""}`}
     >
-      <div className="py-1 font-mono text-[11.5px] leading-5" aria-label={t("toolViews.changesTo", { name: basename(path) })}>
-        {removed.map((line, index) => row("-", line, index))}
-        {added.map((line, index) => row("+", line, index))}
-      </div>
+      {live ? (
+        <div className="flex max-h-56 flex-col justify-end overflow-hidden">{changes}</div>
+      ) : (
+        <ScrollClip label={label}>{changes}</ScrollClip>
+      )}
     </FilePane>
   );
 }

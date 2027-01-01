@@ -3,9 +3,10 @@ import type { ThinkingBlockItem } from "@/shared/lib/types";
 
 import type { McpToolOriginOf } from "./mcpToolDirectory";
 import { mcpToolTitle } from "./mcpToolPresentation";
+import { filesBeingWritten } from "./liveSteps";
 import { DISCOVER_TOOLS, lookTitle } from "./onDemandTools";
 
-import { executeTitle, failureLead, liveStepTitle, stepFailed, streamingToolTitle } from "./toolOutcome";
+import { executeTitle, failureLead, isBeingWritten, isFileBack, liveStepTitle, stepFailed, streamingToolTitle } from "./toolOutcome";
 import {
   asToolArgs,
   humaniseName,
@@ -116,13 +117,16 @@ function failedTitle(items: readonly ThinkingBlockItem[]): string | null {
  * What a live chain of thought says it is doing: its latest step, while the
  * block still runs. A thought → its headline (null without one: its text
  * already stands under the header); a tool call → its step title
- * as an action ("Reading report.pdf…", "Running a command…";
+ * as an action ("Reading report.pdf…", "Running a command…", "Writing 3 files…";
  * the step under the header has the details), else "Using <tool>"; a hand-off
- * → "Delegating to the … sub-agent". Null when there is nothing to say yet —
+ * → "Delegating to the … sub-agent". Null when there is nothing to say yet, or
+ * the files it wrote are back —
  * the caller keeps its generic "Reasoning...".
  */
 export const liveCoTTitle = (items: readonly ThinkingBlockItem[], originOf?: McpToolOriginOf | null): string | null =>
-  stepTitle(items, liveThought, originOf, true);
+  filesBeingWritten(items) ?? (isWritten(items.at(-1)) ? null : stepTitle(items, liveThought, originOf, true));
+
+const isWritten = (newest?: ThinkingBlockItem): boolean => newest?.kind === "tool" && isFileBack(newest);
 
 /**
  * `liveCoTTitle` for a place that shows the title alone (a card of the agent
@@ -154,7 +158,7 @@ function stepTitle(
       if (action) return clipTitle(action);
       // Arguments still arriving: words, never the partial JSON ("Writing summary.md…").
       const streamingTitle =
-        item.state === "input-streaming" && typeof args === "string" ? streamingToolTitle(item.name, item.argsText) : null;
+        isBeingWritten(item, args) ? streamingToolTitle(item.name, item.argsText) : null;
       if (streamingTitle) return clipTitle(streamingTitle);
       // A command is titled by what it is for, as its step is.
       if (item.name === "execute") return clipTitle(executeTitle(asToolArgs(args)));
