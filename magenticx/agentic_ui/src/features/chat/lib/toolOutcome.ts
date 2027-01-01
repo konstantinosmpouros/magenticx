@@ -20,6 +20,7 @@ import {
   RENAME_CONVERSATIONS_TOOL,
   START_CONVERSATION_TOOL,
 } from "./conversationTools";
+import { CREATE_SCHEDULE_TOOL, DELETE_SCHEDULE_TOOL, UPDATE_SCHEDULE_TOOL } from "./scheduleTools";
 import {
   basename,
   humaniseName,
@@ -138,6 +139,9 @@ export function failureText(tool: TimelineToolExecution): string | null {
     case RENAME_CONVERSATIONS_TOOL:
     case PIN_CONVERSATIONS_TOOL:
     case ARCHIVE_CONVERSATIONS_TOOL:
+    case CREATE_SCHEDULE_TOOL:
+    case UPDATE_SCHEDULE_TOOL:
+    case DELETE_SCHEDULE_TOOL:
       return conversationToolError(result);
     case "write_file":
     case "edit_file":
@@ -263,6 +267,12 @@ export function failureLead(tool: TimelineToolExecution, args: ToolArgs | null, 
     case PIN_CONVERSATIONS_TOOL:
     case ARCHIVE_CONVERSATIONS_TOOL:
       return i18n.t("chat:toolOutcome.lead.changeConversations");
+    case CREATE_SCHEDULE_TOOL:
+      return i18n.t("chat:toolOutcome.lead.createSchedule");
+    case UPDATE_SCHEDULE_TOOL:
+      return i18n.t("chat:toolOutcome.lead.changeSchedule");
+    case DELETE_SCHEDULE_TOOL:
+      return i18n.t("chat:toolOutcome.lead.deleteSchedules");
     case "message_agent":
       return i18n.t("chat:toolOutcome.lead.messageAgent");
     case "check_subagent":

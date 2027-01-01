@@ -51,6 +51,17 @@ import {
 import { LOOK_BACK_TOOL } from "./lookBack";
 import { mcpServerTitle } from "./mcpToolPresentation";
 import {
+  CREATE_SCHEDULE_TOOL,
+  DELETE_SCHEDULE_TOOL,
+  LIST_SCHEDULES_TOOL,
+  namedSchedules,
+  scheduleAsk,
+  scheduleFacts,
+  scheduleFields,
+  UPDATE_SCHEDULE_TOOL,
+} from "./scheduleTools";
+import { isWorkflowAsk, TEST_STEP_TOOL, workflowAsk } from "./workflowTools";
+import {
   asToolArgs,
   basename,
   guidePageName,
@@ -98,8 +109,11 @@ export type ApprovalDetail =
   | { kind: "markdown"; text: string }
   /** The pages a call reads. */
   | { kind: "urls"; urls: string[] }
-  /** Any other call's arguments, label by value. */
-  | { kind: "fields"; fields: ApprovalField[] };
+  /**
+   * Any other call's arguments, label by value. `whole`: never cut behind "Show
+   * all", and every value exactly as written, so nothing in it can hide.
+   */
+  | { kind: "fields"; fields: ApprovalField[]; whole?: boolean };
 
 export type ApprovalAction = {
   /** The tool's name as the agent called it. */
@@ -470,6 +484,9 @@ const markdown = (text: string): ApprovalDetail | undefined =>
 // Built-in tools
 // ---------------------------------------------------------------------------
 
+/** A title as plain text on one line, inside Markdown. */
+const plain = (title: string) => title.replace(/\s+/g, " ").replace(/([\\`*_[\]<>#|~$])/g, "\\$1");
+
 /**
  * A call about the user's conversations: one is named in the ask itself, several
  * are listed under it. A rename shows each old title beside its new one.
@@ -477,7 +494,6 @@ const markdown = (text: string): ApprovalDetail | undefined =>
 const conversationPresented = (tool: string, args: ToolArgs): Presented => {
   const { verb, subject } = conversationAsk(tool, args);
   const named = namedConversations(args);
-  const plain = (title: string) => title.replace(/\s+/g, " ").replace(/([\\`*_[\]<>#|~$])/g, "\\$1");
   const lines =
     named.length > 1 || named.some((item) => item.newTitle)
       ? named.map((item) => `- ${plain(item.title)}${item.newTitle ? ` → **${plain(item.newTitle)}**` : ""}`)
@@ -489,6 +505,41 @@ const conversationPresented = (tool: string, args: ToolArgs): Presented => {
     subject: subject ? { text: subject, style: "quote" } : undefined,
     meta: [],
     detail: lines.length ? { kind: "markdown", text: lines.join("\n") } : undefined,
+  };
+};
+
+/**
+ * A call about the user's schedules, the time under the ask in plain words. It
+ * will act when nobody is looking, so what it is told to do is read whole.
+ */
+const schedulePresented = (tool: string, args: ToolArgs): Presented => {
+  const { verb, subject } = scheduleAsk(tool, args);
+  const fields = tool === LIST_SCHEDULES_TOOL ? [] : scheduleFields(tool, args);
+  return {
+    icon: toolIconFor(tool, args) ?? Wrench,
+    tone: tool === LIST_SCHEDULES_TOOL ? "neutral" : "info",
+    verb,
+    subject: subject ? { text: subject, style: "quote" } : undefined,
+    meta: scheduleFacts(args),
+    detail: fields.length ? { kind: "fields", fields, whole: true } : undefined,
+  };
+};
+
+/**
+ * A workflow to make live, or a step of it to test for real: read whole, in
+ * plain words. What a tested step sends is shown as any other call's arguments.
+ */
+const workflowPresented = (tool: string, args: ToolArgs | null, description: string | undefined): Presented => {
+  const ask = workflowAsk(tool, args, description);
+  const sent = ask.args ? argsDetail(ask.args) : undefined;
+  const fields = [...ask.rows, ...(sent?.kind === "fields" ? sent.fields : [])];
+  return {
+    icon: toolIconFor(tool, args) ?? Workflow,
+    tone: tool === TEST_STEP_TOOL ? "warning" : "info",
+    verb: ask.verb,
+    subject: { text: ask.subject, style: "quote" },
+    meta: ask.facts,
+    detail: fields.length ? { kind: "fields", fields, whole: true } : undefined,
   };
 };
 
@@ -663,6 +714,19 @@ const BUILT_IN: Record<string, (a: ToolArgs) => Presented> = {
   rename_conversations: (a) => conversationPresented(RENAME_CONVERSATIONS_TOOL, a),
   pin_conversations: (a) => conversationPresented(PIN_CONVERSATIONS_TOOL, a),
   archive_conversations: (a) => conversationPresented(ARCHIVE_CONVERSATIONS_TOOL, a),
+  list_schedules: (a) => schedulePresented(LIST_SCHEDULES_TOOL, a),
+  create_schedule: (a) => schedulePresented(CREATE_SCHEDULE_TOOL, a),
+  // Pausing one, or letting it run again, is the ask itself: nothing more to read.
+  update_schedule: (a) => schedulePresented(UPDATE_SCHEDULE_TOOL, a),
+  delete_schedule: (a) => {
+    const named = namedSchedules(a);
+    return {
+      ...schedulePresented(DELETE_SCHEDULE_TOOL, a),
+      tone: "danger",
+      meta: [i18n.t("chat:scheduleTools.chatsStay", { count: named.length })],
+      detail: named.length > 1 ? { kind: "markdown", text: named.map((item) => `- ${plain(item.title)}`).join("\n") } : undefined,
+    };
+  },
   user_guide: (a) => ({
     icon: BookMarked,
     tone: "neutral",
@@ -703,16 +767,6 @@ const BUILT_IN: Record<string, (a: ToolArgs) => Presented> = {
       detail: markdown(str(a, "instructions")),
     };
   },
-  // The Workflow builder asks to change one of the user's saved workflows. The
-  // name is the one the call names; the tool opens nothing unless it is the
-  // workflow's real name, so what is approved is what opens.
-  workflow_open: (a) => ({
-    icon: Workflow,
-    tone: "info",
-    verb: i18n.t("chat:approvalAction.editWorkflow"),
-    subject: str(a, "name") ? { text: str(a, "name"), style: "quote" } : undefined,
-    meta: [i18n.t("chat:approvalAction.untilPublish")],
-  }),
 };
 
 // ---------------------------------------------------------------------------
@@ -838,6 +892,8 @@ export const presentApprovalAction = (request: HitlActionRequest, originOf?: Mcp
   let presented: Presented;
   if (!tool) {
     presented = { icon: Wrench, tone: "neutral", verb: i18n.t("chat:approvalAction.letContinue"), meta: [], detail: argsDetail(request.args) };
+  } else if (isWorkflowAsk(tool)) {
+    presented = workflowPresented(tool, args, description);
   } else if (args && BUILT_IN[tool]) {
     presented = BUILT_IN[tool](args);
   } else {
@@ -924,8 +980,9 @@ export const isLongApprovalDetail = (detail: ApprovalDetail): boolean => {
       return detail.text.length > LONG_CHARS || lineCount(detail.text) > LONG_LINES;
     case "fields":
       return (
-        detail.fields.reduce((total, field) => total + field.value.length, 0) > LONG_CHARS ||
-        detail.fields.reduce((total, field) => total + lineCount(field.value), 0) > LONG_FIELD_LINES
+        !detail.whole &&
+        (detail.fields.reduce((total, field) => total + field.value.length, 0) > LONG_CHARS ||
+          detail.fields.reduce((total, field) => total + lineCount(field.value), 0) > LONG_FIELD_LINES)
       );
     default:
       return false;

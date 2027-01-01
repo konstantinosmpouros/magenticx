@@ -9,7 +9,9 @@ those on the branch of the message the run answers (``message_id``). And the
 steering claim (SSE plan, phase 5): a run takes the message the user sent
 while it worked. And what an agent does with its user's conversations (plan 57):
 start one, list, rename, pin and archive them, and see what that user has set up.
-And what it tells their phones while it works (``notify_user``).
+And what it tells their phones while it works (``notify_user``), and the
+workflows it builds for them: what a step may use, a test of one step, the check before they are asked,
+and what their approval does.
 """
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,8 +33,18 @@ from schema import (
     StartConversationIn,
     StartedConversationOut,
     UserSetupOut,
+    WorkflowCheckIn,
+    WorkflowCheckOut,
+    WorkflowOptionsOut,
+    WorkflowPublishIn,
+    WorkflowPublishOut,
+    WorkflowStepTestIn,
+    WorkflowStepTestOut,
 )
 from engine.account.setup_overview import setup_for_agent
+from engine.automation.workflow_approval import check_workflow, publish_approved
+from engine.automation.workflow_builds import workflow_options
+from engine.automation.workflow_step_tests import run_step_test
 from engine.conversations.live_rows import tell_screens
 from engine.inference.channel import publish_conversations
 from engine.inference.runs.manager import inference_run_manager
@@ -168,6 +180,62 @@ async def userSetupForAgent(
     set_context(user_id=body.user_id, conversation_id=conversation_id)
     await calling_run(db, body.user_id, conversation_id, body.run_id)
     return await setup_for_agent(db, body.user_id)
+
+
+@router.post(
+    "/{conversation_id}/workflow-options",
+    response_model=WorkflowOptionsOut,
+    summary="Internal: the agents and models a workflow the agent builds may use",
+)
+async def workflowOptionsForAgent(
+    conversation_id: str,
+    body: AgentCallIn,
+    db: AsyncSession = Depends(get_db),
+) -> WorkflowOptionsOut:
+    set_context(user_id=body.user_id, conversation_id=conversation_id)
+    return await workflow_options(db, conversation_id, body)
+
+
+@router.post(
+    "/{conversation_id}/workflow-test",
+    response_model=WorkflowStepTestOut,
+    summary="Internal: run one step of a workflow the agent is building, and answer when it ends",
+)
+async def testWorkflowStepForAgent(
+    conversation_id: str,
+    body: WorkflowStepTestIn,
+    db: AsyncSession = Depends(get_db),
+) -> WorkflowStepTestOut:
+    set_context(user_id=body.user_id, conversation_id=conversation_id)
+    return await run_step_test(db, conversation_id, body)
+
+
+@router.post(
+    "/{conversation_id}/workflow-check",
+    response_model=WorkflowCheckOut,
+    summary="Internal: what stands in the way of a workflow, before its user is asked to approve it",
+)
+async def checkWorkflowForAgent(
+    conversation_id: str,
+    body: WorkflowCheckIn,
+    db: AsyncSession = Depends(get_db),
+) -> WorkflowCheckOut:
+    set_context(user_id=body.user_id, conversation_id=conversation_id)
+    return await check_workflow(db, conversation_id, body)
+
+
+@router.post(
+    "/{conversation_id}/workflow-publish",
+    response_model=WorkflowPublishOut,
+    summary="Internal: the user approved the workflow: save it and make it live",
+)
+async def publishWorkflowForAgent(
+    conversation_id: str,
+    body: WorkflowPublishIn,
+    db: AsyncSession = Depends(get_db),
+) -> WorkflowPublishOut:
+    set_context(user_id=body.user_id, conversation_id=conversation_id)
+    return await publish_approved(db, conversation_id, body)
 
 
 @router.post(

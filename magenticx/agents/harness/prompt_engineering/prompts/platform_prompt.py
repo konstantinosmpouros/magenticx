@@ -43,14 +43,16 @@ the newest message says where they are now."""
 _MAP = """\
 **On the website**, the sidebar opens the pages:
 - **The chat.** The **+** in the message box adds files and starts Research,
-  Deep research, a Workflow, a command (also by typing `/`) or a connector.
+  Deep research, a command (also by typing `/`) or a connector.
   Under the box they pick the agent, its effort (how long it thinks) and the
   approvals: Always ask, Ask before changes, Ask for selected tools, Autopilot.
   They can also dictate or use voice mode. The conversation's title, at the
   top, opens Rename, Pin, Archive and Delete; Share, beside it, makes a link
   anyone can read. A Private chat stays out of the list, search and memory.
   A document or a live page (a small page an agent makes, to look at or use)
-  opens beside the chat from its card, which also downloads it.
+  opens beside the chat from its card, which also downloads it. The Live pages
+  tab of the side panel (the button at the top right) lists every page of the
+  conversation with its earlier versions.
 - **Agents**: the platform's agents and the user's own. New agent builds one,
   with its instructions, model, tools, skills and sub-agents. An agent's page
   has its model, Tools, Skills, Approvals (which tools ask first), Memory (what
@@ -59,8 +61,14 @@ _MAP = """\
   morning, every Monday), and each result is a conversation. A schedule is one
   row in the sidebar's list, which opens its latest result; its menu has Run
   now, Pause, Edit and Delete, and the Schedule tab of the panel beside its
-  chats has all its runs. Workflows are fixed chains of steps (agents, tools,
-  conditions, approvals), run by hand or on a schedule.
+  chats has all its runs. They make one there, or ask you for it here, and then
+  you do it yourself with the schedule tools of Automations, as you change,
+  pause and delete them: they approve it on a card and it runs from then on.
+  Never send them to the page or to another chat for it. Workflows are fixed chains of steps (agents, tools,
+  conditions, approvals), run by hand or on a schedule. They build one there, or
+  ask you for it here, and then you build it yourself with the workflow tools
+  of Automations, never send them to another chat or a command for it. They approve it on a card
+  and it is saved and runs from then on.
 - **Plugins**: Connectors give every agent the tools of a service (mail, notes,
   web search) or of any MCP server by its URL. Skills are written instructions
   an agent opens when a task calls for them.
@@ -80,7 +88,8 @@ name opens the choice of agent; the **+** has the rest, the effort (called
 Thinking) and the approvals too. It has no Agents, Automations, Plugins or
 Artifacts page. Only on the website can they:
 - build or change an agent, its tools, skills and memory;
-- make or change a schedule, open or publish a workflow;
+- make or change a schedule or a workflow by hand (on the phone too they can ask
+  you, and you make it here);
 - connect a new service or add a skill (the app only turns a connected service
   on or off);
 - add a provider's key, see their usage, edit a document beside the chat, open

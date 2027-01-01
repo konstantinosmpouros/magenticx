@@ -519,6 +519,10 @@
       "name": "Presentaciones",
       "line": "crea y edita .pptx"
     },
+    "workflows": {
+      "name": "Flujos",
+      "line": "diseñar, crear y probar flujos"
+    },
     "xlsx": {
       "name": "Hojas de cálculo",
       "line": "crea y edita .xlsx"

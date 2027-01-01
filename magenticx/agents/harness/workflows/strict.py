@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from typing import Any
 
 from pydantic import BaseModel
@@ -33,11 +33,13 @@ from harness.workflows.nodes.approval import ApprovalNode
 from harness.workflows.nodes.fetch import FetchNode
 from harness.workflows.nodes.llm import LlmNode
 from harness.workflows.nodes.tool import ToolNode
+from harness.workflows.nodes.trigger_schedule import MIN_INTERVAL_SECONDS, ScheduleTriggerNode
 from harness.workflows.output_shape import find_miss
 from harness.workflows.rules import MISSING_OK_OPS
 from harness.workflows.spec import WorkflowSpec, type_matches
 from harness.workflows.templating import BASE_ROOTS, PLACEHOLDER, Reference, parse_path
 from harness.workflows.validator import ValidationIssue, validate_spec
+from utils.cron import cron_gap_minutes
 
 #: Text that marks an unfinished value. Kept narrow on purpose: a rule that
 #: fires on real content (an HTML tag in a prompt, ``<`` in a comparison) would
@@ -57,10 +59,11 @@ _SCHEMA_TYPES = {
 }
 
 
-def strict_issues(spec: WorkflowSpec) -> list[ValidationIssue]:
+def strict_issues(spec: WorkflowSpec, read_only: Collection[str] = ()) -> list[ValidationIssue]:
     """Every strict problem of a spec that already passed ``validate_spec``.
 
-    Errors and warnings together; a caller decides by ``severity``.
+    Errors and warnings together; a caller decides by ``severity``. ``read_only``
+    names the MCP tools known to only read (:func:`acts_outside`).
     """
     instances = _instances(spec)
     index_of = {node.id: index for index, node in enumerate(spec.nodes)}
@@ -78,12 +81,14 @@ def strict_issues(spec: WorkflowSpec) -> list[ValidationIssue]:
             issues += _llm_issues(node_id, base, name, instance)
         if isinstance(instance, ToolNode):
             issues += _tool_issues(node_id, base, name, instance)
-        issues += _side_effect_issues(node_id, index_of[node_id], name, instance, ancestors.get(node_id, set()), instances)
+        if isinstance(instance, ScheduleTriggerNode):
+            issues += _schedule_issues(node_id, base, instance)
+        issues += _side_effect_issues(node_id, index_of[node_id], name, instance, ancestors.get(node_id, set()), instances, read_only)
         issues += _disabled_issues(node_id, index_of[node_id], name, instance)
     return issues
 
 
-def validate_strict(raw: Any) -> tuple[WorkflowSpec | None, list[ValidationIssue]]:
+def validate_strict(raw: Any, read_only: Collection[str] = ()) -> tuple[WorkflowSpec | None, list[ValidationIssue]]:
     """``validate_spec`` plus the strict rules: what Publish requires.
 
     ``(spec, warnings)`` when nothing blocks — the warnings still come back so
@@ -93,13 +98,28 @@ def validate_strict(raw: Any) -> tuple[WorkflowSpec | None, list[ValidationIssue
     spec, issues = validate_spec(raw)
     if spec is None:
         return None, issues
-    issues = strict_issues(spec)
+    issues = strict_issues(spec, read_only)
     return (None, issues) if has_errors(issues) else (spec, issues)
 
 
 def has_errors(issues: list[ValidationIssue]) -> bool:
     """Whether any issue blocks (a warning never does)."""
     return any(issue.severity == "error" for issue in issues)
+
+
+def acts_outside(instance: WorkflowNode, read_only: Collection[str] = ()) -> bool:
+    """Whether a step may change something outside the workflow: a fetch that is not
+    a GET, an MCP tool, an agent whose approval mode lets its tools act unasked
+    (``ask_selected`` / ``autopilot``).
+
+    An MCP tool in ``read_only`` does not. Only a caller with the owner's servers
+    open can tell which those are (a server marks them); without them every one counts.
+    """
+    if isinstance(instance, FetchNode):
+        return instance.config.method != "GET"
+    if isinstance(instance, ToolNode):
+        return instance.config.tool.source == "mcp" and instance.config.tool.name not in read_only
+    return isinstance(instance, AgentNode) and not instance.side_effects_covered()
 
 
 # ---------------------------------------------------------------------------
@@ -164,6 +184,19 @@ def _required_issues(node_id: str, base: str, name: str, model: BaseModel, path:
                 if isinstance(item, BaseModel):
                     issues += _required_issues(node_id, base, name, item, f"{where}[{index}]")
     return issues
+
+
+def _schedule_issues(node_id: str, base: str, instance: ScheduleTriggerNode) -> list[ValidationIssue]:
+    """A cron rule keeps the least time between two runs that an interval does.
+
+    Here and not on the config: the stored spec is read again at every run
+    start, and a version that is already live must keep running.
+    """
+    expr = instance.config.schedule_spec.cron_expr
+    if expr is None or cron_gap_minutes(expr) * 60 >= MIN_INTERVAL_SECONDS:
+        return []
+    return [ValidationIssue(node_id, f"{base}.schedule_spec.cron_expr",
+                            f"A workflow can run every {MIN_INTERVAL_SECONDS // 60} minutes at most.")]
 
 
 def _placeholder_issues(node_id: str, base: str, name: str, instance: WorkflowNode) -> list[ValidationIssue]:
@@ -329,19 +362,14 @@ def _side_effect_issues(
     instance: WorkflowNode,
     upstream: set[str],
     instances: dict[str, WorkflowNode],
+    read_only: Collection[str],
 ) -> list[ValidationIssue]:
-    """A step that may change something outside the workflow — a POST fetch,
-    an MCP tool, an agent whose approval mode lets its tools act unasked
-    (``ask_selected`` / ``autopilot``) — with no Approval step before it is a
-    warning, not an error: workflows run headless, so nobody is asked unless an
-    Approval step (or the agent's own mode) asks."""
+    """A step that may change something outside the workflow (:func:`acts_outside`)
+    with no Approval step before it is a warning, not an error: workflows run
+    headless, so nobody is asked unless an Approval step (or the agent's own
+    mode) asks."""
     agent = isinstance(instance, AgentNode)
-    side_effect = (
-        (isinstance(instance, FetchNode) and instance.config.method != "GET")
-        or (isinstance(instance, ToolNode) and instance.config.tool.source == "mcp")
-        or (agent and not instance.side_effects_covered())
-    )
-    if not side_effect or any(isinstance(instances.get(n), ApprovalNode) for n in upstream):
+    if not acts_outside(instance, read_only) or any(isinstance(instances.get(n), ApprovalNode) for n in upstream):
         return []
     message = (
         f"{name} runs an agent whose approval mode lets it change things without asking, "
@@ -362,4 +390,4 @@ def _disabled_issues(node_id: str, index: int, name: str, instance: WorkflowNode
     )]
 
 
-__all__ = ["has_errors", "strict_issues", "validate_strict"]
+__all__ = ["acts_outside", "has_errors", "strict_issues", "validate_strict"]

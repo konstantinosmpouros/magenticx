@@ -1,6 +1,6 @@
 """``draft_patch``'s typed operations, applied atomically to a draft (plan 50 R10).
 
-The Workflow builder agent never writes a whole spec: it sends small, typed
+The agent never writes a whole spec: it sends small, typed
 operations — add a step, change its config, connect two steps … — and the
 server applies them **all or nothing** to a copy of the draft. Any refused
 operation refuses the patch (the draft is unchanged, the error names the
@@ -60,7 +60,7 @@ class AddNode(_Op):
     """Add a step; optionally connect it after another one (by ``branch``)."""
 
     op: Literal["add_node"]
-    kind: str = Field(description="A step kind from workflow_catalog, e.g. 'llm' or 'trigger.schedule'.")
+    kind: str = Field(description="A step kind build_workflow listed, e.g. 'llm' or 'trigger.schedule'.")
     id: str | None = Field(default=None, description="Optional id (letters, digits, _ or -); one is made from the kind otherwise.")
     label: str | None = Field(default=None, max_length=120, description="Short name shown on the card, e.g. 'Summarize news'.")
     config: dict[str, Any] = Field(default_factory=dict, description="The step's config (see workflow_node_schema).")
@@ -190,7 +190,7 @@ def _connect(draft: dict[str, Any], index: int, source: str, target: str, branch
 def _add_node(draft: dict[str, Any], index: int, op: AddNode, available: set[str]) -> str:
     cls = NODE_KINDS.get(op.kind)
     if cls is None:
-        raise PatchRefused(index, f"Unknown step kind '{op.kind}'. Call workflow_catalog for the kinds.")
+        raise PatchRefused(index, f"Unknown step kind '{op.kind}'. Use one that build_workflow listed.")
     if op.kind not in available:
         raise PatchRefused(index, f"The '{op.kind}' step is not available on this deployment.")
     if len(draft["nodes"]) >= MAX_NODES:

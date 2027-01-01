@@ -6,7 +6,7 @@ never stored in the spec with its value. The bridge moves the value into the
 owner's secrets store (plan 46 Part A, purpose
 ``workflow_header:<workflow id>:<step id>:<header key>``) and the spec keeps
 only :data:`SECRET_REF` in its place. So no draft, version, test snapshot,
-export or Workflow builder context ever holds the value.
+export or agent's context ever holds the value.
 
 At run time the bridge opens the values the run's spec refers to, for that
 leg only, and sends them in one request header, :data:`HEADER`: base64url of a
@@ -76,7 +76,7 @@ def scrub_spec(spec: Any, *, replacement: str = SECRET_REF) -> Any:
     """A copy of ``spec`` with every literal secret header value of a ``fetch``
     step replaced (a legacy value, from before R11); :data:`SECRET_REF` and
     template values are kept. For anything shown or exported, and for the
-    Workflow builder's view of its draft."""
+    draft as an agent that builds it reads it."""
     if not isinstance(spec, Mapping) or not isinstance(spec.get("nodes"), list):
         return spec
     nodes = []
@@ -95,7 +95,7 @@ def scrub_spec(spec: Any, *, replacement: str = SECRET_REF) -> Any:
 
 def blank_literal_secrets(spec: dict[str, Any]) -> list[tuple[str, str]]:
     """Empty every literal secret header value in ``spec`` (in place); returns
-    the ``(step id, header)`` pairs emptied. The Workflow builder may never
+    the ``(step id, header)`` pairs emptied. An agent may never
     store a credential: the user enters it in the step, write-only."""
     blanked: list[tuple[str, str]] = []
     for node in spec.get("nodes") or ():

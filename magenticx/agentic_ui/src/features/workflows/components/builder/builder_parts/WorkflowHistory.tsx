@@ -51,7 +51,7 @@ import { useTranslation } from "react-i18next";
  *
  * With unpublished changes (`draft`), the panel opens on them: a "Draft" row
  * above the versions, open, showing what the draft changed since the live
- * version (the user's edits and the Workflow builder's alike) and **Discard
+ * version (the user's edits and the agents' alike) and **Discard
  * changes** (the builder asks first; the draft goes back to the live version).
  */
 export function WorkflowHistory({

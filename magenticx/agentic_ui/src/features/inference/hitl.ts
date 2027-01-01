@@ -49,26 +49,36 @@ export type HitlItem = {
 
 const ITEM_KINDS: readonly string[] = ["email", "draft", "event", "file"];
 
-/** The item on the last line of a generic description; null when none was read. */
-export const hitlItem = (description: string | undefined): HitlItem | null => {
+/**
+ * What the backend itself read about a call, the JSON on the last line of a
+ * generic description under `name`. Never the model's words: its arguments are
+ * not in such a description.
+ */
+export const hitlFacts = (description: string | undefined, name: string): Record<string, unknown> | null => {
   if (!description || !isGenericHitlDescription(description)) return null;
-  const line = /\nItem: (\{.*\})$/.exec(description.trim())?.[1];
-  if (!line) return null;
+  const text = description.trim();
+  const last = text.slice(text.lastIndexOf("\n") + 1);
+  if (!last.startsWith(`${name}: {`)) return null;
   try {
-    const raw = JSON.parse(line) as Record<string, unknown>;
-    if (typeof raw.kind !== "string" || !ITEM_KINDS.includes(raw.kind)) return null;
-    const text = (key: string) => (typeof raw[key] === "string" ? (raw[key] as string) : "");
-    return {
-      kind: raw.kind as HitlItem["kind"],
-      arg: text("arg"),
-      title: text("title"),
-      from: text("from"),
-      to: text("to"),
-      when: text("when"),
-    };
+    return JSON.parse(last.slice(name.length + 2)) as Record<string, unknown>;
   } catch {
     return null;
   }
+};
+
+/** The item a generic description names; null when none was read. */
+export const hitlItem = (description: string | undefined): HitlItem | null => {
+  const raw = hitlFacts(description, "Item");
+  if (!raw || typeof raw.kind !== "string" || !ITEM_KINDS.includes(raw.kind)) return null;
+  const text = (key: string) => (typeof raw[key] === "string" ? (raw[key] as string) : "");
+  return {
+    kind: raw.kind as HitlItem["kind"],
+    arg: text("arg"),
+    title: text("title"),
+    from: text("from"),
+    to: text("to"),
+    when: text("when"),
+  };
 };
 
 const readActionRequest = (request: unknown): HitlActionRequest => {

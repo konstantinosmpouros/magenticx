@@ -35,8 +35,8 @@ looping on notes stops too. Sources are the distinct source ids the
 call writes a ``RESEARCH_PROGRESS`` card event (log-only updates throttled to
 one per :data:`THROTTLE_SECONDS`), the outcome one ``RESEARCH_REPORT``. The
 run's legs (the pauses and their ``/resume``) share one session, kept in a
-bounded in-process map by run id — the same single-replica assumption as the
-Workflow builder's.
+bounded in-process map by run id, so a run is resumed on the replica that
+started it.
 """
 from __future__ import annotations
 

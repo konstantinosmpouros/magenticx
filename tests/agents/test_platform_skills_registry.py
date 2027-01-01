@@ -50,7 +50,8 @@ def _admitted_row(registry, skill_id: str, content_ref: str = "old") -> None:
 def test_the_shipped_platform_skills_are_known_by_name(registry):
     platform = registry.platform.platform_skills()
     assert platform is not None
-    assert platform.names == {"docx", "xlsx", "pptx", "pdf"}
+    assert platform.names == {"docx", "xlsx", "pptx", "pdf", "workflows"}
+    assert platform.own == {"workflows"} and not platform.own & set(platform.upstream)
     assert platform.is_upstream_repo("anthropics/skills") and not platform.is_upstream_repo("NVIDIA/skills")
     assert platform.upstream["docx"] == PINNED["docx"]
 

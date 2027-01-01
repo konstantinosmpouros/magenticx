@@ -11,8 +11,8 @@ import {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Platform skills on the Plugins page (plan 44): the document skills that ship
- * with mAgenticX and are on for every deep agent.
+ * Platform skills on the Plugins page (plan 44): the document skills and the
+ * workflow skill that ship with mAgenticX and are on for every deep agent.
  *
  * Pinned here:
  * - the contract keeps only safe values (an https upstream link, string
@@ -180,6 +180,18 @@ describe("the built-in skills on Plugins", () => {
     // On for every agent: nothing to add, switch or remove from the list.
     expect(within(word).queryByRole("button", { name: /add|remove/i })).toBeNull();
     expect(within(word).queryByRole("switch")).toBeNull();
+  });
+
+  it("name our own skill in words, with no commit or link upstream", async () => {
+    const ours = skill("workflows", { licence: "MIT", sourceLabel: "mAgenticX", sourceCommit: "", upstreamUrl: null });
+    api.getPlatformSkills.mockResolvedValue([ours]);
+    api.getPlatformSkillDetail.mockResolvedValue({ ...ours, content: "# Workflows", files: [] });
+    renderPluginsPage("/plugins?kind=skill", ws);
+    const row = await findRow("Workflows");
+    expect(within(row).getByText("Built in · design, build and test workflows")).toBeTruthy();
+    fireEvent.click(within(row).getByRole("button", { name: "Workflows" }));
+    expect((await screen.findAllByText("mAgenticX")).length).toBeGreaterThan(0);
+    expect(document.querySelector("a[href*='github.com']")).toBeNull();
   });
 
   it("each have a page: always on, its source and its files, and no way to remove it", async () => {

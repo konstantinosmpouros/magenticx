@@ -65,7 +65,6 @@ import yaml
 from pydantic import ValidationError
 
 from core.logging import get_logger
-from core.settings import settings
 from harness.abstractions.agent_spec import MAX_SUBAGENT_DEPTH, SLUG_RE, AgentSpec, coerce_icon
 from harness.agent_registry.store import (
     MANIFEST_FILENAME,
@@ -73,9 +72,7 @@ from harness.agent_registry.store import (
     AgentDefinitionStore,
 )
 from harness.filesystem import layout
-from harness.models.catalog import CATALOG, model_facts
-from harness.models.credentials import current_credentials
-from harness.models.spec import is_custom_provider_id, provider_of
+from harness.models.offered import is_offered_model
 from harness.memory import get_memory_pool
 from harness.tools.builtins import BUILTIN_BY_NAME
 from harness.tools.registry import is_known_native_tool
@@ -547,34 +544,6 @@ def errors_of(issues: List[AgentIssue]) -> List[str]:
 
 
 # ---------------------------------------------------------------------------
-# Models
-# ---------------------------------------------------------------------------
-def is_offered_model(spec: Optional[str]) -> bool:
-    """Whether the model catalogue offers ``spec`` as a chat model (a known window, tool calling, not hidden).
-
-    Which of the offered models a given user may pick — their active
-    providers' — is the bridge's check (``422 model_provider_inactive``).
-    A user's custom server (plan 47 §3.12) is described only by a call that
-    carries it: without it (a save) a well-formed custom spec is the bridge's
-    to vouch for, since only the bridge knows that user's servers.
-    """
-    provider = provider_of(spec or "")
-    if is_custom_provider_id(provider) and current_credentials().endpoint(provider or "") is None:
-        return True
-    facts = model_facts(spec)
-    return facts is not None and facts.chat_offered
-
-
-def agent_model_options() -> List[Dict[str, Any]]:
-    """Every model the catalogue offers, with the one the builder preselects:
-    ``DEFAULT_AGENT_MODEL`` when offered, else the first."""
-    offered = [facts for facts in CATALOG.all() if facts.chat_offered]
-    preferred = settings.registry.default_agent_model
-    default = preferred if any(f.spec == preferred for f in offered) else (offered[0].spec if offered else None)
-    return [{"id": f.spec, "label": f.name, "default": f.spec == default} for f in offered]
-
-
-# ---------------------------------------------------------------------------
 # Import (agent.yaml in) / render (agent.yaml out)
 # ---------------------------------------------------------------------------
 def slugify(text: str) -> str:
@@ -894,7 +863,6 @@ async def delete_user_agent(user_id: str, slug: str) -> bool:
 __all__ = [
     "AgentDefinitionExistsError",
     "AgentValidationError",
-    "agent_model_options",
     "definition_texts",
     "delete_user_agent",
     "errors_of",
@@ -903,7 +871,6 @@ __all__ = [
     "get_user_agent_version",
     "list_user_agent_versions",
     "list_user_agents",
-    "is_offered_model",
     "parse_agent_yaml",
     "render_agent_yaml",
     "slugify",

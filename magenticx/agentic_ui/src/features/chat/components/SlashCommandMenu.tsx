@@ -20,7 +20,7 @@ import { usePanelMotion } from "@/shared/lib/motion/panels";
  * room between the composer and the chat header, so it never reaches the
  * header — whether the composer sits mid-screen or at the bottom. A command
  * another agent answers (`kind: "agent"`, plan 50 R10) names that agent
- * ("Workflow builder") beside its description.
+ * ("Deep research") beside its description.
  */
 export function SlashCommandMenu({ slash }: { slash: SlashComposer }) {
   const { t } = useTranslation("chat");

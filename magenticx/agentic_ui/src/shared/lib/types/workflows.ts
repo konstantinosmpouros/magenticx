@@ -163,7 +163,7 @@ export type Workflow = {
   origin: WorkflowOrigin;
   /** Absent from an older bridge (then `active`). */
   status?: WorkflowRowStatus;
-  /** The conversation the Workflow builder made it in (`origin: "agent"`); null otherwise. */
+  /** The conversation an agent made it in (`origin: "agent"`); null otherwise. */
   sourceConversationId?: string | null;
   notify: WorkflowNotify;
   createdAt: string | null;

@@ -956,7 +956,7 @@
   },
   "start": {
     "agent": "Build it with the agent",
-    "agentBody": "Tell the Workflow builder what should happen. It asks what it needs and hands you a draft to review.",
+    "agentBody": "Tell your agent what should happen. It asks what it needs and hands you a draft to review.",
     "artPrompt": "every morning…",
     "back": "Automations",
     "blank": "Blank workflow",

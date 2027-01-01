@@ -1,6 +1,6 @@
 """Server-side auto-layout of a workflow draft (plan 50 R10).
 
-The Workflow builder agent never places a step: after each of its patches the
+An agent that builds one never places a step: after each of its patches the
 server lays the draft out here, so the canvas opens readable. It is a small
 port of the builder's own layered layout (``agentic_ui/.../lib/layout.ts``),
 kept deliberately simpler — the user's "auto-layout" button refines it:

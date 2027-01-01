@@ -1,21 +1,26 @@
-"""Drives ``workflow-builder-v1`` in-process for one eval case: real agent, real tools, real store.
+"""Drives an ordinary agent (Omni) through one eval case in-process: real agent, real tools, real store.
 
 Import this only with the agents service on ``sys.path`` (``run_eval.py`` puts
 it there first). One case is one ``/workflow`` turn, built the way the stream
 route builds it (``router/inference.py``):
 
 1. the run context the bridge would send (owner, a fresh conversation and run,
-   the owner's agents and models as ``owner_catalog``, the builder's model as
-   the ``main`` slot override, the ``workflow`` command);
+   ``build_workflows``, the model as the ``main`` slot override, the
+   ``workflow`` command);
 2. the turn's messages: the case's chat turns, then the request rewritten by
    the command (``resolve_invocation`` + ``apply_command``);
 3. the agent from the registry, built on the eval's provider credentials, the
-   fixture's fake MCP tools attached (listed for ``workflow_tools``, never
-   bound or called), an in-memory checkpointer;
+   fixture's fake MCP tools attached (listed by ``workflow_options``, never
+   called), the fixture's agents and models in place of the bridge's answer, an
+   in-memory checkpointer;
 4. the compiled graph streamed with ``updates`` + ``custom``: card events are
-   collected, an ``ask_user`` interrupt is answered from the case's script
-   and the run resumed (``Command(resume=...)``, as ``/resume`` does), up to
+   collected, an ``ask_user`` interrupt is answered from the case's script, the
+   approval of the finished workflow with a yes and that of a step's test with a
+   no, and the run resumed (``Command(resume=...)``, as ``/resume`` does), up to
    :data:`MAX_LEGS` legs.
+
+There is no bridge: :class:`EvalBridge` answers for it. Nothing is published and
+no step is run, so an eval sends and changes nothing.
 
 The transcript keeps tool **names** and counts (from the final state's
 messages), the questions and scripted answers, the card's outcome and the
@@ -44,21 +49,21 @@ from harness.agui.events import WORKFLOW_BUILD_EVENT_TYPE, WORKFLOW_DRAFT_EVENT_
 from harness.commands import AgentFacts, apply_command, resolve_invocation
 from harness.models.credentials import ProviderCredentials, credentials_bound
 from harness.tools.ask_user import is_ask_user_interrupt, resume_value
-from harness.tools.workflow_builder import (
-    WorkflowBuildSession,
-    build_session_for,
-    forget_build_session,
-)
+from harness.tools.conversations.client import ConversationCallError
+from harness.tools.workflow_builder.names import FINISH_TOOL_NAME
+from harness.tools.workflow_builder.options import OwnerCatalog
+from harness.tools.workflow_builder.session import WorkflowBuilds
 from harness.workflows.store import WorkflowStore
 from utils.agents import AGENT_REGISTRY
 from utils.mcp_sessions import META_SERVER
 
 logger = get_logger(__name__)
 
-BUILDER_SLUG = "workflow-builder-v1"
-#: A build has at most 2 ask rounds; one more leg covers a refused third ask's aftermath.
-MAX_LEGS = 4
-#: A case that runs longer than this is recorded as ``timeout`` (the build's own hard stop is 5 min).
+#: Any deep agent builds workflows; this is the one people talk to most.
+AGENT_SLUG = "omni-agent-v1"
+#: A good build asks once or twice, then for the approval; more rounds than this and the case is over.
+MAX_LEGS = 8
+#: A case that runs longer than this is recorded as ``timeout`` (a build is limited in calls, not in time).
 CASE_TIMEOUT_SECONDS = 420.0
 
 
@@ -70,6 +75,29 @@ class FakeMcpTool:
     description: str
     args_schema: dict[str, Any]
     metadata: dict[str, Any] = field(default_factory=dict)
+
+
+class EvalBridge:
+    """The bridge's part of a build, as far as an eval needs it."""
+
+    async def post(self, action: str, _body: Mapping[str, Any], **_options: Any) -> dict[str, Any]:
+        """Every workflow passes its check and is taken as live; no step can be tested."""
+        if action == "workflow-check":
+            return {"issues": [], "needs": []}
+        if action == "workflow-publish":
+            return {"live": True, "liveVersionNo": 1, "nextRuns": [], "needs": []}
+        raise ConversationCallError("Steps cannot be tested here. Go on without.", status=409)
+
+
+def _approval_reply(pending: Any) -> Any:
+    """The resume value of an approval, or None when it is not one: yes to the workflow, no to a test."""
+    requests = pending.get("action_requests") if isinstance(pending, Mapping) else None
+    if not requests:
+        return None
+    return {"decisions": [
+        {"type": "approve"} if request["name"] == FINISH_TOOL_NAME else {"type": "reject", "message": "Do not test it."}
+        for request in requests
+    ]}
 
 
 @dataclass
@@ -84,13 +112,14 @@ class EvalEnv:
     #: Dry run only: the chat model to use instead of building ``model_spec`` (per case).
     model_for_case: Callable[[str], Any] | None = None
 
-    def owner_catalog(self) -> dict[str, Any]:
-        """The ``owner_catalog`` run-context value the bridge would send."""
+    async def owned(self) -> OwnerCatalog:
+        """What the bridge would answer about the owner's agents and models."""
         specs = list(dict.fromkeys([self.model_spec, *self.owner.models]))
-        return {
+        return OwnerCatalog.model_validate({
             "agents": [agent.model_dump() for agent in self.owner.agents],
-            "models": [{"spec": spec, "name": spec, "provider": spec.split(":", 1)[0]} for spec in specs],
-        }
+            "models": [{"spec": spec, "name": spec, "provider": spec.split(":", 1)[0],
+                        "default": spec == self.model_spec} for spec in specs],
+        })
 
     def mcp_tools(self) -> list[FakeMcpTool]:
         """The fixture's MCP tools as live-looking tool objects."""
@@ -147,12 +176,12 @@ async def _build_once(case: EvalCase, env: EvalEnv, transcript: Transcript, run_
         "user_id": env.owner_user_id,
         "conversation_id": conversation_id,
         "run_id": run_id,
-        "owner_catalog": env.owner_catalog(),
+        "build_workflows": True,
         "model_overrides": {"main": env.model_spec},
         "command": command,
         "use_memory": False,
     }
-    definition = AGENT_REGISTRY[BUILDER_SLUG]
+    definition = AGENT_REGISTRY[AGENT_SLUG]
     invocation = resolve_invocation(command, AgentFacts.for_run(definition.manifest.get("type"), context),
                                     agent_slug=definition.slug)
     messages = apply_command(_payload_messages(case), invocation)
@@ -163,6 +192,8 @@ async def _build_once(case: EvalCase, env: EvalEnv, transcript: Transcript, run_
         agent._resolve_model = lambda _spec: fake  # dry run: the scripted model instead of the provider's
     agent.checkpointer = MemorySaver()
     agent.attach_tools(env.mcp_tools())
+    builds = agent.workflow_builds
+    builds.store, builds.options.owned, builds.options.caller = env.store, env.owned, EvalBridge()
     agent.agent = agent.register_agent()
     graph = agent.compiled
 
@@ -175,6 +206,10 @@ async def _build_once(case: EvalCase, env: EvalEnv, transcript: Transcript, run_
                 _record_card(transcript, chunk[CARD_EVENT_KEY])
             elif mode == "updates":
                 pending = _interrupt_value(chunk) or pending
+        approved = _approval_reply(pending)
+        if approved is not None:
+            stream_input = Command(resume=approved)
+            continue
         if pending is None or not is_ask_user_interrupt(pending):
             break
         texts, given, resume = _scripted_reply(pending, case, used)
@@ -187,13 +222,12 @@ async def _build_once(case: EvalCase, env: EvalEnv, transcript: Transcript, run_
     transcript.tool_sequence = sequence
     transcript.tool_calls = dict(Counter(sequence))
     transcript.tool_call_total = total
-    session = build_session_for(context, None)
-    if session is not None:
-        _record_session(transcript, session)
-        if session.workflow_id:
-            row = await env.store.get(env.owner_user_id, session.workflow_id)
-            transcript.draft = WorkflowBuildSession.draft_of(row) if row is not None else None
-        forget_build_session(run_id)
+    transcript.workflow_id = transcript.workflow_id or builds.build.workflow_id
+    if transcript.status == "running":
+        transcript.status = builds.build.outcome or "answered"
+    if transcript.workflow_id:
+        row = await env.store.get(env.owner_user_id, transcript.workflow_id)
+        transcript.draft = WorkflowBuilds.draft_of(row) if row is not None else None
 
 
 def _record_card(transcript: Transcript, event: Mapping[str, Any]) -> None:
@@ -213,14 +247,6 @@ def _record_card(transcript: Transcript, event: Mapping[str, Any]) -> None:
         transcript.summary = str(value.get("summary") or "")
 
 
-def _record_session(transcript: Transcript, session: WorkflowBuildSession) -> None:
-    transcript.workflow_id = transcript.workflow_id or session.workflow_id
-    transcript.active_seconds = round(session.elapsed(), 2)
-    transcript.output_tokens = session.output_tokens
-    if transcript.status == "running":
-        transcript.status = session.outcome or ("failed" if session.workflow_id is None else "done")
-
-
 async def run_case(case: EvalCase, env: EvalEnv, *, timeout: float = CASE_TIMEOUT_SECONDS) -> Transcript:
     """Build one case and return its transcript; a harness failure is recorded, never raised."""
     transcript = Transcript(case_id=case.id, category=case.category, status="running")
@@ -231,10 +257,8 @@ async def run_case(case: EvalCase, env: EvalEnv, *, timeout: float = CASE_TIMEOU
             await asyncio.wait_for(_build_once(case, env, transcript, run_id), timeout=timeout)
     except TimeoutError:
         transcript.status, transcript.error = "timeout", "TimeoutError"
-        forget_build_session(run_id)
     except Exception as exc:  # recorded per case: one broken build must not end the run
         transcript.status, transcript.error = "error", type(exc).__name__
-        forget_build_session(run_id)
         logger.warning("workflow_eval_case_failed", "An eval case failed in the harness",
                        case_id=case.id, error_type=type(exc).__name__)
     transcript.wall_seconds = round(time.monotonic() - started, 2)
@@ -246,4 +270,4 @@ async def run_case(case: EvalCase, env: EvalEnv, *, timeout: float = CASE_TIMEOU
     return transcript
 
 
-__all__ = ["BUILDER_SLUG", "EvalEnv", "FakeMcpTool", "run_case"]
+__all__ = ["AGENT_SLUG", "EvalBridge", "EvalEnv", "FakeMcpTool", "run_case"]

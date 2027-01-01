@@ -6,7 +6,7 @@ from datetime import timedelta
 from typing import Any
 from uuid import uuid4
 from fastapi import HTTPException, status
-from sqlalchemy import func, select, update
+from sqlalchemy import and_, func, not_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
@@ -154,6 +154,11 @@ async def create_inference_run_record(
 
     await _fail_stale_queued_runs_for_conversation(db, conversation.id)
 
+    # A schedule's run that waits for its user can wait for hours. It does no
+    # work meanwhile, so it takes none of the places.
+    waiting = and_(
+        MessageTable.scheduled_task_id.is_not(None), MessageTable.id.in_(inference_run_manager.paused_run_ids())
+    )
     user_active_count = await db.scalar(
         select(func.count())
         .select_from(MessageTable)
@@ -161,6 +166,7 @@ async def create_inference_run_record(
         .where(
             ConversationTable.user_id == user_id,
             MessageTable.streaming_status.in_(ACTIVE_RUN_STATUSES),
+            not_(waiting),
         )
     )
     if user_active_count >= MAX_ACTIVE_RUNS_PER_USER:
@@ -238,7 +244,7 @@ async def create_inference_run_record(
     conversation.last_message_at = now
     # The conversation's agent is a last-used pointer (per-message agent is on
     # the message rows), so reflect the agent that produced this run — unless
-    # it is a hidden agent (plan 50 R10: an agent command's, e.g. /workflow's),
+    # it is a hidden agent (plan 50 R10: an agent command's, e.g. /research's),
     # which answers that one turn only and never becomes the conversation's.
     if not getattr(agent, "hidden", False):
         conversation.agent_id = agent.id

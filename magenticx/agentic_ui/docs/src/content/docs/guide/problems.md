@@ -107,7 +107,7 @@ It needs web search. Add a web search connector, or use an agent with a model fr
 
 ### My scheduled run stopped
 
-A run has 10 minutes. If it waited for an approval, that time counts too. Choose another [approval mode](/docs/guide/schedules#approvals-while-you-are-away) for it, or give it less to do.
+A run may work for 10 minutes. If it needs your approval, it waits up to 12 hours, or until the next run. Choose another [approval mode](/docs/guide/schedules#approvals-while-you-are-away) for it, or give it less to do.
 
 ### I cannot publish my workflow
 

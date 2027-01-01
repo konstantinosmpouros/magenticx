@@ -223,8 +223,7 @@ export default function ChatView() {
     ? isAskUserInterrupt(activeHitlInterrupt.content)
     : false;
   // Who asks: a research names its mode (Research or Deep research, plan 06);
-  // else the answer's own agent — the Workflow builder for a /workflow turn
-  // (plan 50 R10) — else the agent the composer sends to.
+  // else the answer's own agent, else the agent the composer sends to.
   const askingResearch = researchBlockOf(activeConversationRun?.timeline ?? null);
   const askingAgentName = askingResearch
     ? researchModeLabel(askingResearch.mode)

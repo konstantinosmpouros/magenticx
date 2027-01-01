@@ -55,15 +55,15 @@ type InferenceCtx = {
   pendingCommand: CommandRef | null;
   /**
    * Plan 50 R10 / plan 06, an agent-command mode: the hidden agent's id
-   * (Workflow builder, Deep research) while its answer is the conversation's
+   * (Deep research) while its answer is the conversation's
    * last message. A send without a command then goes to that agent (a
-   * follow-up that continues the same draft or report) rather than to the
+   * follow-up that continues the same report) rather than to the
    * picker's agent; null for a normal turn.
    */
   followUpAgentId?: string | null;
   /**
    * Plan 50 R10 / plan 06: the command a composer mode adds when the draft
-   * has none — `/workflow` or `/research` while that mode is armed from the
+   * has none — `/research` or `/deep-research` while that mode is armed from the
    * "+" menu. Never put back into `pendingCommand` (which mirrors the draft's
    * own `/name`).
    */
@@ -271,7 +271,7 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
         : ctx.currentMessage;
     // A slash command lasts this one send; it may run with no text (`/summarize`).
     const draftCommand = fromVoice ? undefined : (ctx.pendingCommand ?? undefined);
-    // The draft's own `/name` wins; else the composer mode's (armed `/workflow`, `/research`).
+    // The draft's own `/name` wins; else the composer mode's (armed `/research`).
     const command = draftCommand ?? (fromVoice ? undefined : (ctx.modeCommand ?? undefined));
     // A spoken turn carries no attachments: the composer's stay where they are.
     const sendAttachments = fromVoice ? [] : attachments;

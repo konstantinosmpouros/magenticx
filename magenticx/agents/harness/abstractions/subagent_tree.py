@@ -33,10 +33,8 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from harness.abstractions.agent_spec import MAX_SUBAGENT_DEPTH
+from harness.async_tasks.specs import SUBAGENTS_KEY
 from harness.models.slots import MAIN_SLOT, ModelSlot
-
-#: The key on a sub-agent spec that holds its own sub-agents.
-SUBAGENTS_KEY = "subagents"
 
 
 def subagent(

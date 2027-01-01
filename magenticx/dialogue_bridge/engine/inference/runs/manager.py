@@ -173,6 +173,11 @@ class InferenceRunManager(RunLegs):
         runtime = self._runtimes.get(run_id)
         return runtime.pending_interrupts if runtime is not None and self.has_live_task(run_id) else 0
 
+    def waits(self, run_id: str) -> tuple[float, float]:
+        """Seconds a live run has waited for its user: in all, and in the wait it is in now (0: none)."""
+        runtime = self._runtimes.get(run_id)
+        return runtime.waits() if runtime is not None and self.has_live_task(run_id) else (0.0, 0.0)
+
     def live_events(self, run_id: str) -> list[dict[str, Any]] | None:
         """The coalesced events of a run going on in this process (read only), or None for any other."""
         runtime = self._runtimes.get(run_id)
@@ -467,6 +472,7 @@ class InferenceRunManager(RunLegs):
                     paused_at = time.monotonic()
                     if not ready:
                         pauses += 1
+                        runtime.begin_wait()
                         await _note_for_the_phone(run_id, lambda db: notify_run_waiting(db, run_id, pause=pauses))
                         await live_rows.tell_screens_of_run(run_id, SessionLocal, waiting=True)
                         # That write is an await: a decision may have come during it.
@@ -496,6 +502,7 @@ class InferenceRunManager(RunLegs):
                             return
                         ready = decision_queue.take_ready(runtime.pending_interrupt_ids, batch=batch)
 
+                    runtime.end_wait()
                     # Resolve the identities we're now answering and kick off
                     # /resume — one leg for the whole batch.
                     resume_payloads = [payload for _token, payload in ready]

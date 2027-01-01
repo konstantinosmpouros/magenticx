@@ -1,9 +1,8 @@
-"""Hard limits for an agent command's build, enforced in the harness (plan 50 §3.8).
+"""Hard limits for an agent command's work, enforced in the harness (plan 50 §3.8).
 
-An agent command's agent (the Workflow builder and Deep Research; ``/plan``
-later) works in one bounded loop: ask a little, build, check, finish.
-The prompt asks for that loop; this middleware makes sure of it, whatever the
-model does:
+An agent command's agent (Deep Research) works in one bounded loop: ask a
+little, work, check, finish. The prompt asks for that loop; this middleware
+makes sure of it, whatever the model does:
 
 =====================  ======================================================
 tool calls             counted per distinct call id (a call re-run on a
@@ -14,19 +13,9 @@ ask rounds             each call of a pausing tool (``ask_user``, or one of
                        past the limit the call is refused and the model is
                        told to assume
 wall clock             only the time the agent works counts: a pause on a
-                       pausing tool or on an approval gate (waiting for
-                       the user) does not
+                       pausing tool (waiting for the user) does not
 output tokens          the model's ``usage_metadata.output_tokens``, summed
 =====================  ======================================================
-
-**Ask before giving up.** An agent command must not end on a prose reply
-when it has nothing to show and never asked the user what they want (a vague
-request such as "can you build workflows?"). When the session says so
-(:meth:`BudgetedBuild.must_ask_first`), a final reply with no tool calls is
-turned into an ``ask_user`` call with the session's opening questions
-(:meth:`BudgetedBuild.opening_questions`): the reply's text stays, the run
-pauses on the questions, and the build goes on with the answers. The prompt
-asks the model to do this itself; this is the guarantee, once per build.
 
 A tool that raises counts as an error of the build (:attr:`BudgetedBuild.errors`),
 so a build that ends empty because of it reads as failed, not as answered.
@@ -39,20 +28,20 @@ Deep Research counts its searches and page reads, not its own bookkeeping.
 **Soft limit** (any budget reached): every tool but the session's terminal
 ones (the finish call) is refused with the session's "finish now"
 (:meth:`BudgetedBuild.soft_refusal`, announced once through
-:meth:`BudgetedBuild.on_budget_spent`), so the model wraps up on its own. **Hard limit** (calls past the soft limit by ``hard_extra_calls``,
-time past it by ``hard_time_factor``, or the token cap): before the next model
-call the session is stopped (:meth:`BudgetedBuild.force_stop`) and the run
+:meth:`BudgetedBuild.on_budget_spent`), so the model wraps up on its own.
+**Hard limit** (calls past the soft limit by ``hard_extra_calls``, time past it
+by ``hard_time_factor``, or the token cap): before the next model call the
+session is stopped (:meth:`BudgetedBuild.force_stop`) and the run
 ends with the session's closing text — no further model call is made.
 
 When the agent ends on its own without finishing, :meth:`BudgetedBuild.settle`
-closes the session (the Workflow builder finishes its draft, or reports that
-nothing was built). The session is the agent's: this module never logs
-arguments or results, only counts.
+closes the session (Deep Research reports what it has, or that nothing came of
+it). The session is the agent's: this module never logs arguments or results,
+only counts.
 """
 from __future__ import annotations
 
 import time
-import uuid
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -104,16 +93,10 @@ class BudgetedBuild(ABC):
 
     #: Tools still allowed once the budget is spent (the finish call).
     terminal_tools: frozenset[str] = frozenset()
-    #: The tool that pauses the build on a question (and that the forced opening questions call).
+    #: The tool that pauses the build on a question.
     ask_tool: str = "ask_user"
     #: More tools that pause the run on the user the same way (each call is an ask round).
     pausing_tools: frozenset[str] = frozenset()
-    #: Tools behind an approval gate (LangChain's ``HumanInTheLoopMiddleware``, which
-    #: pauses in ``after_model``, before the tools run): the clock stops for the wait.
-    approval_tools: frozenset[str] = frozenset()
-    #: Replies that called an approval tool: the user was asked something, so a build
-    #: that then ends empty is not one that never asked (no forced opening questions).
-    approvals_asked: set[str] = field(default_factory=set)
 
     # -- clock -------------------------------------------------------------
     def start_leg(self) -> None:
@@ -192,18 +175,6 @@ class BudgetedBuild(ABC):
     async def settle(self) -> None:
         """The agent ended on its own: close the build if it did not finish it."""
 
-    async def on_answered(self) -> None:
-        """The user answered (or skipped) the questions; the agent works again."""
-        return None
-
-    def must_ask_first(self) -> bool:
-        """Whether a final reply now must become questions (nothing made, nothing asked yet)."""
-        return False
-
-    def opening_questions(self) -> list[dict[str, Any]]:
-        """The ``ask_user`` questions asked when the agent would end without asking."""
-        return []
-
 
 def _refusal(request: ToolCallRequest, text: str) -> ToolMessage:
     call = request.tool_call
@@ -242,8 +213,7 @@ class BuildBudgetMiddleware(AgentMiddleware):
         return {"messages": [AIMessage(content=text)], "jump_to": "end"}
 
     async def aafter_model(self, state: Any, runtime: Any) -> dict[str, Any] | None:
-        """Add the reply's output tokens (each message once); turn a premature
-        final reply into the session's opening questions (the module docstring)."""
+        """Add the reply's output tokens (each message once)."""
         session = self.session
         messages = state.get("messages") if isinstance(state, dict) else getattr(state, "messages", None)
         last = messages[-1] if messages else None
@@ -252,28 +222,6 @@ class BuildBudgetMiddleware(AgentMiddleware):
         if isinstance(usage, dict) and key not in session.counted_messages:
             session.counted_messages.add(key)
             session.output_tokens += int(usage.get("output_tokens") or 0)
-        if isinstance(last, AIMessage) and any(
-            call.get("name") in session.approval_tools for call in last.tool_calls or []
-        ):
-            # An approval gate pauses right after this hook (it must be listed before this
-            # middleware, so its ``after_model`` runs after this one): bank the time now.
-            # The leg starts again at the next tool call or model call.
-            session.approvals_asked.add(key)
-            session.stop_leg()
-            return None
-        if (
-            isinstance(last, AIMessage) and not last.tool_calls and not session.finished
-            and session.ask_rounds == 0 and not session.approvals_asked and session.must_ask_first()
-        ):
-            questions = session.opening_questions()
-            if questions:
-                logger.info("build_questions_forced", "A build would end without asking; asking the opening questions",
-                            question_count=len(questions))
-                call = {"name": session.ask_tool, "args": {"questions": questions},
-                        "id": f"mx_ask_{uuid.uuid4().hex}", "type": "tool_call"}
-                # Same message id: the reply is replaced in place (its text kept), and the
-                # graph routes on to the tools, where the call pauses on the questions.
-                return {"messages": [last.model_copy(update={"tool_calls": [call]})]}
         return None
 
     async def awrap_tool_call(
@@ -309,20 +257,18 @@ class BuildBudgetMiddleware(AgentMiddleware):
             if not resuming:
                 await session.on_ask()
             try:
-                result = await handler(request)
+                return await handler(request)
             except GraphInterrupt:
                 # The run pauses for the user's answer: the wait is not work.
                 session.stop_leg()
                 session.paused = True
                 raise
-            await session.on_answered()
-            return result
 
         if spent is not None and name not in session.terminal_tools:
             await session.on_budget_spent(spent)
             return _refusal(request, session.soft_refusal(spent))
         if session.leg_started is None:
-            session.start_leg()  # back from an approval gate's wait
+            session.start_leg()  # a resumed leg can start with a tool
         if first:
             session.on_tool_call(str(name or ""), call_id)
         try:

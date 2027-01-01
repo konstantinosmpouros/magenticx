@@ -2,9 +2,9 @@
 
 Pinned here:
 
-* ``GET /skills/platform`` lists the four shipped document skills with the
+* ``GET /skills/platform`` lists the shipped skills: the four document skills with the
   front-matter description, the licence their LICENSE.txt carries, the repo and
-  commit ``SOURCE`` pins, a link to the folder upstream and a file count;
+  commit ``SOURCE`` pins, a link to the folder upstream and a file count, and our own with no repo, commit or link;
 * it is empty when the tier is off (setting or folder), never an error;
 * ``GET /skills/platform/{name}`` returns the full SKILL.md text, 404s an
   unknown name, refuses a malformed one, and never reads outside the folder;
@@ -57,8 +57,14 @@ async def test_lists_the_shipped_document_skills(client, internal_headers):
     response = await client.get("/skills/platform", headers=internal_headers)
     assert response.status_code == 200
     rows = response.json()
-    assert [row["name"] for row in rows] == ["docx", "pdf", "pptx", "xlsx"]
+    assert [row["name"] for row in rows] == ["docx", "pdf", "pptx", "workflows", "xlsx"]
+    ours = next(row for row in rows if row["name"] == "workflows")
+    assert ours["description"] and ours["file_count"] > 3
+    assert (ours["licence"], ours["source_label"]) == ("MIT", "mAgenticX")
+    assert (ours["source_repo"], ours["source_commit"], ours["upstream_url"]) == ("", "", None)
     for row in rows:
+        if row is ours:
+            continue
         assert row["description"]
         assert row["licence"] == "Apache-2.0"
         assert row["source_label"] == "anthropics/skills"
@@ -202,7 +208,7 @@ async def test_a_file_resolving_outside_the_skill_folder_is_never_listed(client,
 
 
 async def test_the_shipped_skills_return_their_whole_tree(client, internal_headers, listing):
-    for name in ("docx", "pdf", "pptx", "xlsx"):
+    for name in ("docx", "pdf", "pptx", "workflows", "xlsx"):
         body = (await client.get(f"/skills/platform/{name}", headers=internal_headers)).json()
         paths = [item["path"] for item in body["files"]]
         assert paths == sorted(paths) and "SKILL.md" in paths

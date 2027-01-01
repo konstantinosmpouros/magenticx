@@ -15,7 +15,7 @@ import { RowMenu } from "@/features/automations/components/automations_parts/Aut
 import { RunNowButton, ScheduleSwitch } from "@/features/automations/components/ScheduleControls";
 import { ScheduleRuns } from "@/features/automations/components/ScheduleRuns";
 import { useScheduleRuns } from "@/features/automations/hooks/useScheduleRuns";
-import { scheduleCadence, scheduleName, scheduleNextLine } from "@/features/automations/lib/rows";
+import { scheduleCadence, scheduleEnd, scheduleName, scheduleNextLine } from "@/features/automations/lib/rows";
 import { scheduleMenu } from "@/features/automations/lib/scheduleMenu";
 import { PRIMARY_BUTTON } from "@/features/automations/lib/styles";
 
@@ -88,6 +88,7 @@ export function SchedulePage({
 }) {
   const { t } = useTranslation(["automations", "common"]);
   const runs = useScheduleRuns(task);
+  const end = scheduleEnd(task);
   const name = scheduleName(task);
   return (
     <>
@@ -139,7 +140,10 @@ export function SchedulePage({
           <dl className="mt-2 rounded-[1.4rem] border border-border bg-card">
             <Detail label={t("schedule.instructions")}>{task.prompt}</Detail>
             <Detail label={t("form.agent")}>{task.agentName || t("row.agentFallback")}</Detail>
-            <Detail label={t("timing.repeats")}>{scheduleCadence(task)}</Detail>
+            <Detail label={t("timing.repeats")}>
+              {scheduleCadence(task)}
+              {end ? <span className="block text-muted-foreground">{t("schedule.ends.line", { end })}</span> : null}
+            </Detail>
             <Detail label={t("form.steps.results")}>
               {t(task.targetMode === "bound" ? "target.bound" : "target.fresh")}
             </Detail>

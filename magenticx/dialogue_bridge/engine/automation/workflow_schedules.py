@@ -79,6 +79,7 @@ from engine.account.providers.access import block_code
 from engine.automation.workflow_runs.manager import launch_or_fail
 from engine.automation.workflow_runs.starts import start_workflow_run
 from engine.automation.workflows import get_workflow
+from utils.cron import cron_gap_minutes
 
 # Optional at import, as in schema.automation.scheduled_tasks: on a bare host without
 # croniter or a tz database, cron and zone checks are skipped (the container
@@ -152,9 +153,9 @@ def desired_schedule(spec: dict[str, Any] | None) -> DesiredSchedule | None:
 
     Fail-closed: a trigger config that does not parse, or a cadence the
     bridge's own rules refuse (an invalid cron or zone), schedules nothing and
-    is logged — never a guess. The interval floor is applied as a clamp, so the
-    bridge's ``SCHEDULER_MIN_INTERVAL_SECONDS`` holds even if it is stricter
-    than the engine's.
+    is logged — never a guess. ``SCHEDULER_MIN_INTERVAL_SECONDS`` holds even if it
+    is stricter than the engine's: an interval is clamped to it, a cron rule that
+    runs more often is refused (Publish already blocks one).
     """
     node = _trigger_node(spec)
     if node is None:
@@ -184,7 +185,12 @@ def desired_schedule(spec: dict[str, Any] | None) -> DesiredSchedule | None:
     else:
         expr = (given.cron_expr or "").strip()
         timezone_value = (trigger.timezone or "").strip() or "UTC"
-        if not expr or (croniter is not None and not croniter.is_valid(expr)) or not _valid_zone(timezone_value):
+        if (
+            not expr
+            or (croniter is not None and not croniter.is_valid(expr))
+            or cron_gap_minutes(expr) * 60 < settings.scheduler.min_interval_seconds
+            or not _valid_zone(timezone_value)
+        ):
             logger.warning("workflow_schedule_rejected", "A cron trigger.schedule was refused by the bridge",
                            node_id=node_id[:64])
             return None

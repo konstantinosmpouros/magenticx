@@ -9,7 +9,15 @@ icon: calendar-clock
 
 A schedule sends an instruction to an agent at a time you choose: every morning, every Monday, or once. In the sidebar it is one row, with a small clock at the right, and it opens the latest answer.
 
-## Make one
+## Ask for one in a chat
+
+Tell any agent what should happen, and when: "every weekday at 8, find the news about solar energy and write me a brief". Or type `/schedule`. It asks for what is missing, then shows you the schedule: when it runs, its next runs, and the whole instruction. Nothing is made until you choose **Allow**, in every [approval mode](/docs/guide/approvals).
+
+A card then shows the schedule, with **Open**, **Run now** and **Pause**. In the same way you can ask what runs by itself, or ask to change, pause or delete a schedule.
+
+If you ask for fixed steps, or say the word workflow, the agent builds a [workflow](/docs/guide/workflows) instead.
+
+## Make one yourself
 
 Open **Automations**, then **Schedules**, and choose **New schedule**. You can also start from a template, or from **Schedule it** on an agent's page.
 
@@ -61,7 +69,7 @@ Times are in your time zone, which you can change. Under your choice you see the
 A schedule has its own [approval mode](/docs/guide/approvals#the-four-modes). It starts with **Ask before changes**.
 
 :::caution
-A run is stopped after 10 minutes, also when it waits for your approval. If a schedule must finish alone, give it an agent whose tools only do what you are happy to leave alone, and choose **Ask for selected tools**.
+A run that needs your approval waits for you up to 12 hours, or until the next run of the schedule. Then it stops. If a schedule must finish alone, give it an agent whose tools only do what you are happy to leave alone, and choose **Ask for selected tools**.
 :::
 
 ## See the runs
@@ -70,7 +78,7 @@ Choose the schedule in the sidebar. You are in the conversation of its latest ru
 
 Beside the conversation the side panel opens on the **Schedule** tab, if the window is wide enough. If not, open the panel with the button at the top right. The tab has:
 
-- when it runs, when it runs next, and a switch that pauses it
+- when it runs, when it runs next, when it ends if it has an end, and a switch that pauses it
 - **Run now** and **Edit**
 - **Runs**, the newest first. Choose one to open its conversation. A run that you started yourself says **By hand**. One that failed or was skipped says so, and shows why when you point at it.
 
@@ -93,6 +101,8 @@ The menu (**⋯**) of its row in the sidebar has what you need every day. **Auto
 ## Good to know
 
 - You can have up to 50 schedules, active and paused together.
+- A run may work for 10 minutes. The time it waits for you does not count.
+- A schedule can end by itself, on a day or after a number of runs. Ask for that in a chat. To take the end away, choose **Edit**, then **Remove the end**.
 - If a run is still going when the next one is due, the next one is skipped. **Run now** waits for it to end too.
 - If runs were missed, for example during maintenance, one runs to catch up, and then the normal times go on.
 - If the agent's provider is turned off, the run fails, and the list says so.

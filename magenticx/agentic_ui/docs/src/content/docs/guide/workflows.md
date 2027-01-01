@@ -26,7 +26,7 @@ You can use both: an **Agent** step puts an agent inside a workflow.
 Open **Automations**, then **Workflows**, and choose **New workflow**. You have three ways.
 
 - **Blank workflow**: an empty canvas.
-- **Build it with the agent**: say what should happen, and get a draft.
+- **Build it with the agent**: say what should happen. It builds the workflow and asks you once.
 - A template.
 
 | Template | What it does |
@@ -41,16 +41,27 @@ A template is a starting point. What only you know, such as which tool to use, i
 
 ### Build it with the agent
 
-Choose **Build it with the agent**, or **Workflow** in the **+** menu of a chat, or type **/workflow**. Describe the start, the steps and the end:
+Ask your agent for it in any chat, in your own words. Or choose **Build it with the agent**, or type **/workflow**. Say when it starts, what it does and where the result goes:
 
 ```text
 Every weekday at 8, read https://example.com/status.
 If it says that something is down, write me two lines about it.
 ```
 
-It may ask a few questions. A card shows the steps as they are added. Then it gives you a draft: choose **Review draft** to look at it on the canvas, or **Discard draft** in the menu of the card. Nothing runs until you save and publish it. A draft you do not save is deleted after 30 days.
+A card shows the steps as they are added, and which one is being tested. If you did not say what it should do or where the result goes, it asks you. While it builds, it can test single steps, to see that they bring back what it expects. If a test would send or change something, it asks you first and shows you everything it will send.
 
-You can also ask it to change a workflow you already have. It asks you before it does.
+At the end it asks you once, in every approval mode. The card says when the workflow runs, its steps, and what it sends or changes.
+
+- **Allow** saves the workflow and turns it on. There is nothing more to publish.
+- **Deny** saves nothing. Say what you want different, and it asks you again.
+
+Sometimes something is missing that only you can add, such as a key or signing in to a connector. The card says what. The workflow is then saved but does not run yet: open it, add what is missing, and choose **Publish**.
+
+To change the workflow, say so in the same chat: "make it 9 instead". For more than one workflow, ask for them together, up to three in one answer.
+
+You can also ask it to change a workflow you already have. What runs today stays as it is until you allow the change. If you changed that workflow yourself and did not publish it, the card says that your changes go live too.
+
+An agent cannot build workflows in a private chat.
 
 ## The canvas
 

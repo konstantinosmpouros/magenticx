@@ -1,23 +1,23 @@
-"""Agent commands in the bridge (plan 50 R10): ``/workflow`` and the hidden Workflow builder.
+"""Agent commands in the bridge (plan 50 R10): ``/research`` and the hidden agent behind it.
 
 The agents service's command catalog is stubbed; the start flow, the database
 and the routes are real. Pinned:
 
 * an ``agent`` command runs its one turn on the platform agent its catalog row
   names (never a hardcoded slug); the conversation keeps its own agent and the
-  user message records ``{"name": "workflow"}``; an unregistered agent is 503;
+  user message records ``{"name": "research"}``; an unregistered agent is 503;
 * a hidden agent answers only its command or a **follow-up** (a reply to one
   of its own answers); otherwise 400 like an unknown agent — also on a new
   conversation; it never appears in ``GET /v1/agents``;
-* every build counts against 10 per hour: the 11th is 429 with
-  ``Retry-After`` and writes nothing; each command has its own counter and
-  may set its own limit (``runsPerHour``: ``/research`` 5, plan 06), and a
-  follow-up (no command) is counted under its agent's command from the
-  catalog; a command needing a web search server the user lacks is a 409;
+* a hidden agent **no command names any more** (the Workflow researcher) means the
+  conversation's own agent: for a send, an edit, a retry and a queued message;
+* an agent command's start is counted against its own hourly limit
+  (``runsPerHour``: ``/research`` 5, plan 06): past it 429 with ``Retry-After``;
+  a command needing a web search server the user lacks is a 409;
 * no active provider: the usual 428 and nothing written; a slot without a
   default (D4) runs on the user's default chat model, sent as an override;
-* a builder run's context: the owner's agents (no hidden ones) and models,
-  and the draft of the answer it continues (``command_target``);
+* a hidden agent's run's context: the command it answers and the result of the
+  answer it continues (``command_target``);
 * ``POST …/save`` and ``…/discard`` are proxied as the session's user, CSRF
   guarded on the mutate bucket; a discard also drops the schedule, trigger
   and runs; 404 / 409 ``not_discardable`` come back as is.
@@ -34,6 +34,7 @@ from sqlalchemy import func, select
 import core.security.rate_limit as rate_limit
 import engine.agents.command_agents as command_agents
 import engine.agents.commands as commands_mod
+import engine.inference.composer_queue as composer_queue
 import engine.inference.start as inference_start_module
 import router.agents.catalog as agents_catalog_router
 from core.auth.session import require_csrf_protection
@@ -41,28 +42,28 @@ from core.settings import settings
 from core.database import AgentTable, ConversationTable, MessageTable, WorkflowRunTable
 from engine.agents import model_availability
 from engine.agents.command_agents import (
-    BUILDS_PER_HOUR,
-    build_limiter,
     command_agent_context,
+    command_limiter,
     is_follow_up,
+    is_retired,
 )
 from engine.inference.start import start_inference_flow
 from schema import CommandOut, InferenceStartPayload, MessageIn
 
-BUILDER_SLUG = "workflow-builder-v1"
-WORKFLOW_COMMAND = CommandOut(
-    name="workflow", kind="agent", description="Build a workflow", agent=BUILDER_SLUG, agentName="Workflow builder",
+RESEARCH_SLUG = "deep-research-v1"
+RETIRED_SLUG = "workflow-builder-v1"
+RESEARCH_COMMAND = CommandOut(
+    name="research", kind="agent", description="Research", agent=RESEARCH_SLUG, agentName="Deep research",
+    runsPerHour=5, countsOn="start",
 )
-CATALOG = [WORKFLOW_COMMAND, CommandOut(name="explain", kind="prompt", description="Explain")]
+CATALOG = [RESEARCH_COMMAND, CommandOut(name="workflow", kind="prompt", description="Build a workflow")]
 WF_ID = "wf-agent-1"
 
 
-@pytest.fixture
-async def builder(session_factory):
-    """The hidden Workflow builder as the manifest sync stores it."""
+async def _hidden_agent(session_factory, slug: str, name: str) -> AgentTable:
+    """A hidden platform agent as the manifest sync stores it."""
     async with session_factory() as session:
-        agent = AgentTable(slug=BUILDER_SLUG, name="Workflow builder", description="Builds workflows",
-                           icon="Workflow", is_active=True, hidden=True)
+        agent = AgentTable(slug=slug, name=name, description="", icon="", is_active=True, hidden=True)
         session.add(agent)
         await session.commit()
         await session.refresh(agent)
@@ -70,9 +71,27 @@ async def builder(session_factory):
 
 
 @pytest.fixture
-def wired(monkeypatch, seeded_agent, builder):
+async def researcher(session_factory):
+    return await _hidden_agent(session_factory, RESEARCH_SLUG, "Deep research")
+
+
+@pytest.fixture(params=["listed", "gone"])
+async def retired(request, session_factory, wired):
+    """The Workflow researcher after its command became an ordinary one: still listed, or no longer."""
+    agent = await _hidden_agent(session_factory, RETIRED_SLUG, "Workflow builder")
+    if request.param == "listed":
+        wired[agent.id] = agent
+    else:
+        async with session_factory() as session:
+            (await session.get(AgentTable, agent.id)).is_active = False
+            await session.commit()
+    return agent
+
+
+@pytest.fixture
+def wired(monkeypatch, seeded_agent, researcher):
     """The command catalog and the agent lookups, stubbed at the modules that read them."""
-    agents = {seeded_agent.id: seeded_agent, builder.id: builder}
+    agents = {seeded_agent.id: seeded_agent, researcher.id: researcher}
 
     async def fake_catalog(db, user_id, agent):
         return CATALOG
@@ -81,11 +100,12 @@ def wired(monkeypatch, seeded_agent, builder):
         return agents.get(agent_id)
 
     async def platform_by_slug(slug):
-        return builder if slug == BUILDER_SLUG else None
+        return researcher if slug == RESEARCH_SLUG else None
 
     monkeypatch.setattr(commands_mod, "_fetch_catalog", fake_catalog)
     monkeypatch.setattr(commands_mod, "get_agent_by_id", agent_by_id)
     monkeypatch.setattr(inference_start_module, "get_agent_by_id", agent_by_id)
+    monkeypatch.setattr(composer_queue, "get_agent_by_id", agent_by_id)
     monkeypatch.setattr(command_agents, "get_platform_agent_by_slug", platform_by_slug)
     return agents
 
@@ -105,18 +125,18 @@ async def _count(session_factory, table=MessageTable) -> int:
         return int(await db.scalar(select(func.count()).select_from(table)))
 
 
-async def _built_conversation(session_factory, user, agent, builder, *, events=None):
-    """A conversation on ``agent`` with one finished ``/workflow`` turn the builder answered."""
+async def _built_conversation(session_factory, user, agent, answerer, *, events=None, command="research"):
+    """A conversation on ``agent`` with one finished ``command`` turn ``answerer`` answered."""
     async with session_factory() as db:
-        conversation = ConversationTable(user_id=user.id, agent_id=agent.id, agent_name=agent.name, title="Build")
+        conversation = ConversationTable(user_id=user.id, agent_id=agent.id, agent_name=agent.name, title="Research")
         db.add(conversation)
         await db.flush()
-        prompt = MessageTable(conversation_id=conversation.id, sender="user", content="a daily digest",
-                              command={"name": "workflow"})
+        prompt = MessageTable(conversation_id=conversation.id, sender="user", content="EU AI Act",
+                              command={"name": command})
         db.add(prompt)
         await db.flush()
-        answer = MessageTable(conversation_id=conversation.id, sender="ai", content="Built it.",
-                              parent_message_id=prompt.id, agent_id=builder.id, agent_name=builder.name,
+        answer = MessageTable(conversation_id=conversation.id, sender="ai", content="Done.",
+                              parent_message_id=prompt.id, agent_id=answerer.id, agent_name=answerer.name,
                               streaming_status="completed", raw_events=events or [])
         db.add(answer)
         await db.flush()
@@ -136,23 +156,23 @@ async def _built_conversation(session_factory, user, agent, builder, *, events=N
 # The command
 # ---------------------------------------------------------------------------
 def test_an_agent_command_names_its_agent():
-    assert WORKFLOW_COMMAND.kind == "agent" and WORKFLOW_COMMAND.agent == BUILDER_SLUG
+    assert RESEARCH_COMMAND.kind == "agent" and RESEARCH_COMMAND.agent == RESEARCH_SLUG
     assert CommandOut.model_validate({"name": "x", "kind": "prompt", "description": "d"}).agent is None
 
 
-async def test_workflow_runs_one_turn_on_the_builder_and_keeps_the_conversation_agent(
-    wired, session_factory, seeded_user, seeded_agent, builder,
+async def test_a_command_runs_one_turn_on_its_agent_and_keeps_the_conversation_agent(
+    wired, session_factory, seeded_user, seeded_agent, researcher,
 ):
     async with session_factory() as db:
         response = await start_inference_flow(
-            db=db, user=seeded_user, payload=_new(seeded_agent.id, "a daily digest", {"name": "workflow"}),
+            db=db, user=seeded_user, payload=_new(seeded_agent.id, "EU AI Act", {"name": "research"}),
         )
     async with session_factory() as db:
         answer = await db.get(MessageTable, response.message.id)
         prompt = await db.get(MessageTable, answer.parent_message_id)
         conversation = await db.get(ConversationTable, answer.conversation_id)
-    assert answer.agent_id == builder.id
-    assert prompt.command == {"name": "workflow"}
+    assert answer.agent_id == researcher.id
+    assert prompt.command == {"name": "research"}
     assert conversation.agent_id == seeded_agent.id
 
 
@@ -166,7 +186,7 @@ async def test_an_unregistered_command_agent_is_503_and_nothing_is_stored(
     async with session_factory() as db:
         with pytest.raises(HTTPException) as refused:
             await start_inference_flow(db=db, user=seeded_user,
-                                       payload=_new(seeded_agent.id, "x", {"name": "workflow"}))
+                                       payload=_new(seeded_agent.id, "x", {"name": "research"}))
     assert refused.value.status_code == 503
     assert await _count(session_factory) == 0
 
@@ -174,45 +194,45 @@ async def test_an_unregistered_command_agent_is_503_and_nothing_is_stored(
 # ---------------------------------------------------------------------------
 # Hidden agent and follow-ups
 # ---------------------------------------------------------------------------
-async def test_a_hidden_agent_cannot_start_a_conversation(wired, session_factory, seeded_user, builder):
+async def test_a_hidden_agent_cannot_start_a_conversation(wired, session_factory, seeded_user, researcher):
     async with session_factory() as db:
         with pytest.raises(HTTPException) as refused:
-            await start_inference_flow(db=db, user=seeded_user, payload=_new(builder.id, "hello"))
+            await start_inference_flow(db=db, user=seeded_user, payload=_new(researcher.id, "hello"))
     assert refused.value.status_code == 400
     assert await _count(session_factory) == 0
 
 
-async def test_a_follow_up_to_a_builder_answer_runs_on_the_builder(
-    wired, session_factory, seeded_user, seeded_agent, builder,
+async def test_a_follow_up_to_a_hidden_agents_answer_runs_on_it(
+    wired, session_factory, seeded_user, seeded_agent, researcher,
 ):
-    conv_id, _, answer_id, _ = await _built_conversation(session_factory, seeded_user, seeded_agent, builder)
+    conv_id, _, answer_id, _ = await _built_conversation(session_factory, seeded_user, seeded_agent, researcher)
     async with session_factory() as db:
-        response = await start_inference_flow(db=db, user=seeded_user, payload=_send(builder.id, conv_id, answer_id))
+        response = await start_inference_flow(db=db, user=seeded_user, payload=_send(researcher.id, conv_id, answer_id))
     async with session_factory() as db:
         run = await db.get(MessageTable, response.message.id)
         conversation = await db.get(ConversationTable, conv_id)
         prompt = await db.get(MessageTable, run.parent_message_id)
-    assert run.agent_id == builder.id
+    assert run.agent_id == researcher.id
     assert conversation.agent_id == seeded_agent.id
     # The conversation went on with a plain turn (on another screen): the
-    # follow-up still belongs to the builder's answer, not after that turn.
+    # follow-up still belongs to the hidden agent's answer, not after that turn.
     assert prompt.parent_message_id == answer_id
 
 
-async def test_the_builder_elsewhere_in_the_tree_is_400(wired, session_factory, seeded_user, seeded_agent, builder):
-    conv_id, _, _, plain_id = await _built_conversation(session_factory, seeded_user, seeded_agent, builder)
+async def test_a_hidden_agent_elsewhere_in_the_tree_is_400(wired, session_factory, seeded_user, seeded_agent, researcher):
+    conv_id, _, _, plain_id = await _built_conversation(session_factory, seeded_user, seeded_agent, researcher)
     before = await _count(session_factory)
     async with session_factory() as db:
         with pytest.raises(HTTPException) as refused:
-            await start_inference_flow(db=db, user=seeded_user, payload=_send(builder.id, conv_id, plain_id))
+            await start_inference_flow(db=db, user=seeded_user, payload=_send(researcher.id, conv_id, plain_id))
     assert refused.value.status_code == 400
     assert await _count(session_factory) == before
 
 
-async def test_leaving_builder_mode_is_the_conversation_agent_again(
-    wired, session_factory, seeded_user, seeded_agent, builder,
+async def test_leaving_the_mode_is_the_conversation_agent_again(
+    wired, session_factory, seeded_user, seeded_agent, researcher,
 ):
-    conv_id, _, answer_id, _ = await _built_conversation(session_factory, seeded_user, seeded_agent, builder)
+    conv_id, _, answer_id, _ = await _built_conversation(session_factory, seeded_user, seeded_agent, researcher)
     async with session_factory() as db:
         response = await start_inference_flow(db=db, user=seeded_user,
                                               payload=_send(seeded_agent.id, conv_id, answer_id))
@@ -229,14 +249,14 @@ def test_is_follow_up_reads_the_replied_answer():
     assert not is_follow_up([answer, reply, stray], "s", "b")
 
 
-def test_a_follow_up_after_a_chat_only_answer_keeps_the_same_draft():
-    card = [{"type": "CUSTOM", "name": "WORKFLOW_DRAFT", "value": {"workflowId": "wf-1"}}]
+def test_a_follow_up_after_a_chat_only_answer_keeps_the_same_report():
+    card = [{"type": "CUSTOM", "name": "RESEARCH_REPORT", "value": {"documentPath": "a.md"}}]
     built = MessageTable(id="a1", sender="ai", agent_id="b", raw_events=card)
     u2 = MessageTable(id="u2", sender="user", parent_message_id="a1")
     chat = MessageTable(id="a2", sender="ai", agent_id="b", parent_message_id="u2", raw_events=[])
     u3 = MessageTable(id="u3", sender="user", parent_message_id="a2")
     messages = [built, u2, chat, u3]
-    assert command_agents._chain_result_id(messages, chat, "b") == "wf-1"
+    assert command_agents._chain_result_id(messages, chat, "b") == "a.md"
     # Another agent's answer breaks the run: no target.
     other = MessageTable(id="a2", sender="ai", agent_id="omni", parent_message_id="u2", raw_events=[])
     assert command_agents._chain_result_id([built, u2, other, u3], other, "b") is None
@@ -259,139 +279,149 @@ def test_a_turn_answers_its_own_command_or_the_one_that_started_its_answers():
     assert command_agents.chain_command_name([u1, a1, u2, other, u3], "u3", "dr") is None
 
 
-async def test_hidden_agents_are_not_in_the_agent_list(monkeypatch, session_factory, seeded_user, seeded_agent, builder):
-    monkeypatch.setattr(agents_catalog_router, "get_cached_agents", lambda: [seeded_agent, builder])
+async def test_hidden_agents_are_not_in_the_agent_list(monkeypatch, session_factory, seeded_user, seeded_agent, researcher):
+    monkeypatch.setattr(agents_catalog_router, "get_cached_agents", lambda: [seeded_agent, researcher])
     async with session_factory() as db:
         listed = await agents_catalog_router.get_available_agents(user=seeded_user, db=db)
     assert [a.id for a in listed] == [seeded_agent.id]
 
 
 # ---------------------------------------------------------------------------
-# Build limit and providers
+# A hidden agent no command names any more
 # ---------------------------------------------------------------------------
-async def test_the_eleventh_build_in_an_hour_is_429_with_retry_after(
-    wired, session_factory, seeded_user, seeded_agent,
-):
-    for _ in range(BUILDS_PER_HOUR):
-        await build_limiter.hit(seeded_user.id, command="workflow")
+async def _start(session_factory, user, payload) -> tuple[MessageTable, MessageTable]:
+    """The answer a start made, and the message it answers."""
     async with session_factory() as db:
-        with pytest.raises(HTTPException) as limited:
-            await start_inference_flow(db=db, user=seeded_user,
-                                       payload=_new(seeded_agent.id, "x", {"name": "workflow"}))
-    assert limited.value.status_code == 429
-    assert limited.value.detail["code"] == "build_rate_limited"
-    assert limited.value.detail["command"] == "workflow" and limited.value.detail["limit"] == BUILDS_PER_HOUR
-    retry_after = int(limited.value.headers["Retry-After"])
-    assert 1 <= retry_after <= 3600 and limited.value.detail["retryAfter"] == retry_after
-    assert await _count(session_factory) == 0
-
-
-async def test_the_limit_counts_per_user(seeded_user):
-    for _ in range(BUILDS_PER_HOUR):
-        await build_limiter.hit(seeded_user.id, command="workflow")
-    await build_limiter.hit("someone-else", command="workflow")
-    with pytest.raises(HTTPException) as limited:
-        await build_limiter.hit(seeded_user.id, command="workflow")
-    assert limited.value.status_code == 429
-
-
-async def test_each_command_has_its_own_counter_and_limit(seeded_user):
-    for _ in range(BUILDS_PER_HOUR):
-        await build_limiter.hit(seeded_user.id, command="workflow")
-    # Another command's counter is untouched by the workflow builds…
-    for _ in range(5):
-        await build_limiter.hit(seeded_user.id, command="research", limit=5)
-    # …and stops at its own limit.
-    with pytest.raises(HTTPException) as limited:
-        await build_limiter.hit(seeded_user.id, command="research", limit=5)
-    assert limited.value.status_code == 429
-    assert limited.value.detail["command"] == "research" and limited.value.detail["limit"] == 5
-
-
-async def test_a_follow_up_counts_under_its_agents_command(
-    wired, monkeypatch, session_factory, seeded_user, seeded_agent, builder,
-):
-    """A follow-up carries no command: its agent's command (and limit) come from the catalog."""
-    limited_command = WORKFLOW_COMMAND.model_copy(update={"runsPerHour": 2})
-
-    async def catalog(db, user_id, agent):
-        return [limited_command]
-
-    monkeypatch.setattr(commands_mod, "_fetch_catalog", catalog)
-    conv_id, _, answer_id, _ = await _built_conversation(session_factory, seeded_user, seeded_agent, builder)
-    for _ in range(2):
-        await build_limiter.hit(seeded_user.id, command="workflow", limit=2)
+        response = await start_inference_flow(db=db, user=user, payload=payload)
     async with session_factory() as db:
-        with pytest.raises(HTTPException) as limited:
-            await start_inference_flow(db=db, user=seeded_user, payload=_send(builder.id, conv_id, answer_id))
-    assert limited.value.status_code == 429
-    assert limited.value.detail["command"] == "workflow" and limited.value.detail["limit"] == 2
+        answer = await db.get(MessageTable, response.message.id)
+        return answer, await db.get(MessageTable, answer.parent_message_id)
 
 
-async def test_a_follow_up_counts_under_the_command_that_started_it(
-    wired, monkeypatch, session_factory, seeded_user, seeded_agent, builder,
+async def test_a_reply_sent_to_a_retired_agent_is_the_conversation_agents(
+    retired, session_factory, seeded_user, seeded_agent,
 ):
-    """One agent, two commands: a follow-up is counted under the one its answers came from, not the first."""
-    first = WORKFLOW_COMMAND.model_copy(update={"name": "aaa-first", "runsPerHour": 50})
-    own = WORKFLOW_COMMAND.model_copy(update={"runsPerHour": 2})
+    """The released mobile app answers the builder's card with the builder's id."""
+    conv_id, _, answer_id, plain_id = await _built_conversation(
+        session_factory, seeded_user, seeded_agent, retired, command="workflow")
+    answer, prompt = await _start(session_factory, seeded_user, _send(retired.id, conv_id, answer_id))
+    assert answer.agent_id == seeded_agent.id
+    # An ordinary message now: after the newest reply, not on a branch of its own.
+    assert prompt.parent_message_id == plain_id
 
-    async def catalog(db, user_id, agent):
-        return [first, own]
 
-    monkeypatch.setattr(commands_mod, "_fetch_catalog", catalog)
-    conv_id, _, answer_id, _ = await _built_conversation(session_factory, seeded_user, seeded_agent, builder)
-    for _ in range(2):
-        await build_limiter.hit(seeded_user.id, command="workflow", limit=2)
+@pytest.mark.parametrize("named", [True, False])
+@pytest.mark.parametrize("mode", ["edit", "retry"])
+async def test_a_retired_agents_turn_runs_again_on_the_conversation_agent(
+    retired, session_factory, seeded_user, seeded_agent, mode, named,
+):
+    conv_id, prompt_id, answer_id, _ = await _built_conversation(
+        session_factory, seeded_user, seeded_agent, retired, command="workflow")
+    message = MessageIn(sender="user", content="a weekly digest", command={"name": "workflow"})
+    answer, prompt = await _start(session_factory, seeded_user, InferenceStartPayload(
+        mode=mode, agentId=retired.id if named else None, conversationId=conv_id,
+        targetMessageId=prompt_id if mode == "edit" else answer_id,
+        message=message if mode == "edit" else None,
+    ))
+    assert answer.agent_id == seeded_agent.id
+    assert prompt.command == {"name": "workflow"}
+
+
+async def test_a_message_queued_for_a_retired_agent_is_the_conversation_agents(
+    retired, session_factory, seeded_user, seeded_agent,
+):
+    conv_id, _, _, plain_id = await _built_conversation(
+        session_factory, seeded_user, seeded_agent, retired, command="workflow")
     async with session_factory() as db:
-        with pytest.raises(HTTPException) as limited:
-            await start_inference_flow(db=db, user=seeded_user, payload=_send(builder.id, conv_id, answer_id))
-    assert limited.value.status_code == 429 and limited.value.detail["command"] == "workflow"
+        (await db.get(MessageTable, plain_id)).streaming_status = "running"
+        await db.commit()
+    payload = _send(retired.id, conv_id, plain_id).model_copy(update={"queue_if_busy": True})
+    async with session_factory() as db:
+        queued = await composer_queue.queue_if_busy(db, seeded_user, payload)
+    assert [item.agent_id for item in queued.queued_messages] == [seeded_agent.id]
 
 
+async def test_only_a_hidden_agent_without_a_command_is_retired(
+    wired, monkeypatch, session_factory, seeded_user, seeded_agent, researcher,
+):
+    async def down(db, user_id, agent):
+        raise HTTPException(status_code=503, detail="down")
+
+    async def gone(db, user_id, agent):
+        raise HTTPException(status_code=404, detail="Unknown agent.")
+
+    async with session_factory() as db:
+        assert not await is_retired(db, seeded_user.id, researcher.id, researcher)
+        assert not await is_retired(db, seeded_user.id, seeded_agent.id, seeded_agent)
+        # An unknown id, and a deactivated ordinary agent, stay the 400 they were.
+        assert not await is_retired(db, seeded_user.id, "nobody", None)
+        assert not await is_retired(db, seeded_user.id, seeded_agent.id, None)
+        monkeypatch.setattr(commands_mod, "_fetch_catalog", down)
+        assert not await is_retired(db, seeded_user.id, researcher.id, researcher)
+        # Right after a release: our row is still active, the agents service has no such agent.
+        monkeypatch.setattr(commands_mod, "_fetch_catalog", gone)
+        assert await is_retired(db, seeded_user.id, researcher.id, researcher)
+
+
+# ---------------------------------------------------------------------------
+# The hourly limit and providers
+# ---------------------------------------------------------------------------
 async def test_a_command_counted_on_start_costs_no_run_per_turn(
-    wired, monkeypatch, session_factory, seeded_user, seeded_agent, builder,
+    wired, monkeypatch, session_factory, seeded_user, seeded_agent, researcher,
 ):
     """Plan 06: a research's turns before its start (questions, a plan) are not counted; the start is."""
-    research = WORKFLOW_COMMAND.model_copy(update={"name": "research", "runsPerHour": 1, "countsOn": "start"})
+    research = RESEARCH_COMMAND.model_copy(update={"name": "research", "runsPerHour": 1, "countsOn": "start"})
 
     async def catalog(db, user_id, agent):
         return [research]
 
     monkeypatch.setattr(commands_mod, "_fetch_catalog", catalog)
-    conv_id, _, answer_id, _ = await _built_conversation(session_factory, seeded_user, seeded_agent, builder)
+    conv_id, _, answer_id, _ = await _built_conversation(session_factory, seeded_user, seeded_agent, researcher)
     # The agent counts the start: the first passes…
     async with session_factory() as db:
-        await command_agents.count_command_start(db, seeded_user.id, BUILDER_SLUG, "research")
+        await command_agents.count_command_start(db, seeded_user.id, RESEARCH_SLUG, "research")
     # …and a turn after it, past the limit of 1, is still not refused: turns are not counted.
     async with session_factory() as db:
-        await start_inference_flow(db=db, user=seeded_user, payload=_send(builder.id, conv_id, answer_id, "hey"))
+        await start_inference_flow(db=db, user=seeded_user, payload=_send(researcher.id, conv_id, answer_id, "hey"))
     # The next start is past the limit.
     async with session_factory() as db:
         with pytest.raises(HTTPException) as limited:
-            await command_agents.count_command_start(db, seeded_user.id, BUILDER_SLUG, "research")
+            await command_agents.count_command_start(db, seeded_user.id, RESEARCH_SLUG, "research")
     assert limited.value.status_code == 429 and limited.value.detail["command"] == "research"
+    assert limited.value.detail["code"] == "build_rate_limited" and limited.value.detail["limit"] == 1
+    retry_after = int(limited.value.headers["Retry-After"])
+    assert 1 <= retry_after <= 3600 and limited.value.detail["retryAfter"] == retry_after
+
+
+async def test_the_limit_counts_per_user_and_command(seeded_user):
+    await command_limiter.hit(seeded_user.id, command="research", limit=1)
+    await command_limiter.hit("someone-else", command="research", limit=1)
+    await command_limiter.hit(seeded_user.id, command="deep-research", limit=1)
+    with pytest.raises(HTTPException) as limited:
+        await command_limiter.hit(seeded_user.id, command="research", limit=1)
+    assert limited.value.status_code == 429
 
 
 async def test_only_a_start_counted_command_of_that_agent_can_be_counted(wired, monkeypatch, session_factory, seeded_user):
     async def catalog(db, user_id, agent):
-        return [WORKFLOW_COMMAND]  # counted per turn, not on start
+        return [RESEARCH_COMMAND.model_copy(update={"countsOn": "turn"})]
 
     monkeypatch.setattr(commands_mod, "_fetch_catalog", catalog)
     async with session_factory() as db:
-        for agent_slug, command in ((BUILDER_SLUG, "workflow"), ("no-such-agent", "research"), (BUILDER_SLUG, "nope")):
+        for agent_slug, command in ((RESEARCH_SLUG, "research"), ("no-such-agent", "research"), (RESEARCH_SLUG, "nope")):
             with pytest.raises(HTTPException) as refused:
                 await command_agents.count_command_start(db, seeded_user.id, agent_slug, command)
             assert refused.value.status_code == 404
 
 
 async def test_the_start_route_is_internal_only(client, wired, monkeypatch, seeded_user):
-    research = WORKFLOW_COMMAND.model_copy(update={"name": "research", "runsPerHour": 5, "countsOn": "start"})
+    research = RESEARCH_COMMAND.model_copy(update={"name": "research", "runsPerHour": 5, "countsOn": "start"})
 
     async def catalog(db, user_id, agent):
         return [research]
 
     monkeypatch.setattr(commands_mod, "_fetch_catalog", catalog)
-    body = {"user_id": seeded_user.id, "agent": BUILDER_SLUG, "command": "research"}
+    body = {"user_id": seeded_user.id, "agent": RESEARCH_SLUG, "command": "research"}
     assert (await client.post("/v1/internal/agent-commands/start", json=body)).status_code == 403
     internal = {settings.proxy.header_name: settings.proxy.internal_secret.get_secret_value()}
     response = await client.post("/v1/internal/agent-commands/start", json=body, headers=internal)
@@ -401,7 +431,7 @@ async def test_the_start_route_is_internal_only(client, wired, monkeypatch, seed
 async def test_a_command_needing_web_search_is_409_without_a_server(
     wired, monkeypatch, session_factory, seeded_user, seeded_agent,
 ):
-    research = CommandOut(name="research", kind="agent", description="Research", agent=BUILDER_SLUG,
+    research = CommandOut(name="research", kind="agent", description="Research", agent=RESEARCH_SLUG,
                           available=False, unavailableReason="Connect a web search server in Plugins to use this.",
                           unavailableCode="web_search", runsPerHour=5, pauseSeconds=1800)
 
@@ -425,14 +455,14 @@ _NO_SEARCH = "Connect a web search server in Plugins, or pick a model whose prov
 
 
 def _research_row(available: bool) -> dict:
-    return {"name": "research", "kind": "agent", "description": "Research", "agent": BUILDER_SLUG,
+    return {"name": "research", "kind": "agent", "description": "Research", "agent": RESEARCH_SLUG,
             "agentName": "Deep research", "available": available,
             "unavailableReason": None if available else _NO_SEARCH,
             "unavailableCode": None if available else "web_search", "runsPerHour": 5, "countsOn": "start"}
 
 
 @pytest.fixture
-def search_world(monkeypatch, agents_service, seeded_agent, builder, seeded_user):
+def search_world(monkeypatch, agents_service, seeded_agent, researcher, seeded_user):
     """The catalog as the agents service answers it, the user's MCP servers and the research model."""
     state = {"mcp": False, "main": "openai:gpt-x", "inactive": False, "lookups": 0}
 
@@ -446,7 +476,7 @@ def search_world(monkeypatch, agents_service, seeded_agent, builder, seeded_user
         return state["mcp"]
 
     async def platform_by_slug(slug):
-        return builder if slug == BUILDER_SLUG else None
+        return researcher if slug == RESEARCH_SLUG else None
 
     async def run_models(db, user_id, agent, **kwargs):
         state["lookups"] += 1
@@ -512,20 +542,20 @@ def test_a_research_answer_names_its_report_as_the_follow_up_target():
 
 def _slots(agents_service, user_id, slug, *slots):
     agents_service.on("GET", f"/agents/{user_id}/{slug}/model-slots", httpx.Response(200, json=[
-        {"slot": slot, "label": "Workflow builder", "default_spec": spec} for slot, spec in slots
+        {"slot": slot, "label": "Deep research", "default_spec": spec} for slot, spec in slots
     ]))
 
 
 async def test_no_active_provider_is_428_and_no_row(
-    providers_on, agents_service, wired, session_factory, seeded_user, seeded_agent, builder,
+    providers_on, agents_service, wired, session_factory, seeded_user, seeded_agent, researcher,
 ):
-    conv_id, _, answer_id, _ = await _built_conversation(session_factory, seeded_user, seeded_agent, builder)
-    _slots(agents_service, seeded_user.id, BUILDER_SLUG, ("main", ""))
+    conv_id, _, answer_id, _ = await _built_conversation(session_factory, seeded_user, seeded_agent, researcher)
+    _slots(agents_service, seeded_user.id, RESEARCH_SLUG, ("main", ""))
     agents_service.on("GET", "/catalog/models", httpx.Response(200, json=[]))
     before = await _count(session_factory)
     async with session_factory() as db:
         with pytest.raises(HTTPException) as blocked:
-            await start_inference_flow(db=db, user=seeded_user, payload=_send(builder.id, conv_id, answer_id))
+            await start_inference_flow(db=db, user=seeded_user, payload=_send(researcher.id, conv_id, answer_id))
     assert blocked.value.status_code == 428
     assert blocked.value.detail["code"] == "provider_key_missing"
     assert await _count(session_factory) == before
@@ -533,16 +563,16 @@ async def test_no_active_provider_is_428_and_no_row(
 
 
 async def test_a_slot_without_a_default_runs_on_the_default_chat_model(
-    providers_on, agents_service, session_factory, seeded_user, builder,
+    providers_on, agents_service, session_factory, seeded_user, researcher,
 ):
     await providers_on(seeded_user.id, "openai", models=["gpt-6"])
     agents_service.on("GET", "/catalog/models", httpx.Response(200, json=[
         {"spec": "openai:gpt-6", "provider": "openai", "model": "gpt-6", "name": "GPT-6", "tool_calling": True,
          "offered": True, "release_date": "2026-08-01"},
     ]))
-    _slots(agents_service, seeded_user.id, BUILDER_SLUG, ("main", ""))
+    _slots(agents_service, seeded_user.id, RESEARCH_SLUG, ("main", ""))
     async with session_factory() as db:
-        models = await model_availability.resolve_run_models(db, seeded_user.id, builder)
+        models = await model_availability.resolve_run_models(db, seeded_user.id, researcher)
     assert models.overrides == {"main": "openai:gpt-6"}
     assert models.providers == ("openai",)
 
@@ -550,89 +580,59 @@ async def test_a_slot_without_a_default_runs_on_the_default_chat_model(
 # ---------------------------------------------------------------------------
 # The run's context
 # ---------------------------------------------------------------------------
-async def test_a_builder_run_gets_the_owner_catalog_and_the_draft_it_continues(
-    monkeypatch, session_factory, seeded_user, seeded_agent, builder,
+async def test_a_hidden_agents_run_names_its_command_and_the_report_it_continues(
+    session_factory, seeded_user, seeded_agent, researcher,
 ):
-    events = [{"type": "CUSTOM", "name": "WORKFLOW_BUILD", "value": {"buildId": "r1", "workflowId": "wf-old"}},
+    events = [{"type": "CUSTOM", "name": "RESEARCH_PROGRESS", "value": {"documentPath": "old.md"}},
               {"type": "TEXT_MESSAGE_CONTENT", "delta": "x"},
-              {"type": "CUSTOM", "name": "WORKFLOW_DRAFT", "value": {"buildId": "r1", "workflowId": WF_ID}}]
+              {"type": "CUSTOM", "name": "RESEARCH_REPORT", "value": {"documentPath": "new.md"}}]
     conv_id, _, answer_id, plain_id = await _built_conversation(
-        session_factory, seeded_user, seeded_agent, builder, events=events,
+        session_factory, seeded_user, seeded_agent, researcher, events=events,
     )
-    monkeypatch.setattr(command_agents, "get_cached_agents", lambda: [seeded_agent, builder])
-
-    async def choices(db, user_id):
-        return [{"id": "openai:gpt-6", "label": "GPT-6", "provider": "openai", "default": False},
-                {"id": "anthropic:claude", "label": "Claude", "provider": "anthropic", "default": True}]
-
-    monkeypatch.setattr(model_availability, "builder_model_choices", choices)
     async with session_factory() as db:
         messages = list((await db.execute(
             select(MessageTable).where(MessageTable.conversation_id == conv_id))).scalars())
-        reply = MessageTable(id="reply-1", conversation_id=conv_id, sender="user", parent_message_id=answer_id)
-        context = await command_agent_context(db, seeded_user.id, builder, messages=[*messages, reply],
-                                              user_message_id="reply-1")
-        fresh = await command_agent_context(db, seeded_user.id, builder, messages=messages,
-                                            user_message_id=plain_id)
-        plain = await command_agent_context(db, seeded_user.id, seeded_agent, messages=messages,
-                                            user_message_id="reply-1")
-    assert context["command_target"] == {"result_id": WF_ID}
+    reply = MessageTable(id="reply-1", conversation_id=conv_id, sender="user", parent_message_id=answer_id)
+    # /research again, under the conversation agent's answer (not a reply to the report).
+    again = MessageTable(id="again-1", conversation_id=conv_id, sender="user", parent_message_id=plain_id,
+                         command={"name": "research"})
+    messages = [*messages, reply, again]
+
+    def context(agent, message_id):
+        return command_agent_context(agent, messages=messages, user_message_id=message_id)
+
     # The follow-up answers the command that started its answers (Deep Research's mode rides on it).
-    assert context["agent_command"] == "workflow"
-    assert [a["id"] for a in context["owner_catalog"]["agents"]] == [seeded_agent.id]
-    # The default leads, so the list's cap can never drop it.
-    assert context["owner_catalog"]["models"] == [
-        {"spec": "anthropic:claude", "name": "Claude", "provider": "anthropic", "default": True},
-        {"spec": "openai:gpt-6", "name": "GPT-6", "provider": "openai", "default": False},
-    ]
-    assert "command_target" not in fresh
-    assert plain == {}
+    assert context(researcher, "reply-1") == {"agent_command": "research", "command_target": {"result_id": "new.md"}}
+    assert context(researcher, "again-1") == {
+        "agent_command": "research", "command_target": {"result_id": "new.md", "via": "latest"},
+    }
+    assert context(researcher, plain_id) == {}
+    assert context(seeded_agent, "reply-1") == {}
 
 
-async def test_a_bare_workflow_turn_continues_the_builders_newest_draft(
-    monkeypatch, session_factory, seeded_user, seeded_agent, builder,
-):
-    events = [{"type": "CUSTOM", "name": "WORKFLOW_DRAFT", "value": {"buildId": "r1", "workflowId": WF_ID}}]
-    conv_id, _, _, plain_id = await _built_conversation(
-        session_factory, seeded_user, seeded_agent, builder, events=events,
-    )
-    monkeypatch.setattr(command_agents, "get_cached_agents", lambda: [seeded_agent, builder])
+def test_the_newest_result_is_this_branchs_only():
+    def card(path):
+        return [{"type": "CUSTOM", "name": "RESEARCH_REPORT", "value": {"documentPath": path}}]
 
-    async def choices(db, user_id):
-        return []
-
-    monkeypatch.setattr(model_availability, "builder_model_choices", choices)
-    async with session_factory() as db:
-        messages = list((await db.execute(
-            select(MessageTable).where(MessageTable.conversation_id == conv_id))).scalars())
-        # /workflow again, under the conversation agent's answer (not a reply to the builder).
-        again = MessageTable(id="again-1", conversation_id=conv_id, sender="user", parent_message_id=plain_id,
-                             command={"name": "workflow"})
-        context = await command_agent_context(db, seeded_user.id, builder, messages=[*messages, again],
-                                              user_message_id="again-1")
-    # Marked: the agents service continues it only while it is still an unsaved draft.
-    assert context["command_target"] == {"result_id": WF_ID, "via": "latest"}
-
-
-def test_the_latest_result_is_the_newest_on_this_branch_only():
-    def card(workflow_id):
-        return [{"type": "CUSTOM", "name": "WORKFLOW_DRAFT", "value": {"workflowId": workflow_id}}]
+    def newest(message_id, agent_id="b"):
+        return command_agents.newest_on_branch(messages, message_id, command_agents.RESULT_EVENTS, agent_id=agent_id)
 
     u1 = MessageTable(id="u1", sender="user")
-    a1 = MessageTable(id="a1", sender="ai", agent_id="b", parent_message_id="u1", raw_events=card("wf-old"))
+    a1 = MessageTable(id="a1", sender="ai", agent_id="b", parent_message_id="u1", raw_events=card("old"))
     u2 = MessageTable(id="u2", sender="user", parent_message_id="a1")
-    a2 = MessageTable(id="a2", sender="ai", agent_id="b", parent_message_id="u2", raw_events=card("wf-new"))
+    a2 = MessageTable(id="a2", sender="ai", agent_id="b", parent_message_id="u2", raw_events=card("new"))
     u3 = MessageTable(id="u3", sender="user", parent_message_id="a2")
     a3 = MessageTable(id="a3", sender="ai", agent_id="omni", parent_message_id="u3", raw_events=[])
     u4 = MessageTable(id="u4", sender="user", parent_message_id="a3")
-    # A sibling branch (another edit of u2) built something else: never this branch's target.
-    a2b = MessageTable(id="a2b", sender="ai", agent_id="b", parent_message_id="u2", raw_events=card("wf-sibling"))
+    # A sibling branch (another edit of u2) made something else: never this branch's target.
+    a2b = MessageTable(id="a2b", sender="ai", agent_id="b", parent_message_id="u2", raw_events=card("sibling"))
     messages = [u1, a1, u2, a2, u3, a3, u4, a2b]
-    assert command_agents._latest_result_id(messages, "u4", "b") == "wf-new"
-    assert command_agents._latest_result_id(messages, "u2", "b") == "wf-old"
-    assert command_agents._latest_result_id(messages, "u1", "b") is None  # no builder answer above
-    assert command_agents._latest_result_id(messages, "u4", "other") is None
-    assert command_agents._latest_result_id(messages, "a3", "b") is None  # only a user turn has a target
+    assert newest("u4") == "new"
+    assert newest("u4", agent_id=None) == "new"  # whoever made it
+    assert newest("u2") == "old"
+    assert newest("u1") is None  # no answer above
+    assert newest("u4", "other") is None
+    assert newest("a3") is None  # only a user turn has a target
 
 
 # ---------------------------------------------------------------------------

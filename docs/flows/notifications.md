@@ -56,7 +56,7 @@ After sign-in, on every start and when Google changes it, the app sends its FCM 
 | A chat's answer ended, well or badly | `answer` | `_mark_run_*` in `engine/inference/runs/finish.py`, and the restart cleanup |
 | A run stopped for an approval or a question | `needs_you` | `engine/inference/runs/manager.py`, once per pause |
 | A background task stopped for one | `needs_you` | `apply_status_entry` in `engine/inference/tasks/tasks.py` |
-| A schedule's run, by the clock or "Run now", ended or stopped for one | `answer`, `needs_you` | The same two as a chat; a run given up after 10 minutes by `reap_timed_out_fires` |
+| A schedule's run, by the clock or "Run now", ended or stopped for one | `answer`, `needs_you` | The same two as a chat; a run given up by `reap_timed_out_fires` (10 minutes of work, or 12 hours of waiting for its user) |
 | A schedule's time came and no run could start (its agent is gone, a provider is off) | `answer`, failed, about the schedule and no chat | `notify_schedule_not_started`, from `_record_not_started` in `engine/automation/scheduled_tasks.py`, once for each such run |
 | A workflow's run ended, well or badly | `automation` | `_set_status` in `engine/automation/workflow_runs/transitions.py`, and the restart cleanup in `watchdog.py` |
 | A workflow's run stopped for an approval | `needs_you` | `_set_status` |

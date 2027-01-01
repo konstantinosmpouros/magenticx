@@ -36,6 +36,12 @@ import {
   START_CONVERSATION_TOOL,
 } from "@/features/chat/lib/conversationTools";
 import {
+  CREATE_SCHEDULE_TOOL,
+  DELETE_SCHEDULE_TOOL,
+  LIST_SCHEDULES_TOOL,
+  UPDATE_SCHEDULE_TOOL,
+} from "@/features/chat/lib/scheduleTools";
+import {
   asToolArgs,
   isCommentTool,
   LIST_COMMENTS_TOOL,
@@ -52,6 +58,7 @@ import {
   SuggestionReviewResultView,
 } from "./CommentToolViews";
 import { ConversationChangeView, ConversationListView } from "./tool_views/ConversationToolViews";
+import { ScheduleAskedView, ScheduleDeleteView, ScheduleListView } from "./tool_views/ScheduleToolViews";
 import { ResultImageTiles } from "./ResultImageTiles";
 import { SourceCards } from "./SourceCards";
 import { DiffView, GrepView, ListView, StreamingWrite, WriteView } from "./tool_views/FileToolViews";
@@ -248,6 +255,17 @@ export function ToolStepBody({ tool, args: rawArgs, liveArgs, isMcp, hasMeta }: 
       break;
     case LIST_CONVERSATIONS_TOOL:
       body = failed ? null : <ConversationListView tool={tool} />;
+      break;
+    // One that went through is a card of the conversation; here, waiting, refused or failed.
+    case CREATE_SCHEDULE_TOOL:
+    case UPDATE_SCHEDULE_TOOL:
+      body = a ? <ScheduleAskedView tool={tool} args={a} /> : null;
+      break;
+    case DELETE_SCHEDULE_TOOL:
+      body = a ? <ScheduleDeleteView tool={tool} args={a} /> : null;
+      break;
+    case LIST_SCHEDULES_TOOL:
+      body = failed ? null : <ScheduleListView tool={tool} />;
       break;
     // What the phone shows. Its result is the agent's; the row says when nothing was sent.
     case NOTIFY_USER_TOOL:

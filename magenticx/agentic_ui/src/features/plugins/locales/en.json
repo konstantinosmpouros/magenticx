@@ -509,6 +509,10 @@
       "name": "Presentations",
       "line": "create and edit .pptx"
     },
+    "workflows": {
+      "name": "Workflows",
+      "line": "design, build and test workflows"
+    },
     "xlsx": {
       "name": "Spreadsheets",
       "line": "create and edit .xlsx"

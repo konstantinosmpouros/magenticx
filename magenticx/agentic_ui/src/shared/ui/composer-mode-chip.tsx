@@ -1,6 +1,6 @@
 /**
  * The composer's agent-mode chip (plan 50 §3.8, the shared pattern for
- * agent-kind commands: `/workflow` now, `/research` and `/plan` later), as in
+ * agent-kind commands: `/research` and `/deep-research`), as in
  * ChatGPT's Deep Research: right of the "+", the answering agent's icon and
  * name with a small ✕. While it shows, the next message goes to that agent;
  * the ✕ leaves the mode. Built here because no ready-made component is a

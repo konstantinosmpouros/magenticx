@@ -469,9 +469,10 @@ Scheduled tasks and workflow schedules, fired by one loop in the bridge. See [sc
 | `SCHEDULER_ENABLED` | `true` | `false`: the bridge serves traffic but fires nothing. |
 | `SCHEDULER_POLL_INTERVAL_SECONDS` | `30` | The loop's tick. |
 | `SCHEDULER_CLAIM_BATCH_SIZE` | `10` | Due schedules one tick claims and fires. |
-| `SCHEDULER_RUN_TIMEOUT_SECONDS` | `600` | A fired run past this is cancelled and its fire marked failed. |
+| `SCHEDULER_RUN_TIMEOUT_SECONDS` | `600` | A schedule's run that worked longer than this is cancelled and its fire marked failed. Time spent waiting for its user does not count. |
+| `SCHEDULER_WAIT_TIMEOUT_SECONDS` | `43200` (≥ 60) | How long such a run may wait for its user's answer; it ends earlier when the schedule's next run is due. |
 | `SCHEDULER_MAX_TASKS_PER_USER` | `50` | Scheduled tasks one user may have. |
-| `SCHEDULER_MIN_INTERVAL_SECONDS` | `300` | Shortest recurring cadence. |
+| `SCHEDULER_MIN_INTERVAL_SECONDS` | `300` | Shortest recurring cadence, interval or cron. |
 | `SCHEDULER_MISSED_GRACE_SECONDS` | `300` (30–86400) | How late a workflow schedule with `missed: skip` may still fire a slot. |
 | `SCHEDULER_FIRE_CLAIM_TIMEOUT_SECONDS` | `120` (≥ 30) | A claim not started after this is fired again by the sweeper. |
 | `SCHEDULER_FIRE_MAX_ATTEMPTS` | `3` (1–10) | Attempts a claim gets, the first included, before it is `abandoned`. |
@@ -700,7 +701,7 @@ Every sub-agent runs as a background task ([async-subagents](../flows/async-suba
 | Env var | Default | What it does |
 | --- | --- | --- |
 | `MAGENTICX_GLOBAL_ROOT` | `/var/magenticx/global` | The global plane on the `magenticx_data` volume: platform agent folders (`agents/<slug>/`, scanned at boot; none ship in the image any more) and the skills catalogue (build-time content). |
-| `PLATFORM_SKILLS_ENABLED` | `true` | The platform skills tier (plan 44): Anthropic's document skills (docx, xlsx, pptx, pdf), mounted read-only at `/platform_skills/` in every deep agent. `false` drops the mount, and the next remote sync re-admits the catalogue copies it had refused. |
+| `PLATFORM_SKILLS_ENABLED` | `true` | The platform skills tier (plan 44): Anthropic's document skills (docx, xlsx, pptx, pdf) and our own `workflows`, mounted read-only at `/platform_skills/` in every deep agent. `false` drops the mount, and the next remote sync re-admits the catalogue copies it had refused. |
 | `PLATFORM_SKILLS_ROOT` | `harness/skill_registry/platform_skills` (in the image) | Where the platform skills are read from. Tests point it elsewhere; leave it in deployments. |
 | `CONVERSATION_FILE_MAX_BYTES` | `104857600` (100 MB) | Largest single conversation file (plan 36). A technical safety limit — one file is held in memory to encrypt and write it — not a quota: there is none, and no TTL. An over-cap `write_file`/`edit_file` returns an error the model can act on. |
 | `CONVERSATION_INPUT_CACHE_BYTES` | `134217728` (128 MB) | Process-wide cache of upload bytes read from the bridge for `/conversation/input/`, keyed by content hash. `0` disables it. |

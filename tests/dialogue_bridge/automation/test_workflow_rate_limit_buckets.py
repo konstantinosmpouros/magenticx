@@ -10,9 +10,7 @@ another bucket — or a new route added with no limiter — fails here:
 * read (60/min): lists, one workflow / version / snapshot / run, pins, the
   live event stream;
 * run (6/min): live and test runs and resume — and a test run also hits the
-  5-active-runs-per-user cap before anything goes upstream;
-* ``/workflow`` in chat: 10 builds per user per hour (``BuildLimiter``; its
-  429 path is exercised in ``tests/dialogue_bridge/agents/test_command_agents.py``).
+  5-active-runs-per-user cap before anything goes upstream.
 
 The table is exhaustive on purpose: a new ``/v1/workflows`` or
 ``/v1/workflow-runs`` route must be added here with its bucket.
@@ -25,7 +23,6 @@ from datetime import UTC, datetime
 import pytest
 
 import core.security.rate_limit as rate_limit
-import engine.agents.command_agents as command_agents
 from core.auth.session import require_csrf_protection
 from core.database import WorkflowRunTable
 from core.settings import settings
@@ -132,10 +129,8 @@ def test_bucket_numbers_match_the_plan(limiter, name, limit, window):
     )
 
 
-def test_run_caps_and_build_limit_match_the_plan():
+def test_run_cap_matches_the_plan():
     assert type(settings.workflows).model_fields["max_active_runs_per_user"].default == 5
-    assert command_agents.BUILDS_PER_HOUR == 10
-    assert command_agents._WINDOW_SECONDS == 3600
 
 
 async def test_a_test_run_past_five_active_runs_is_429_before_any_upstream_call(

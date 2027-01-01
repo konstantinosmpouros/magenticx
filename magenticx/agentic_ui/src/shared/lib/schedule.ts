@@ -265,6 +265,18 @@ export function humanizeCron(expr: string): string | null {
   return i18n.t("common:schedule.daysAt", { days, times: joinWords(times) });
 }
 
+/**
+ * Whether an expression runs more often than a schedule may. The server has the
+ * last word; one that cannot be read here is left to it.
+ */
+export function cronTooOften(expr: string): boolean {
+  const f = parseCron(expr);
+  if (!f) return false;
+  const gaps = f.minutes.slice(1).map((minute, i) => minute - f.minutes[i]!);
+  if (f.hours.some((hour) => f.hours.includes(hour + 1))) gaps.push(60 - f.minutes.at(-1)! + f.minutes[0]!);
+  return gaps.some((gap) => gap * 60 < MIN_SCHEDULE_INTERVAL_SECONDS);
+}
+
 // ------------------------------------------------------------- cron builder
 
 /** Read a stored expression back into the calendar builder, or "custom" when it doesn't fit one. */

@@ -47,10 +47,9 @@ def when_in_words(kind: str, spec: dict[str, Any] | None, timezone: str | None) 
     spec = spec or {}
     if kind == "interval":
         return f"every {timedelta(seconds=int(spec.get('interval_seconds') or 0))} (h:mm:ss)"
-    zone = f" ({timezone})" if timezone else ""
     if kind == "cron":
-        return f"cron {spec.get('cron_expr')}{zone}"
-    return f"once, {spec.get('run_at')}{zone}"
+        return f"cron {spec.get('cron_expr')}" + (f" ({timezone})" if timezone else "")
+    return f"once, {spec.get('run_at')} UTC"  # a moment is stored in UTC, whatever the zone
 
 
 def connector_state(server: McpServerOut) -> SetupConnectorState:
@@ -104,7 +103,7 @@ async def _schedules(db: AsyncSession, user_id: str) -> list[SetupScheduleOut]:
     ]
 
 
-async def _workflows(db: AsyncSession, user_id: str) -> list[SetupWorkflowOut] | None:
+async def workflows_for_agent(db: AsyncSession, user_id: str) -> list[SetupWorkflowOut] | None:
     """The user's workflows; None when the agents service did not give them (the rest is still worth having)."""
     try:
         found = await list_workflows(user_id)
@@ -139,5 +138,5 @@ async def setup_for_agent(db: AsyncSession, user_id: str) -> UserSetupOut:
             if states.get(info.id, "not_configured") != "not_configured"
         ],
         # Last: the one part that is asked of another service.
-        workflows=await _workflows(db, user_id),
+        workflows=await workflows_for_agent(db, user_id),
     )

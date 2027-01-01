@@ -1,12 +1,26 @@
 """Internal (agents → bridge) shapes for a conversation: its uploads (plan 36),
 the message the user sent while a run works (steering, SSE plan phase 5), and
-what an agent does with its user's conversations (plan 57) and tells their phones."""
+what an agent does with its user's conversations (plan 57), tells their phones and
+may use in a workflow it builds."""
 from datetime import date
-from typing import Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from core.settings import settings
+from schema.automation.workflows import (
+    STEP_ID_PATTERN,
+    WorkflowRunStart,
+    WorkflowValidationIssue,
+    WorkflowWrite,
+    json_size,
+)
 from schema.base import UTCDateTime
+
+#: An id that reaches an upstream URL: a conservative alphabet.
+WORKFLOW_ID_PATTERN = r"^[A-Za-z0-9_-]{1,128}$"
+#: Most earlier tests whose outputs may feed a step's test.
+MAX_UPSTREAM_TESTS = 20
 
 
 class InputFileOut(BaseModel):
@@ -50,6 +64,83 @@ class AgentCallIn(BaseModel):
     user_id: str = Field(min_length=1, max_length=128)
     #: The answer being written (the bridge's run id), from the run context.
     run_id: str = Field(min_length=1, max_length=128)
+
+
+class WorkflowAgentOption(BaseModel):
+    """An agent a workflow's step may run."""
+    id: str
+    name: str
+    description: str
+    kind: Literal["platform", "custom"]
+
+
+class WorkflowModelOption(BaseModel):
+    """A model a workflow's step may use; ``default`` is the user's own."""
+    spec: str
+    name: str
+    provider: str
+    default: bool
+
+
+class WorkflowOptionsOut(BaseModel):
+    """What the steps of a workflow the agent builds may use, of its user's."""
+    agents: list[WorkflowAgentOption]
+    models: list[WorkflowModelOption]
+
+
+class WorkflowCheckIn(WorkflowWrite, AgentCallIn):
+    """A workflow an agent built, as it would go live, before its user is asked."""
+    workflow_id: str = Field(pattern=WORKFLOW_ID_PATTERN)
+
+
+class WorkflowCheckOut(BaseModel):
+    """What stands in the way of the workflow: an error issue is the agent's to fix
+    before it asks, ``needs`` (one sentence each) only the user can give."""
+    issues: list[WorkflowValidationIssue]
+    needs: list[str]
+
+
+class WorkflowStepTestIn(WorkflowCheckIn, WorkflowRunStart):
+    """One step of a workflow an agent is building, to run on its own; ``inputs`` are the workflow's."""
+    step_id: str = Field(pattern=STEP_ID_PATTERN)
+    #: Example outputs of earlier steps, by id.
+    samples: dict[str, Any] = Field(default_factory=dict)
+    #: This build's earlier tests, newest first: where the other steps' outputs are read.
+    upstream_run_ids: list[Annotated[str, Field(pattern=WORKFLOW_ID_PATTERN)]] = Field(
+        default_factory=list, max_length=MAX_UPSTREAM_TESTS
+    )
+
+    @field_validator("samples", mode="after")
+    @classmethod
+    def _bound_samples(cls, value: dict[str, Any]) -> dict[str, Any]:
+        if json_size(value) > settings.workflows.max_input_bytes:
+            raise ValueError("The example outputs are too large.")
+        return value
+
+
+class WorkflowStepTestOut(BaseModel):
+    """What the step gave, or why it failed. ``output`` is as the run's history keeps it."""
+    status: Literal["passed", "failed"]
+    output: Any = None
+    error: str | None = None
+    durationMs: int | None = None
+    runId: str
+    threadId: str
+
+
+class WorkflowPublishIn(AgentCallIn):
+    """The workflow its user approved, at the revision of its draft."""
+    workflow_id: str = Field(pattern=WORKFLOW_ID_PATTERN)
+    draft_rev: int = Field(ge=0)
+
+
+class WorkflowPublishOut(BaseModel):
+    """What the approval did. ``live`` false: saved, and waiting for ``needs``;
+    ``liveVersionNo`` is then the version that runs meanwhile, if there is one."""
+    live: bool
+    liveVersionNo: int | None
+    nextRuns: list[UTCDateTime]
+    needs: list[str]
 
 
 class StartConversationIn(AgentCallIn):

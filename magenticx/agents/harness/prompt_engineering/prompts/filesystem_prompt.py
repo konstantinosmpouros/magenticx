@@ -41,9 +41,9 @@ _DEFAULT_SKILLS = """\
 - `/default_skills/` — the skills you ship with. **Read-only.**"""
 
 _PLATFORM_SKILLS = """\
-- `/platform_skills/` — built-in skills for Word, Excel, PowerPoint and PDF
-  files. **Read-only.** The sandbox has the same files at the same path, so run
-  their scripts as `/platform_skills/<skill>/scripts/…`."""
+- `/platform_skills/` — built-in skills: Word, Excel, PowerPoint, PDF,
+  workflows. **Read-only.** The sandbox has their scripts at the same path: run
+  them as `/platform_skills/<skill>/scripts/…`."""
 
 _SKILLS = """\
 - `/skills/` — skills the user enabled for you. **Read-only.**"""

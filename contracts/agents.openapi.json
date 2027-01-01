@@ -5374,7 +5374,7 @@
     "/workflows/{owner_user_id}": {
       "get": {
         "summary": "List Owner Workflows",
-        "description": "One page of the owner's workflows, most recently changed first: drafts\nincluded (an unsaved agent draft too), each with ``unpublished_changes``.",
+        "description": "One page of the owner's workflows, most recently changed first: drafts\nincluded, but for what an agent is still building, each with ``unpublished_changes``.",
         "operationId": "list_owner_workflows_workflows__owner_user_id__get",
         "parameters": [
           {
@@ -6129,7 +6129,7 @@
     "/workflows/{owner_user_id}/{workflow_id}/test-snapshots": {
       "post": {
         "summary": "Create Owner Test Snapshot",
-        "description": "Copy the current draft into an immutable snapshot a test run executes.\n\n422 ``{code: \"draft_invalid\", message, errors}`` when the draft does not\nvalidate; the workflow's snapshots older than 14 days that ``keep_ids``\ndoes not name are pruned.",
+        "description": "Copy the current draft (or the given ``spec``) into an immutable snapshot a test run executes.\n\n422 ``{code: \"draft_invalid\", message, errors}`` when the draft does not\nvalidate; the workflow's snapshots older than 14 days that ``keep_ids``\ndoes not name are pruned.",
         "operationId": "create_owner_test_snapshot_workflows__owner_user_id___workflow_id__test_snapshots_post",
         "parameters": [
           {
@@ -11532,7 +11532,7 @@
           "spec"
         ],
         "title": "WorkflowCreate",
-        "description": "``POST /workflows/{owner}``: a new workflow's first draft.\n\n``origin`` says where it came from — the Blank start or a template. The\nbuilder agent's drafts (``agent``) are created in process, never here."
+        "description": "``POST /workflows/{owner}``: a new workflow's first draft.\n\n``origin`` says where it came from — the Blank start or a template. The\ndrafts agents build (``agent``) are created in process, never here."
       },
       "WorkflowDetail": {
         "properties": {
@@ -12073,6 +12073,21 @@
             "type": "array",
             "maxItems": 20,
             "title": "Upstream Thread Ids"
+          },
+          "samples": {
+            "anyOf": [
+              {
+                "patternProperties": {
+                  "^[A-Za-z][A-Za-z0-9_-]{0,63}$": {}
+                },
+                "type": "object",
+                "maxProperties": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Samples"
           }
         },
         "additionalProperties": false,
@@ -12084,7 +12099,7 @@
           "workflow_id"
         ],
         "title": "WorkflowRunRequest",
-        "description": "``POST /workflows/runs/stream`` — start a run, or resume a paused one.\n\n``version_no`` ``None`` runs the **live** version (409 when the workflow\nwas never published: a draft never runs). A resume names the same\n``thread_id`` as the paused run; its ``inputs`` are ignored.\n``trigger_kind`` / ``fired_at`` say how and when the run was started (a\nbridge scheduler fire is ``schedule``; another workflow's finished run is\n``workflow``, with that run as ``trigger_source``); the trigger node\nreports them. ``agent_steps`` is the bridge's resolution of the spec's\n``agent`` steps for this owner (sent on every leg, a resume included).\n\nA **test run** (``mode=\"test\"``, plan 50 §3.4) runs the draft snapshot\n``snapshot_id`` instead of a version, with the workflow's pinned outputs,\nand never saves kept variables. Test runs only:\n\n* ``start_at`` / ``stop_at`` — enter the graph at a step / end after one\n  (Execute step: both the same step);\n* ``fork_from_thread_id`` + exactly one of ``fork_from_version_no`` /\n  ``fork_from_snapshot_id`` (the spec that run ran) — Run from here: fork\n  that finished run at the checkpoint before ``start_at`` (required);\n* ``upstream_thread_ids`` — finished runs of the workflow, newest first,\n  whose outputs feed a run entered at ``start_at`` without a fork.\n\nA resume of a test run sends ``mode``, ``snapshot_id``, ``start_at`` and\n``stop_at`` again (the same graph must be compiled); the rest is ignored."
+        "description": "``POST /workflows/runs/stream`` — start a run, or resume a paused one.\n\n``version_no`` ``None`` runs the **live** version (409 when the workflow\nwas never published: a draft never runs). A resume names the same\n``thread_id`` as the paused run; its ``inputs`` are ignored.\n``trigger_kind`` / ``fired_at`` say how and when the run was started (a\nbridge scheduler fire is ``schedule``; another workflow's finished run is\n``workflow``, with that run as ``trigger_source``); the trigger node\nreports them. ``agent_steps`` is the bridge's resolution of the spec's\n``agent`` steps for this owner (sent on every leg, a resume included).\n\nA **test run** (``mode=\"test\"``, plan 50 §3.4) runs the draft snapshot\n``snapshot_id`` instead of a version, with the workflow's pinned outputs,\nand never saves kept variables. Test runs only:\n\n* ``start_at`` / ``stop_at`` — enter the graph at a step / end after one\n  (Execute step: both the same step);\n* ``fork_from_thread_id`` + exactly one of ``fork_from_version_no`` /\n  ``fork_from_snapshot_id`` (the spec that run ran) — Run from here: fork\n  that finished run at the checkpoint before ``start_at`` (required);\n* ``upstream_thread_ids`` — finished runs of the workflow, newest first,\n  whose outputs feed a run entered at ``start_at`` without a fork;\n* ``samples`` — example outputs for steps before ``start_at``, which count\n  before any pin or run. Given at all (empty too), the run is the test of an\n  agent's step: a pin of ``start_at`` itself is left out, so that it runs.\n\nA resume of a test run sends ``mode``, ``snapshot_id``, ``start_at`` and\n``stop_at`` again (the same graph must be compiled); the rest is ignored."
       },
       "WorkflowSummary": {
         "properties": {
@@ -12197,6 +12212,18 @@
       },
       "WorkflowTestSnapshotCreate": {
         "properties": {
+          "spec": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spec"
+          },
           "keep_ids": {
             "items": {
               "type": "string",
@@ -12210,7 +12237,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "WorkflowTestSnapshotCreate",
-        "description": "``POST /workflows/{owner}/{id}/test-snapshots``: snapshot the current draft.\n\n``keep_ids`` are the snapshots the bridge's remaining runs of this workflow\nreference; the workflow's other snapshots older than 14 days are pruned."
+        "description": "``POST /workflows/{owner}/{id}/test-snapshots``: snapshot the current draft.\n\n``keep_ids`` are the snapshots the bridge's remaining runs of this workflow\nreference; the workflow's other snapshots older than 14 days are pruned.\n``spec`` is snapshotted instead of the draft when given (checked the same):\nwhat an agent changed in a saved workflow is not its draft until the user approves."
       },
       "WorkflowTestSnapshotOut": {
         "properties": {

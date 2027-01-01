@@ -62,7 +62,7 @@ async def test_a_connector_is_named_with_its_state_and_leaves_the_ones_to_add(se
 @pytest.mark.parametrize(("kind", "spec", "words"), [
     ("interval", {"interval_seconds": 5400}, "every 1:30:00 (h:mm:ss)"),
     ("cron", {"cron_expr": "0 8 * * 1"}, "cron 0 8 * * 1 (Europe/Athens)"),
-    ("once", {"run_at": "2027-01-08T08:00:00"}, "once, 2027-01-08T08:00:00 (Europe/Athens)"),
+    ("once", {"run_at": "2027-01-08T08:00:00"}, "once, 2027-01-08T08:00:00 UTC"),
     ("cron", None, "cron None (Europe/Athens)"),
 ])
 def test_a_rule_in_words(kind, spec, words):

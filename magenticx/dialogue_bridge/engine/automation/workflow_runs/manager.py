@@ -79,12 +79,14 @@ class WorkflowRunManager:
         self._tasks: dict[str, asyncio.Task[None]] = {}
         self._queues: dict[str, asyncio.Queue[Any]] = {}
 
-    def launch(self, run_id: str, resume: dict[str, Any] | None = None) -> None:
+    def launch(
+        self, run_id: str, resume: dict[str, Any] | None = None, first_leg: dict[str, Any] | None = None
+    ) -> None:
         if self.has_live_task(run_id):
             return
         queue: asyncio.Queue[Any] = asyncio.Queue(maxsize=_QUEUE_SIZE)
         self._queues[run_id] = queue
-        task = asyncio.create_task(self._run(run_id, resume, queue))
+        task = asyncio.create_task(self._run(run_id, resume, queue, first_leg))
         self._tasks[run_id] = task
 
         def _forget(done: asyncio.Task[None]) -> None:
@@ -98,6 +100,14 @@ class WorkflowRunManager:
         task = self._tasks.get(run_id)
         return bool(task and not task.done())
 
+    async def wait(self, run_id: str, seconds: float) -> bool:
+        """Wait for the leg this process streams to end; ``False`` when it still runs after ``seconds``."""
+        task = self._tasks.get(run_id)
+        if task is None:
+            return True
+        done, _ = await asyncio.wait({task}, timeout=seconds)
+        return bool(done)
+
     def request_cancel(self, run_id: str) -> bool:
         """Wake this process's leg of the run, if it has one, to stop now."""
         queue = self._queues.get(run_id)
@@ -109,7 +119,10 @@ class WorkflowRunManager:
             queue.put_nowait(_CANCEL)
         return True
 
-    async def _run(self, run_id: str, resume: dict[str, Any] | None, queue: asyncio.Queue[Any]) -> None:
+    async def _run(
+        self, run_id: str, resume: dict[str, Any] | None, queue: asyncio.Queue[Any],
+        first_leg: dict[str, Any] | None,
+    ) -> None:
         reader: asyncio.Task[None] | None = None
         try:
             async with SessionLocal() as db:
@@ -139,7 +152,7 @@ class WorkflowRunManager:
                         await run_transitions._transition(run_id, expected=("running",), new_status="failed",
                                           error="The run this test continues from no longer exists.")
                         return
-                    body.update(await _first_leg_test_fields(db, run, source))
+                    body.update(first_leg if first_leg is not None else await _first_leg_test_fields(db, run, source))
                 if resume is None and run.trigger_kind == "workflow" and run.triggered_by_run_id:
                     trigger_source = await workflow_triggers.trigger_source(db, run.triggered_by_run_id)
                     if trigger_source is not None:
@@ -318,10 +331,15 @@ class WorkflowRunManager:
 workflow_run_manager = WorkflowRunManager()
 
 
-async def launch_or_fail(run_id: str, resume: dict[str, Any] | None = None) -> None:
-    """Launch a leg; if even that fails, the run must not sit live forever."""
+async def launch_or_fail(
+    run_id: str, resume: dict[str, Any] | None = None, *, first_leg: dict[str, Any] | None = None
+) -> None:
+    """Launch a leg; if even that fails, the run must not sit live forever.
+
+    ``first_leg``: what feeds a test run, when its caller chose it (``start_workflow_test_run``).
+    """
     try:
-        workflow_run_manager.launch(run_id, resume)
+        workflow_run_manager.launch(run_id, resume, first_leg)
     except Exception:
         logger.error("workflow_run_launch_failed", "Could not launch a workflow run", run_id=run_id, exc_info=True)
         await run_transitions._transition(run_id, expected=ACTIVE_STATUSES, new_status="failed",

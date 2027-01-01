@@ -30,6 +30,7 @@ import engine.inference.runs.legs as run_legs
 import engine.inference.runs.manager as run_manager
 import engine.inference.runs.stream as run_stream
 import engine.inference.runs.records as run_records
+import engine.inference.runs.runtime as run_runtime
 from engine.inference.runs.runtime import InferenceRunRuntime
 from engine.inference.runs.stream import SNAPSHOT_SEQ_SENTINEL, stream_run_events
 from engine.inference.runs.records import (
@@ -454,6 +455,42 @@ async def test_create_inference_run_record_too_many_active_429(session_factory, 
                 mode="send",
             )
         assert getattr(exc.value, "status_code", None) == 429
+
+
+async def test_a_schedules_run_that_waits_takes_no_place(session_factory, seeded_user, seeded_agent, monkeypatch):
+    monkeypatch.setattr(run_records, "MAX_ACTIVE_RUNS_PER_USER", 1)
+    conv_id, parent_id = await _make_conversation_with_user_message(session_factory, seeded_user, seeded_agent)
+    async with session_factory() as session:
+        other = ConversationTable(user_id=seeded_user.id, agent_id=seeded_agent.id, title="Scheduled")
+        session.add(other)
+        await session.flush()
+        waiting = MessageTable(conversation_id=other.id, sender="ai", content="", streaming_status="running",
+                               streaming_started_at=run_state._now(), scheduled_task_id="s1")
+        session.add(waiting)
+        await session.commit()
+        waiting_id = waiting.id
+    monkeypatch.setattr(run_records.inference_run_manager, "paused_run_ids", lambda: [waiting_id])
+    async with session_factory() as session:
+        conversation = await _load_conversation_with_messages(session, conv_id, seeded_user)
+        run = await create_inference_run_record(
+            db=session, user_id=seeded_user.id, conversation=conversation, parent_message_id=parent_id,
+            message_path=None, agent=seeded_agent, mode="send",
+        )
+    assert run is not None
+
+
+def test_the_time_a_run_waits_is_counted_apart(monkeypatch):
+    clock = [100.0]
+    monkeypatch.setattr(run_runtime.time, "monotonic", lambda: clock[0])
+    runtime = InferenceRunRuntime()
+    assert runtime.waits() == (0.0, 0.0)
+    for waited in (30, 50):
+        runtime.begin_wait()
+        clock[0] += waited
+        assert runtime.waits()[1] == waited
+        runtime.end_wait()
+        clock[0] += 5
+    assert runtime.waits() == (80.0, 0.0)
 
 
 # ---------------------------------------------------------------------------

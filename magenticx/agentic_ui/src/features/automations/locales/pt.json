@@ -38,7 +38,6 @@
     "deleteScheduleFailed": "Não foi possível excluir o agendamento",
     "startWorkflowFailed": "Não foi possível iniciar o fluxo de trabalho",
     "deleteWorkflowFailed": "Não foi possível excluir o fluxo de trabalho",
-    "deleteDraftFailed": "Não foi possível excluir o rascunho",
     "runFailed": "Não foi possível iniciar a execução",
     "runBusy": "A última execução ainda está em andamento, ou a conversa dela está ocupada."
   },
@@ -56,12 +55,6 @@
       "body": "<name>{{name}}</name> e seu histórico de execuções são excluídos; uma execução em andamento é cancelada antes.",
       "fallbackName": "Este fluxo de trabalho",
       "confirm": "Excluir fluxo de trabalho"
-    },
-    "deleteDraft": {
-      "title": "Excluir este rascunho?",
-      "body": "<name>{{name}}</name> e suas execuções de teste são excluídos. A conversa de onde veio continua.",
-      "fallbackName": "Este rascunho",
-      "confirm": "Excluir rascunho"
     }
   },
   "filters": {
@@ -102,8 +95,7 @@
     "schedulesTitle": "Nenhum agendamento ainda",
     "schedulesDescription": "Comece do zero com Novo agendamento ou escolha um modelo abaixo.",
     "workflowsTitle": "Nenhum fluxo de trabalho ainda",
-    "workflowsDescription": "Monte um fluxo de agentes e ferramentas com Novo fluxo de trabalho e depois execute-o ou coloque-o em um agendamento.",
-    "draftsOnlyDescription": "Abra um rascunho para revisá-lo ou crie um com Novo fluxo de trabalho."
+    "workflowsDescription": "Monte um fluxo de agentes e ferramentas com Novo fluxo de trabalho e depois execute-o ou coloque-o em um agendamento."
   },
   "row": {
     "more": "Mais para {{name}}",
@@ -121,9 +113,7 @@
     "schedulePaused": "{{schedule}}, pausado",
     "scheduleFinished": "{{schedule}}, concluído",
     "updated": "Atualizado {{when}}",
-    "version": "v{{version}}",
-    "madeInChat": "Criado em uma conversa",
-    "madeByBuilder": "Criado pelo Workflow builder"
+    "version": "v{{version}}"
   },
   "status": {
     "running": "Em execução",
@@ -136,7 +126,6 @@
     "cancelled": "Cancelado",
     "notRun": "Não executado",
     "notLive": "Ainda não ativo",
-    "draft": "Rascunho · não ativo",
     "skipped": "Ignorado"
   },
   "runStrip": {
@@ -157,8 +146,6 @@
     "openLatestResult": "Abrir último resultado",
     "resume": "Retomar",
     "pause": "Pausar",
-    "openChat": "Abrir a conversa",
-    "deleteDraft": "Excluir rascunho",
     "run": "Executar",
     "testRun": "Execução de teste",
     "editInBuilder": "Editar no construtor",
@@ -178,8 +165,6 @@
   "workflows": {
     "noMatch": "Nenhum fluxo de trabalho corresponde.",
     "clearSearch": "Limpar busca",
-    "drafts": "Rascunhos",
-    "draftsHint": "Criados pelo Workflow builder. Nada é executado até você salvar e publicar.",
     "yours": "Seus fluxos de trabalho"
   },
   "templates": {
@@ -264,7 +249,9 @@
       "approval": "Escolha quando uma execução pede aprovação antes."
     },
     "notifyMe": "Notificar-me",
-    "notifyMeHint": "Quando uma execução termina ou espera por você, no seu celular"
+    "notifyMeHint": "Quando uma execução termina ou espera por você, no seu celular",
+    "removeEnd": "Remover o fim",
+    "endRemoved": "Sem fim"
   },
   "timing": {
     "repeat": {
@@ -301,6 +288,7 @@
     "errors": {
       "interval": "O intervalo mínimo é de 5 minutos.",
       "cron": "Digite uma expressão cron.",
+      "cronTooOften": "Pode ser executado no máximo a cada 5 minutos.",
       "timezone": "Fuso horário desconhecido — escolha um da lista.",
       "runAtMissing": "Escolha uma data e hora.",
       "runAtPast": "Escolha uma data e hora futuras."
@@ -324,6 +312,14 @@
     "nextToday": "Próxima execução hoje às {{time}}",
     "nextTomorrow": "Próxima execução amanhã às {{time}}",
     "nextOn": "Próxima execução {{day}} às {{time}}",
+    "ends": {
+      "line": "Termina {{end}}",
+      "on": "em {{day}}",
+      "after_one": "após {{count}} execução",
+      "after_many": "após {{count}} execuções",
+      "after_other": "após {{count}} execuções",
+      "both": "{{runs}} ou {{day}}"
+    },
     "today": "Hoje, {{time}}",
     "yesterday": "Ontem, {{time}}",
     "onDay": "{{day}}, {{time}}",

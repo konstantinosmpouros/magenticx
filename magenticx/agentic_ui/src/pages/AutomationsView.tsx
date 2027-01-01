@@ -68,7 +68,7 @@ const PAGE_FADE: Variants = {
 export default function AutomationsView() {
   const { t } = useTranslation("app");
   const { reduceMotion, navigate, automations, scheduleActions, workflows } = useChatWorkspaceContext();
-  const { remove: removeWorkflow, discard: discardWorkflowDraft } = useWorkflowMutations();
+  const { remove: removeWorkflow } = useWorkflowMutations();
   const quickRun = useWorkflowQuickRun();
   const setSchedulePaused = useWorkflowSchedulePause();
   // Store-backed: selecting it here keeps this view out of the bundle's
@@ -119,13 +119,6 @@ export default function AutomationsView() {
       refreshWorkflows();
     },
     [removeWorkflow, refreshWorkflows],
-  );
-  const deleteWorkflowDraft = useCallback(
-    async (workflowId: string) => {
-      await discardWorkflowDraft(workflowId);
-      refreshWorkflows();
-    },
-    [discardWorkflowDraft, refreshWorkflows],
   );
   // Pause / resume on a card: the card flips at once, the server's answer
   // (or, on failure, the old schedule) lands on the same list entry.
@@ -207,9 +200,6 @@ export default function AutomationsView() {
         onRunWorkflow={runWorkflow}
         onDeleteWorkflow={deleteWorkflow}
         onSetWorkflowSchedulePaused={setWorkflowSchedulePaused}
-        onOpenWorkflowDraft={(workflowId) => navigate(workflowEditPath(workflowId))}
-        onOpenDraftChat={(conversationId) => navigate("/c/" + conversationId)}
-        onDeleteWorkflowDraft={deleteWorkflowDraft}
       />
     </motion.div>
   );

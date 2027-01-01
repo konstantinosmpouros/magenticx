@@ -2173,7 +2173,7 @@ function applyEvent(session: Session, event: RawEvent): void {
       // folds them away (`workedRow`).
       //
       // And so is an approval with nothing open to ride on: a card tool such as
-      // the Workflow builder's `workflow_open` has no tool step, and a reply that
+      // `workflow_finish` has no tool step, and a reply that
       // goes straight to it has no thinking either — without a block the chat
       // sits empty above the takeover, as if the agent had stopped. The block
       // reads "Waiting for approval…" meanwhile, then keeps the decision.

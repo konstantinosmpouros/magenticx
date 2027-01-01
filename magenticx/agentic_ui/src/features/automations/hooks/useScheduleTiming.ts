@@ -23,6 +23,7 @@ import {
   browserTimezone,
   builderFromCron,
   cronFromBuilder,
+  cronTooOften,
   defaultLocalDateTime,
   intervalFromSeconds,
   intervalSecondsOf,
@@ -66,6 +67,7 @@ export function useScheduleTiming(init: ScheduleFormInitial | undefined, now: Da
     errors.interval = t("timing.errors.interval");
   if (scheduleKind === "cron") {
     if (!cronExpr.trim()) errors.cron = t("timing.errors.cron");
+    else if (cronTooOften(cronExpr)) errors.cron = t("timing.errors.cronTooOften");
     if (!tzValid) errors.timezone = t("timing.errors.timezone");
   }
   if (scheduleKind === "one_off") {

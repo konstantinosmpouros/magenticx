@@ -9,13 +9,14 @@ import type { ThinkingBlockItem, TimelineToolExecution } from "@/shared/lib/type
 
 import { isConversationChange, parseConversationChange } from "./conversationTools";
 import { isHistoryRead } from "./lookBack";
+import { CREATE_SCHEDULE_TOOL, DELETE_SCHEDULE_TOOL, touchedSchedules, UPDATE_SCHEDULE_TOOL } from "./scheduleTools";
 import { stepFailed } from "./toolOutcome";
 import type { McpToolOriginOf } from "./mcpToolDirectory";
 import { asToolArgs, isMcpTool, parseToolArgs, type ToolArgs } from "./toolPresentation";
 
 type WorkKind =
   | "read" | "write" | "edit" | "searchFiles" | "run" | "searchWeb"
-  | "start" | "conversation" | "tidy" | "message" | "look" | "remember" | "chart" | "mcp" | "tools";
+  | "start" | "conversation" | "tidy" | "schedule" | "message" | "look" | "remember" | "chart" | "mcp" | "tools";
 
 /**
  * How the tools with words of their own count; any other is one of "N MCP
@@ -46,7 +47,9 @@ const TOOL_KINDS: Record<string, { kind: WorkKind; by?: string }> = {
 };
 
 /** The agent's own bookkeeping, and what already stands in the conversation itself (a question, a file shown). */
-const NOT_COUNTED = new Set(["write_todos", "list_async_tasks", "list_conversations", "user_setup", "discover_tools", "load_tools", "look_back", "ask_user", "present_artifact", "start_page", "present_page"]);
+const NOT_COUNTED = new Set(["write_todos", "list_async_tasks", "list_conversations", "list_schedules", "user_setup", "discover_tools", "load_tools", "look_back", "ask_user", "present_artifact", "start_page", "present_page"]);
+
+const SCHEDULE_CHANGES = new Set([CREATE_SCHEDULE_TOOL, UPDATE_SCHEDULE_TOOL, DELETE_SCHEDULE_TOOL]);
 
 /** What was touched, by kind; a kind keeps the place it first came up at. */
 type Tally = Map<WorkKind, Set<string>>;
@@ -67,6 +70,10 @@ function countTool(tally: Tally, item: TimelineToolExecution, originOf?: McpTool
   if (isConversationChange(item.name)) {
     // One renamed, then pinned, is one conversation tidied.
     parseConversationChange(item.result)?.done.forEach((row) => add(tally, "tidy", row.id));
+    return;
+  }
+  if (SCHEDULE_CHANGES.has(item.name)) {
+    touchedSchedules(item.result).forEach((id) => add(tally, "schedule", id));
     return;
   }
   const known = TOOL_KINDS[item.name];

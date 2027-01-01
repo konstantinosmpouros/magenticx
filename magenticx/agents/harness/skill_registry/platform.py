@@ -2,9 +2,10 @@
 
 The platform ships a few skills itself, in this package's ``platform_skills/``
 folder: Anthropic's document skills (docx, xlsx, pptx, pdf), adapted to this
-platform by ``scripts/platform_skills.py`` and pinned by its ``SOURCE`` file.
+platform by ``scripts/platform_skills.py`` and pinned by its ``SOURCE`` file,
+and skills of our own (workflows), which ``SOURCE`` names on its ``own`` line.
 Every deep agent mounts them read-only at ``/platform_skills/``, and the sandbox
-box carries the same bytes at the same path.
+box carries the document skills' bytes at the same path, for their scripts.
 
 They live **locally, never in Postgres**. A remote source that offers a skill of
 the same name gets it catalogued as refused with ``PLATFORM_REFUSAL``: no files
@@ -40,6 +41,8 @@ class PlatformSkills:
     #: ``name → content ref`` of the upstream version each skill was built from,
     #: in the remote sync's own terms (``content_ref_for``).
     upstream: dict[str, str] = field(default_factory=dict)
+    #: The ones written by us: no upstream, commit or update.
+    own: frozenset[str] = frozenset()
 
     def covers(self, *names: str | None) -> bool:
         """Whether a remote skill (by id or display name) is one of these."""
@@ -61,7 +64,7 @@ def _read(root: Path) -> PlatformSkills:
             source[key] = value.strip()
     upstream = {key.removeprefix("upstream:"): value for key, value in source.items() if key.startswith("upstream:")}
     return PlatformSkills(root=root, repo=source.get("repo", ""), commit=source.get("commit", ""),
-                          names=names, upstream=upstream)
+                          names=names, upstream=upstream, own=frozenset(source.get("own", "").split()))
 
 
 def platform_skills() -> PlatformSkills | None:

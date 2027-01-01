@@ -5,7 +5,7 @@ import { createTimeline, reduceTimelineEvents } from "@/features/inference/timel
 /**
  * An approval the agent asks for must show in the conversation, not only in
  * the input-bar takeover. A gated tool's approval rides on its tool step; but
- * a card tool such as the Workflow builder's `workflow_open` has no tool step,
+ * a card tool such as the Workflow builder's `workflow_finish` has no tool step,
  * and a reply that goes straight to it has no thinking either. The chat then
  * sat empty above "Change your workflow …", as if the agent had stopped. Such
  * an approval now gets a block of its own ("Waiting for approval…"), which
@@ -23,7 +23,7 @@ const interrupt = (id: string, name: string) => ({
 
 describe("an approval with nothing to ride on", () => {
   it("gets a block of its own, so the chat is not empty while it waits", () => {
-    const timeline = reduceTimelineEvents(createTimeline(), [interrupt("int-1", "workflow_open")]);
+    const timeline = reduceTimelineEvents(createTimeline(), [interrupt("int-1", "workflow_finish")]);
     expect(timeline.blocks).toHaveLength(1);
     const [block] = timeline.blocks;
     expect(block.kind).toBe("thinking");
@@ -34,7 +34,7 @@ describe("an approval with nothing to ride on", () => {
 
   it("keeps the decision there once the user answers", () => {
     const timeline = reduceTimelineEvents(createTimeline(), [
-      interrupt("int-1", "workflow_open"),
+      interrupt("int-1", "workflow_finish"),
       {
         type: "CUSTOM",
         name: "BRIDGE_HITL_RESOLVED",

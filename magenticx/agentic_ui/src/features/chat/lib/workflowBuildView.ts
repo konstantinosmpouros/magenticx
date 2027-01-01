@@ -1,5 +1,5 @@
 /**
- * What the chat's Workflow builder card shows (plan 50 R10, §3.8.1) — pure,
+ * What the chat's workflow card shows (plan 50 R10, §3.8.1) — pure,
  * so every state is unit-tested without rendering.
  *
  * One build is one card: while the run goes it is the **build card** (stage,

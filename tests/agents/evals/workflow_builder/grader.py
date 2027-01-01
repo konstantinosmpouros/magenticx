@@ -53,7 +53,7 @@ class Transcript(BaseModel):
     """One case's build as the driver recorded it: names and counts, the questions, the outcome.
 
     No model message, prompt or tool result is kept: only tool names, the
-    questions the builder asked (and the scripted answers), the final draft
+    questions the agent asked (and the scripted answers), the final draft
     and what the card reported.
     """
 
@@ -74,8 +74,6 @@ class Transcript(BaseModel):
     summary: str = ""
     stages: list[str] = Field(default_factory=list)
     wall_seconds: float = 0.0
-    active_seconds: float = 0.0
-    output_tokens: int = 0
 
 
 class CaseGrade(BaseModel):

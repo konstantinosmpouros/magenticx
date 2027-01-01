@@ -146,8 +146,6 @@
       "menu": "Zu deiner Nachricht hinzufügen",
       "upload": "Dateien hochladen",
       "researchAria": "Recherche",
-      "workflow": "Workflow",
-      "workflowAria": "Workflow-Builder",
       "commands": "Befehle",
       "commandsAria": "Slash-Befehle",
       "notOffered": "Für diesen Agent nicht angeboten",
@@ -160,7 +158,8 @@
       "connectors": "Konnektoren",
       "connectorsAria": "Konnektoren",
       "connectorAria": "{{name}} an für deine Agents",
-      "manageConnectors": "Konnektoren verwalten"
+      "manageConnectors": "Konnektoren verwalten",
+      "availableAfter": "Verfügbar, wenn die Antwort fertig ist"
     }
   },
   "agent": {
@@ -277,12 +276,6 @@
     "failed": "Diktat fehlgeschlagen",
     "micUnavailable": "Mikrofon nicht verfügbar"
   },
-  "workflowBuilder": {
-    "name": "Workflow-Builder",
-    "askAgent": "Bitte {{agent}} um Änderungen...",
-    "describe": "Beschreibe den Workflow, der gebaut werden soll...",
-    "availableAfter": "Verfügbar, wenn die Antwort fertig ist"
-  },
   "deepResearch": {
     "ask": "Stelle eine Recherchefrage...",
     "followUp": "Bitte um Änderungen am Bericht...",
@@ -363,8 +356,6 @@
     "upToLinks_other": "bis zu {{count}} Links",
     "via": "über {{server}}",
     "letContinue": "Agent weitermachen lassen",
-    "editWorkflow": "Deinen Workflow ändern",
-    "untilPublish": "nichts läuft, bis du ihn veröffentlichst",
     "messageSubagent": "Eine Nachricht an einen Subagent senden",
     "messageParent": "Eine Nachricht an den Agent senden, der ihn gestartet hat",
     "checkSession": "In die Sitzung eines Subagents schauen"
@@ -473,7 +464,10 @@
       "messageAgent": "Nachricht konnte nicht gesendet werden",
       "checkSession": "Sitzung konnte nicht angesehen werden",
       "startConversation": "Der Chat konnte nicht gestartet werden",
-      "changeConversations": "Die Chats konnten nicht geändert werden"
+      "changeConversations": "Die Chats konnten nicht geändert werden",
+      "createSchedule": "Der Zeitplan konnte nicht erstellt werden",
+      "changeSchedule": "Der Zeitplan konnte nicht geändert werden",
+      "deleteSchedules": "Die Zeitpläne konnten nicht gelöscht werden"
     },
     "timedOut": "Zeitüberschreitung",
     "phrase": {
@@ -1645,7 +1639,9 @@
     "conversation_one": "{{count}} neuer Chat",
     "conversation_other": "{{count}} neue Chats",
     "tidy_one": "{{count}} aufgeräumter Chat",
-    "tidy_other": "{{count}} aufgeräumte Chats"
+    "tidy_other": "{{count}} aufgeräumte Chats",
+    "schedule_one": "{{count}} Zeitplan",
+    "schedule_other": "{{count}} Zeitpläne"
   },
   "conversationTools": {
     "start": "Neuer Chat",
@@ -1680,6 +1676,46 @@
       "unarchive_one": "{{count}} Chat aus dem Archiv zurückholen",
       "unarchive_other": "{{count}} Chats aus dem Archiv zurückholen"
     }
+  },
+  "scheduleTools": {
+    "create": "Einen Zeitplan erstellen",
+    "change": "Den Zeitplan ändern",
+    "pause": "Den Zeitplan pausieren",
+    "resume": "Den Zeitplan fortsetzen",
+    "delete": "Den Zeitplan löschen",
+    "deleteMany_one": "{{count}} Zeitplan löschen",
+    "deleteMany_other": "{{count}} Zeitpläne löschen",
+    "list": "Ihre Zeitpläne ansehen",
+    "setTimes": "Zu festen Zeiten",
+    "perDay_one": "{{count}} Ausführung am Tag",
+    "perDay_other": "{{count}} Ausführungen am Tag",
+    "chatsStay_one": "Seine Chats bleiben",
+    "chatsStay_other": "Ihre Chats bleiben",
+    "newName": "Neuer Name",
+    "when": "Wann",
+    "nextRuns": "Nächste Ausführungen",
+    "state": "Status",
+    "hereAgent": "Der Agent dieses Chats",
+    "ends": "Endet",
+    "noEnd": "Kein Ende",
+    "deleted": "Gelöscht"
+  },
+  "workflowAsk": {
+    "turnOn": "Workflow speichern und einschalten",
+    "change": "Workflow ändern",
+    "test": "Schritt testen",
+    "forReal": "Dieser Test ist echt",
+    "does": "Was er tut",
+    "after": "Nachdem {{name}} fertig ist",
+    "byHand": "Wenn du ihn ausführst",
+    "steps": "Schritte",
+    "changes": "Sendet oder ändert",
+    "agentActs": "Der Agent kann selbst handeln",
+    "callsServer": "Ruft {{server}} auf",
+    "callsAny": "Ruft eine Webadresse auf",
+    "alsoLive": "Geht auch live",
+    "ownChanges": "Deine noch nicht veröffentlichten Änderungen",
+    "needs": "Von dir nötig, bevor er läuft"
   },
   "panel": {
     "button": "Seitenleiste rechts",
@@ -1765,7 +1801,8 @@
       "canvas": "Canvas",
       "charts": "Diagramme",
       "skills": "Skills",
-      "notify": "Benachrichtigungen"
+      "notify": "Benachrichtigungen",
+      "automations": "Automatisierungen"
     }
   }
 }

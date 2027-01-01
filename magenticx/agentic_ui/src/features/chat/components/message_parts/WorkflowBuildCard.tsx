@@ -228,19 +228,16 @@ function BuildWork({
 export function WorkflowBuildCard({
   block,
   run,
-  messageId,
 }: {
   block: WorkflowBuildBlock;
   run: BuildRunStatus;
-  /** The answer this build is in (its turn in the conversation). */
-  messageId?: string;
 }) {
   const { t } = useTranslation("chat");
   const navigate = useNavigate();
   const compact = useIsMobile();
   const { toast } = useToast();
   const builds = useWorkflowBuilds();
-  const turn = messageId && builds ? builds.turnOf(messageId) : null;
+  const turn = builds?.turnOf(block.buildId) ?? null;
   const [detailsOpen, setDetailsOpen] = useState(false);
   const draft = standingDraft(block);
   const workflowId = block.draft?.workflowId ?? block.workflowId;

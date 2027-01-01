@@ -10,9 +10,9 @@ Real schema on SQLite, the agents service as ``FakeAgentsService``. Pinned:
   and then — only then — syncs the schedule from the live spec; a 422
   ``publish_invalid`` is forwarded with every issue and syncs nothing;
 * ``GET …/{id}`` carries ``draft, draftRev, liveVersionNo, latestVersionNo,
-  unpublishedChanges, origin, status, notify``; the list carries the owner's
-  unsaved agent drafts and every row's ``unpublishedChanges``, and another
-  user's list is refused before anything goes upstream;
+  unpublishedChanges, origin, status, notify``; the list carries every row's
+  ``unpublishedChanges`` and leaves out what an agent is building in a chat,
+  and another user's list is refused before anything goes upstream;
 * ``PUT …/notify`` is validated both ways;
 * another user's workflow is the upstream's 404; mutations need CSRF; each
   route sits on its rate-limit bucket (draft: builder; publish / notify:
@@ -203,7 +203,7 @@ async def test_get_carries_the_draft_and_live_pointers(client, agents_service, s
     assert body["notify"] == {"mode": "needs_me", "email": True} and body["sourceConversationId"] is None
 
 
-async def test_the_list_carries_agent_drafts_and_the_unpublished_flag(client, agents_service, seeded_user):
+async def test_the_list_leaves_out_what_a_chat_is_building_and_carries_the_unpublished_flag(client, agents_service, seeded_user):
     agents_service.on("GET", f"/workflows/{seeded_user.id}", httpx.Response(200, json=[
         {**_body(spec=None, draft=_spec(), origin="agent", status="draft", source_conversation_id="c-9"),
          "id": "wf-agent-draft", "unpublished_changes": True},
@@ -211,10 +211,7 @@ async def test_the_list_carries_agent_drafts_and_the_unpublished_flag(client, ag
         {**_body(spec=None, draft=_spec(), live=1), "id": "wf-clean", "unpublished_changes": False},
     ]))
     listed = {w["id"]: w for w in (await client.get(f"/v1/workflows/{seeded_user.id}")).json()}
-    assert set(listed) == {"wf-agent-draft", "wf-edited", "wf-clean"}
-    draft = listed["wf-agent-draft"]
-    assert (draft["origin"], draft["status"], draft["sourceConversationId"]) == ("agent", "draft", "c-9")
-    assert draft["liveVersionNo"] is None and draft["unpublishedChanges"] is True
+    assert set(listed) == {"wf-edited", "wf-clean"}
     assert listed["wf-edited"]["unpublishedChanges"] is True and listed["wf-clean"]["unpublishedChanges"] is False
     # Asked upstream as the session's own user, and only that.
     assert [call.url.path for call in agents_service.calls] == [f"/workflows/{seeded_user.id}"]

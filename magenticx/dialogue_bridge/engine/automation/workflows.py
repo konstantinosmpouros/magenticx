@@ -208,13 +208,19 @@ async def validate_workflow_spec(spec: dict[str, Any], *, strict: bool = False) 
 
 
 async def list_workflows(user_id: str) -> list[WorkflowOut]:
-    """The caller's workflows (unsaved agent drafts included), each with ``unpublishedChanges``."""
+    """The caller's workflows, each with ``unpublishedChanges``.
+
+    Without what an agent is building in a chat, or its user denied there: that
+    becomes a workflow of theirs when they approve it. Every list (the pages,
+    the pickers, what an agent is told) is read here.
+    """
     detail = "Your workflows could not be loaded."
     body = await _call("GET", _owner_url(user_id), operation="workflow_list", public_detail=detail)
     # Accept a bare list or an ``{"items": [...]}`` envelope.
     if isinstance(body, dict) and "items" in body:
         body = body["items"]
-    return _validated(_WORKFLOW_LIST, body, "workflow_list", detail)
+    found = _validated(_WORKFLOW_LIST, body, "workflow_list", detail)
+    return [item for item in found if not (item.origin == "agent" and item.status == "draft")]
 
 
 async def create_workflow(user_id: str, spec: dict[str, Any], origin: str) -> WorkflowOut:
@@ -355,8 +361,10 @@ async def restore_workflow_version(user_id: str, workflow_id: str, version_no: i
 # ---------------------------------------------------------------------------
 # Test runs: snapshots, pins and the run dry-run (plan 50 §3.4, R7)
 # ---------------------------------------------------------------------------
-async def create_test_snapshot(user_id: str, workflow_id: str, keep_ids: list[str]) -> WorkflowTestSnapshotOut:
-    """Copy the current draft into an immutable snapshot for one test run.
+async def create_test_snapshot(
+    user_id: str, workflow_id: str, keep_ids: list[str], *, spec: dict[str, Any] | None = None
+) -> WorkflowTestSnapshotOut:
+    """Copy the current draft, or the ``spec`` given instead of it, into an immutable snapshot for one test run.
 
     ``keep_ids`` are the snapshots the bridge's remaining runs of the workflow
     still reference; the agents service prunes the workflow's others older than
@@ -366,7 +374,8 @@ async def create_test_snapshot(user_id: str, workflow_id: str, keep_ids: list[st
     detail = "The draft could not be prepared for a test run."
     body = await _call(
         "POST", f"{_owner_url(user_id, workflow_id)}/test-snapshots",
-        operation="workflow_test_snapshot", public_detail=detail, json_body={"keep_ids": keep_ids},
+        operation="workflow_test_snapshot", public_detail=detail,
+        json_body={"keep_ids": keep_ids, **({"spec": spec} if spec is not None else {})},
     )
     return _validated(_SNAPSHOT, body, "workflow_test_snapshot", detail)
 

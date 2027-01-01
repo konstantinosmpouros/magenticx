@@ -50,6 +50,7 @@ from schema import (
     queued_messages_from_column,
 )
 from engine.agents.catalog import get_agent_by_id
+from engine.agents.command_agents import is_retired
 from engine.agents.commands import check_invocation
 from engine.conversations.conversations import init_message
 from engine.inference.channel import publish_queue, publish_run_started
@@ -132,6 +133,8 @@ async def queue_if_busy(
             detail="Conversation already has an active inference run. Files can be sent once it finishes.",
         )
     agent = await get_agent_by_id(payload.agentId) if payload.agentId else None
+    if await is_retired(db, user.id, payload.agentId, agent):
+        agent = await get_agent_by_id(conversation.agent_id)
     if agent is None or (agent.owner_user_id is not None and agent.owner_user_id != user.id):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unknown or inactive agent.")
     if message.command is not None:

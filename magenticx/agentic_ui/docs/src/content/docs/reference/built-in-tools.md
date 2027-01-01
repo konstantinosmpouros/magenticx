@@ -88,6 +88,34 @@ Helpers, scheduled tasks and workflows do not have `user_setup`.
 
 An agent uses it when you ask to be told of something ("tell me if the price drops"), or for something really important. It can send three for each answer, and the message shows on a locked screen. You need the [mobile app](/docs/mobile), and you can switch these messages off in [Settings](/docs/guide/settings#notifications). It works in scheduled tasks too. Helpers and workflows do not have it.
 
+## Automations
+
+With these an agent makes a [schedule](/docs/guide/schedules#ask-for-one-in-a-chat) for you, when one agent can do the whole task.
+
+| Tool | What it does | Asks first |
+| --- | --- | --- |
+| `list_schedules` | Looks at your schedules, and at the workflows that start at set times | No |
+| `create_schedule` | Makes a schedule | Yes, in every mode |
+| `update_schedule` | Changes one, pauses it, or lets it run again | Yes, in every mode |
+| `delete_schedule` | Deletes schedules. Their conversations stay | Yes, in every mode |
+
+Helpers, scheduled tasks and workflows do not have these tools.
+
+With the next ones an agent builds a [workflow](/docs/guide/workflows#build-it-with-the-agent) for you, when you ask for something that should run by itself.
+
+| Tool | What it does | Asks first |
+| --- | --- | --- |
+| `build_workflow` | Starts building a workflow, or goes on with the one of this chat | Never |
+| `workflow_node_schema` | Reads how the steps it needs are set up | Never |
+| `workflow_options` | Looks at the tools, agents and models that a step can use | Never |
+| `workflow_read` | Lists your workflows, or reads one | Never |
+| `workflow_open` | Starts changing a workflow you saved, on a copy | Never |
+| `draft_patch` | Adds and changes steps | Never |
+| `workflow_test_step` | Runs one step, to see that it works | Yes, in every mode, if the step sends or changes something |
+| `workflow_finish` | Saves the workflow and turns it on | Yes, in every mode |
+
+The workflow is saved and runs only after you allow `workflow_finish`. Helpers, scheduled tasks, workflows and private chats do not have these tools.
+
 ## Finding the right tool
 
 With many connectors an agent does not carry every tool in every message: it looks for the one it needs. This keeps answers cheaper, and you can connect as much as you like.

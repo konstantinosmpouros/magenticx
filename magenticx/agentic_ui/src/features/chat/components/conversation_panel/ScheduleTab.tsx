@@ -11,7 +11,7 @@ import { cn } from "@/shared/lib/utils";
 import { RunNowButton, ScheduleSwitch } from "@/features/automations/components/ScheduleControls";
 import { ScheduleRuns } from "@/features/automations/components/ScheduleRuns";
 import { useScheduleRuns } from "@/features/automations/hooks/useScheduleRuns";
-import { scheduleCadence, scheduleNextLine } from "@/features/automations/lib/rows";
+import { scheduleCadence, scheduleEnd, scheduleNextLine } from "@/features/automations/lib/rows";
 import { SECONDARY_BUTTON } from "@/features/automations/lib/styles";
 import { EmptyTab } from "./PanelParts";
 
@@ -34,6 +34,7 @@ export function ScheduleTab({
 }) {
   const { t } = useTranslation(["automations", "common"]);
   const runs = useScheduleRuns(task);
+  const end = scheduleEnd(task);
   // Several runs may share the chat on screen: the one just gone to, else the newest.
   const [wentTo, setWentTo] = useState<string | null>(null);
   const here = runs.runs.filter((run) => run.conversationId && run.conversationId === conversationId);
@@ -45,6 +46,7 @@ export function ScheduleTab({
           <div className="min-w-0 flex-1">
             <p className="break-words text-sm font-semibold text-foreground">{scheduleCadence(task)}</p>
             <p className="mt-1 text-[13px] text-muted-foreground">{scheduleNextLine(task, new Date())}</p>
+            {end ? <p className="mt-0.5 text-[13px] text-muted-foreground">{t("schedule.ends.line", { end })}</p> : null}
           </div>
           <ScheduleSwitch task={task} actions={actions} />
         </div>

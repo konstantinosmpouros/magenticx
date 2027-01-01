@@ -10,6 +10,8 @@ import { i18n } from "@/shared/lib/i18n";
 
 import { isHistoryRead, LOOK_BACK_TOOL } from "./lookBack";
 import { mcpToolTitle } from "./mcpToolPresentation";
+import { askedTimes, CREATE_SCHEDULE_TOOL, namedSchedules, scheduleFields, UPDATE_SCHEDULE_TOOL } from "./scheduleTools";
+import { isWorkflowAsk, workflowAsk } from "./workflowTools";
 import {
   asToolArgs,
   humaniseName,
@@ -126,6 +128,31 @@ export const argFields = (args: unknown): ApprovalField[] => {
 const pathField = (path: string, label = i18n.t("chat:approvalSummary.file")): ApprovalField[] =>
   path ? [{ kind: "text", label, value: path, mono: true }] : [];
 
+/** A schedule to create or change: its times in words, then what the approval card lists. */
+const scheduleSummary = (tool: string, a: ToolArgs): Omit<ApprovalSummary, "note"> => {
+  const times = askedTimes(a);
+  const rows = [...(times ? [{ label: i18n.t("chat:scheduleTools.when"), value: times }] : []), ...scheduleFields(tool, a)];
+  return {
+    title: titleFromArgs(tool, a) ?? genericApprovalTitle(),
+    fields: rows.map((row) => ({ kind: row.value.includes("\n") ? ("prose" as const) : ("text" as const), ...row })),
+  };
+};
+
+/** A workflow to make live, or a step of it to test: what the approval card lists. */
+const workflowSummary = (tool: string, a: ToolArgs | null, description?: string): Omit<ApprovalSummary, "note"> => {
+  const ask = workflowAsk(tool, a, description);
+  return {
+    title: ask.subject ? `${ask.verb} ${quote(ask.subject)}` : ask.verb,
+    fields: [
+      ...ask.facts.map((value) => ({ kind: "prose" as const, value })),
+      ...ask.rows.map((row) => ({
+        kind: "text" as const, label: row.group ? `${row.group} ${row.label}` : row.label, value: row.value,
+      })),
+      ...(ask.args ? argFields(ask.args) : []),
+    ],
+  };
+};
+
 /** The tools whose decision rests on something specific — and what that is. */
 const PRESENTERS: Record<string, (a: ToolArgs) => Omit<ApprovalSummary, "note">> = {
   task: (a) => ({
@@ -218,6 +245,13 @@ const PRESENTERS: Record<string, (a: ToolArgs) => Omit<ApprovalSummary, "note">>
       : i18n.t("chat:approvalSummary.editWorkflow"),
     fields: [],
   }),
+  create_schedule: (a) => scheduleSummary(CREATE_SCHEDULE_TOOL, a),
+  update_schedule: (a) => scheduleSummary(UPDATE_SCHEDULE_TOOL, a),
+  delete_schedule: (a) => ({
+    title: titleFromArgs("delete_schedule", a) ?? genericApprovalTitle(),
+    // One is named in the title; several here, without their ids.
+    fields: namedSchedules(a).length > 1 ? [{ kind: "prose", value: namedSchedules(a).map((item) => item.title).join("\n") }] : [],
+  }),
   create_skill: (a) => {
     const files = Array.isArray(a.files)
       ? a.files
@@ -257,6 +291,8 @@ export const presentApproval = (
     summary = { title: genericApprovalTitle(), fields: argFields(action.args) };
   } else if (isMcpTool(name, serverId)) {
     summary = { title: mcpToolTitle(name, serverId), fields: argFields(action.args) };
+  } else if (isWorkflowAsk(name)) {
+    summary = workflowSummary(name, args, description);
   } else if (args && PRESENTERS[name]) {
     summary = PRESENTERS[name](args);
   } else {

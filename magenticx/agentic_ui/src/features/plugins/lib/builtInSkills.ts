@@ -6,7 +6,7 @@ import { i18n } from "@/shared/lib/i18n";
  * description are written for the agent ("docx", a long list of triggers);
  * a person reads "Word documents — create and edit .docx".
  */
-const NAMED = ["docx", "pdf", "pptx", "xlsx"] as const;
+const NAMED = ["docx", "pdf", "pptx", "workflows", "xlsx"] as const;
 
 const isNamed = (name: string): name is (typeof NAMED)[number] => (NAMED as readonly string[]).includes(name);
 

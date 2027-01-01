@@ -36,10 +36,6 @@
       "title": "Limite d’exécutions atteinte",
       "description": "Vous avez atteint le nombre maximal d’exécutions d’agent par minute. Patientez quelques secondes et réessayez."
     },
-    "buildLimit": {
-      "title": "Limite de créations de workflows atteinte",
-      "description": "Vous pouvez lancer jusqu’à 10 créations de workflows par heure. Réessayez {{when}}."
-    },
     "researchLimit": {
       "title": "Limite de recherches atteinte",
       "description_one": "Vous pouvez lancer jusqu'à {{count}} recherche de ce type par heure. Réessayez {{when}}.",
@@ -50,11 +46,9 @@
       "title": "Aucune recherche web disponible",
       "description": "La recherche a besoin d’un connecteur de recherche web dans Plugins, ou d’un modèle dont le fournisseur propose la recherche web (OpenAI ou Anthropic). Configurez-en un, puis renvoyez."
     },
-    "builderWrongPlace": {
-      "title": "Le créateur de workflows ne peut pas répondre ici",
-      "description": "Il ne modifie que le brouillon de sa dernière réponse. Envoyez /workflow pour lancer une nouvelle création."
-    },
-    "builderUnavailable": "Créateur de workflows indisponible"
+    "wrongAgentTitle": "Cet agent ne peut pas répondre ici",
+    "wrongAgentBody": "Choisissez un autre agent, puis renvoyez.",
+    "commandUnavailable": "Commande indisponible"
   },
   "retryAfter": {
     "moment": "dans un instant",

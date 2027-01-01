@@ -85,7 +85,9 @@ It waits 30 minutes for your answer.
 | --- | --- |
 | Schedules, active and paused | 50 |
 | Shortest repeat | 5 minutes |
-| Time of a run | 10 minutes |
+| Time a run may work | 10 minutes |
+| Time it waits for your approval | 12 hours, or until the next run |
+| Schedules an agent makes in one answer | 5 |
 
 ## Workflows
 
@@ -101,7 +103,9 @@ It waits 30 minutes for your answer.
 | Time of a run | 1 hour, not counting the time it waits for you |
 | An approval waits | 24 hours |
 | Runs kept | The last 200 live and 200 test runs |
-| The Workflow builder in a chat | 10 an hour |
+| Workflows an agent builds | 3 in one answer |
+| Steps an agent tests while it builds one | 12, up to 60 seconds each |
+| A workflow from a chat that you did not allow | Deleted after 30 days |
 
 The limits of single steps are in [Workflow steps](/docs/reference/workflow-steps).
 

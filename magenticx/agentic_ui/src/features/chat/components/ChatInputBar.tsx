@@ -56,8 +56,8 @@ export type ChatInputBarProps = {
   positionClass?: string;
   mode?: ChatInputMode;
   /**
-   * The agent-command mode that is on (Research or Deep research after `/research` or `/deep-research`, the
-   * Workflow builder after `/workflow`): its chip sits right of "+", it names
+   * The agent-command mode that is on (Research or Deep research after
+   * `/research` or `/deep-research`): its chip sits right of "+", it names
    * the placeholder, and its ✕ or Backspace in an empty composer leaves it.
    */
   agentMode?: ComposerAgentMode | null;
@@ -349,7 +349,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
 
   const draftCommand = slash?.found ?? null;
 
-  // The "+" menu's rows (Upload, Connectors, Workflow, Commands), rebuilt only when what
+  // The "+" menu's rows (Upload, Connectors, Research, Commands), rebuilt only when what
   // they show changes — not on every keystroke.
   const isMobile = useIsMobile();
   const connectorList = connectorSwitches?.connectors ?? null;

@@ -44,7 +44,7 @@ except ImportError:
     croniter = None
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select, update
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -266,6 +266,8 @@ async def update_scheduled_task(
         task.max_runs = update.maxRuns
     if update.expiresAt is not None:
         task.expires_at = update.expiresAt
+    if update.clearEnd:
+        task.max_runs = task.expires_at = None
     # Cadence change: re-derive the schedule + next fire (and revive a spent task).
     if update.scheduleKind is not None:
         task.schedule_kind = update.scheduleKind
@@ -629,47 +631,74 @@ async def run_due_scheduled_tasks() -> FireCounts:
     return counts
 
 
-_WATCHDOG_ERROR = "The run exceeded the scheduled-task time limit (it may have hit an approval gate)."
+_WATCHDOG_ERROR = "The run exceeded the scheduled-task time limit."
+_UNANSWERED_ERROR = "The run waited for an answer that did not come in time."
+
+
+def _given_up_because(run_id: str, started_at: datetime, *, next_is_due: bool) -> str | None:
+    """Why a schedule's going run is given up now, or ``None`` when it may go on.
+
+    It may work for the run timeout. What it waited for its user is not work:
+    that has a limit of its own, and ends when the schedule's next run is due.
+    """
+    waited, this_wait = inference_run_manager.waits(run_id)
+    if this_wait:
+        over = next_is_due or this_wait > settings.scheduler.wait_timeout_seconds
+        return _UNANSWERED_ERROR if over else None
+    worked = (_now() - started_at).total_seconds() - waited
+    return _WATCHDOG_ERROR if worked > settings.scheduler.run_timeout_seconds else None
 
 
 async def reap_timed_out_fires() -> int:
-    """Cancel scheduled runs that have streamed past the watchdog timeout. This is
-    the guard against a headless run hanging forever on a HITL approval gate — the
-    resume signal only ever comes from a live client, which a schedule has none of.
+    """Cancel schedules' runs that worked too long, or waited too long for their user.
+
     One started by hand is no different. The run's own start counts, not
-    ``last_run_at``, which a slot skipped meanwhile moves on.
+    ``last_run_at``, which a slot skipped meanwhile moves on. A run that waits is
+    given up two ticks before its schedule's next one, so it has ended by then
+    and that slot is not skipped.
 
     Their fires turn ``failed`` in the ledger, in the same commit; returns how
     many fires that was.
     """
-    cutoff = _now() - timedelta(seconds=settings.scheduler.run_timeout_seconds)
+    now = _now()
+    soon = now + timedelta(seconds=2 * settings.scheduler.poll_interval_seconds)
+    next_is_due = and_(ScheduledTaskTable.status == "active", ScheduledTaskTable.next_run_at <= soon)
     async with SessionLocal() as db:
-        result = await db.execute(
-            select(ScheduledTaskTable)
+        going = await db.execute(
+            select(ScheduledTaskTable, MessageTable.streaming_started_at, func.coalesce(next_is_due, False))
             .join(MessageTable, MessageTable.id == ScheduledTaskTable.last_run_message_id)
             .where(
-                MessageTable.streaming_started_at < cutoff,
                 MessageTable.streaming_status.in_(ACTIVE_RUN_STATUSES),
+                MessageTable.streaming_started_at.is_not(None),
+                or_(
+                    MessageTable.streaming_started_at
+                    < now - timedelta(seconds=settings.scheduler.run_timeout_seconds),
+                    next_is_due,
+                ),
             )
         )
-        tasks = list(result.scalars().all())
-        if not tasks:
+        given_up = [
+            (task, reason) for task, started_at, due in going.all()
+            if (reason := _given_up_because(task.last_run_message_id, started_at, next_is_due=due))
+        ]
+        if not given_up:
             return 0
-        for task in tasks:
-            inference_run_manager.request_cancel(task.last_run_message_id)
+        failed = 0
+        for task, reason in given_up:
+            run_id = task.last_run_message_id
+            inference_run_manager.request_cancel(run_id)
             task.last_run_status = "failed"
-            task.last_error = _WATCHDOG_ERROR
+            task.last_error = reason
             await notify_run_given_up(db, task)
-        run_ids = [task.last_run_message_id for task in tasks]
-        # Their answers will only say "cancelled"; the history says why.
-        await db.execute(
-            update(ScheduledTaskRunTable)
-            .where(ScheduledTaskRunTable.message_id.in_(run_ids))
-            .values(outcome="failed", error=_WATCHDOG_ERROR)
-        )
-        failed = await fail_fires_of_runs(db, KIND_TASK, run_ids, _WATCHDOG_ERROR)
+            # Its answer will only say "cancelled"; the history says why.
+            await db.execute(
+                update(ScheduledTaskRunTable)
+                .where(ScheduledTaskRunTable.message_id == run_id)
+                .values(outcome="failed", error=reason)
+            )
+            failed += await fail_fires_of_runs(db, KIND_TASK, [run_id], reason)
         await db.commit()
-        await tell_schedules(db, *(task.id for task in tasks))
+        await tell_schedules(db, *(task.id for task, _reason in given_up))
     return failed
 
 

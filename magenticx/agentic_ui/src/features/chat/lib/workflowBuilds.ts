@@ -1,109 +1,97 @@
 /**
- * The Workflow builder's turns in a conversation (plan 50 R10, §3.8.1) — its
- * cards and its words over the shared agent-command rules
- * (`agentCommandTurns.ts`), no React.
+ * The workflows built in a conversation (plan 50 R10), no React.
  *
- * `/workflow` runs ONE turn on the builder agent; its answer carries a build
- * card (`WorkflowBuildBlock`, folded from `WORKFLOW_BUILD` / `WORKFLOW_DRAFT`).
- * While that answer is the last message of the branch on screen the chat is
- * in **builder mode**: a message without a command goes to the builder, under
- * its answer, and patches the same draft (a follow-up). This file finds the
- * answer that mode follows up, and for each builder answer whether a later
- * follow-up is changing (`updating`) or has changed (`updated`) its draft.
- *
- * A `/workflow` typed again further down changes the same draft too (the
- * bridge targets the builder's newest draft on the branch): any later build
- * card naming the same workflow supersedes an earlier tile, follow-up or not.
+ * An answer may build several workflows: each build is a card of its own
+ * (`WorkflowBuildBlock`, folded from `WORKFLOW_BUILD` / `WORKFLOW_DRAFT`). A
+ * later build of the same workflow, further down the branch or in the same
+ * answer, continues its draft: only the newest card of a workflow is the
+ * current one. What counts is the workflow a card names, never which agent
+ * answered or which message it is in, so the answers of the Workflow builder
+ * that used to do this read the same.
  */
-import { i18n } from "@/shared/lib/i18n";
-import { createTimeline, reduceTimelineEvents } from "@/features/inference/timeline";
 import {
   WORKFLOW_BUILD_EVENT_TYPE,
   WORKFLOW_DRAFT_EVENT_TYPE,
 } from "@/features/inference/agui";
-import {
-  type AgentCommandSpec,
-  type AgentCommandTarget,
-  type AgentCommandTurn,
-} from "@/features/chat/lib/agentCommandTurns";
+import { createTimeline, reduceTimelineEvents } from "@/features/inference/timeline";
 import type { MessageOut, RunTimeline, WorkflowBuildBlock, WorkflowDraftTileState } from "@/shared/lib/types";
-
-/** The `/workflow` command's name (the catalogue's built-in, plan 50 R10). */
-const WORKFLOW_COMMAND = "workflow";
 
 const CARD_EVENTS = new Set<string>([WORKFLOW_BUILD_EVENT_TYPE, WORKFLOW_DRAFT_EVENT_TYPE]);
 
 const isCardEvent = (event: Record<string, unknown> | null | undefined): boolean =>
   Boolean(event) && event!.type === "CUSTOM" && CARD_EVENTS.has(String(event!.name));
 
-/** The last build card of a timeline, or null. */
-export function lastBuildBlock(timeline: Pick<RunTimeline, "blocks"> | null | undefined): WorkflowBuildBlock | null {
-  const blocks = timeline?.blocks ?? [];
-  for (let i = blocks.length - 1; i >= 0; i -= 1) {
-    const block = blocks[i]!;
-    if (block.kind === "workflow_build") return block;
-  }
-  return null;
-}
+const buildsOf = (timeline: RunTimeline): WorkflowBuildBlock[] =>
+  timeline.blocks.filter((block): block is WorkflowBuildBlock => block.kind === "workflow_build");
+
+// A stored answer's builds, folded once per message object: a long
+// conversation's answers are not read again on every streamed token.
+const storedBuilds = new WeakMap<MessageOut, WorkflowBuildBlock[]>();
 
 /**
- * The build card of an answer: from the live timeline while it streams,
- * else folded from its stored events — only the two card events, so reading
- * every answer of a long conversation stays cheap.
+ * The builds of an answer, oldest first: from the live timeline while it
+ * streams, else folded from its stored events (the two card events only).
  */
-export function messageBuild(message: MessageOut, liveTimeline?: RunTimeline | null): WorkflowBuildBlock | null {
-  if (liveTimeline) {
-    const live = lastBuildBlock(liveTimeline);
-    if (live) return live;
+export function messageBuilds(message: MessageOut, liveTimeline?: RunTimeline | null): WorkflowBuildBlock[] {
+  const live = liveTimeline ? buildsOf(liveTimeline) : [];
+  if (live.length) return live;
+  let builds = storedBuilds.get(message);
+  if (!builds) {
+    const events = (message.rawEvents ?? []).filter(isCardEvent);
+    builds = events.length ? buildsOf(reduceTimelineEvents(createTimeline(), events)) : [];
+    storedBuilds.set(message, builds);
   }
-  const events = (message.rawEvents ?? []).filter(isCardEvent);
-  if (!events.length) return null;
-  return lastBuildBlock(reduceTimelineEvents(createTimeline(), events));
+  return builds;
 }
 
-/** The Workflow builder's turn rules: the shared agent-command rules read through its cards. */
-export const WORKFLOW_COMMAND_SPEC: AgentCommandSpec<WorkflowBuildBlock> = {
-  command: WORKFLOW_COMMAND,
-  // The workflow a build card names, once it has one.
-  resultOf: (build) => build.draft?.workflowId ?? build.workflowId,
-  titleOf: (build) => build.draft?.name ?? null,
-  fallbackName: () => i18n.t("chat:workflowBuilder.name"),
-};
-
-/** What builder mode follows up: the builder's answer and its draft. */
-export type WorkflowFollowUpTarget = {
-  messageId: string;
-  /** The builder agent's id, sent as the follow-up's `agentId`. */
-  agentId: string;
-  agentName: string;
-  /** The draft's name, once the build has made one. */
-  draftName: string | null;
-};
-
-/** Per builder answer: what a later follow-up is doing to its draft. */
+/** Per build: what came before and after it on the same workflow. */
 export type WorkflowBuildTurn = {
-  /** This answer is itself a follow-up (it updates an earlier draft). */
+  /** It changes a workflow that an earlier card on the branch already shows. */
   followUp: boolean;
-  /** The draft name of the build this answer follows up, for its card's title. */
+  /** That workflow's name on the newest earlier card, for its card's title. */
   previousDraftName: string | null;
-  /** A later follow-up is changing this answer's draft (`updating`) or has (`updated`). */
+  /** A later build is changing this card's draft (`updating`) or has (`updated`). */
   supersededBy: "updating" | "updated" | null;
 };
 
-/** A shared turn in the builder's words (its draft name). */
-export const workflowTurnOf = (turn: AgentCommandTurn): WorkflowBuildTurn => ({
-  followUp: turn.followUp,
-  previousDraftName: turn.previousTitle,
-  supersededBy: turn.supersededBy,
-});
+/** The builds of one answer on the branch; `live` while it streams. */
+export type AnswerBuilds = { live: boolean; builds: WorkflowBuildBlock[] };
 
-/** A shared follow-up target in the builder's words (its draft name). */
-export const workflowTargetOf = (target: AgentCommandTarget): WorkflowFollowUpTarget => ({
-  messageId: target.messageId,
-  agentId: target.agentId,
-  agentName: target.agentName,
-  draftName: target.title,
-});
+const workflowOf = (build: WorkflowBuildBlock): string | undefined => build.draft?.workflowId ?? build.workflowId;
+
+/**
+ * What a later build means for the workflow's earlier card. It takes its place
+ * once the user approved it (or, in an old answer, by its draft). Until then the
+ * earlier card stays: refused, unfinished or stopped, nothing changed.
+ */
+function standingOf(build: WorkflowBuildBlock, live: boolean): WorkflowBuildTurn["supersededBy"] {
+  const draft = build.draft;
+  if (draft && (!draft.approval || draft.approval === "approved")) return "updated";
+  if (draft?.approval === "waiting") return "updating";
+  return live && build.stage !== "done" && build.stage !== "failed" ? "updating" : null;
+}
+
+/** Every build of the branch by `buildId`. Only a build that became the workflow takes an earlier card's place. */
+export function workflowBuildTurns(answers: readonly AnswerBuilds[]): Map<string, WorkflowBuildTurn> {
+  const turns = new Map<string, WorkflowBuildTurn>();
+  const newest = new Map<string, WorkflowBuildBlock>();
+  for (const { live, builds } of answers) {
+    for (const build of builds) {
+      const workflowId = workflowOf(build);
+      const previous = workflowId ? newest.get(workflowId) : undefined;
+      turns.set(build.buildId, {
+        followUp: Boolean(previous),
+        previousDraftName: previous?.draft?.name ?? null,
+        supersededBy: null,
+      });
+      if (!workflowId || (build.stage === "done" && !build.draft)) continue;
+      const standing = previous ? standingOf(build, live) : null;
+      if (previous) turns.get(previous.buildId)!.supersededBy = standing;
+      if (!previous || standing === "updated") newest.set(workflowId, build);
+    }
+  }
+  return turns;
+}
 
 // Drafts discarded (or found gone) in this tab: a tile mounted again later
 // (scrolling, a branch switch) still knows, without asking the server.

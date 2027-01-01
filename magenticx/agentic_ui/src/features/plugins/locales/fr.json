@@ -519,6 +519,10 @@
       "name": "Présentations",
       "line": "créer et modifier des .pptx"
     },
+    "workflows": {
+      "name": "Workflows",
+      "line": "concevoir, créer et tester des workflows"
+    },
     "xlsx": {
       "name": "Feuilles de calcul",
       "line": "créer et modifier des .xlsx"

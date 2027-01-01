@@ -8,7 +8,7 @@
  *   /workflows/new?template=<id>            …the builder seeded from a starter template
  *   /workflows/:workflowId/edit             the builder, editing one
  *   /workflows/:workflowId/edit?panel=history   …with its History panel open
- *   /workflows/:workflowId/edit?from=chat       …a Workflow builder draft opened from its chat tile
+ *   /workflows/:workflowId/edit?from=chat       …an agent's draft opened from its chat tile
  *
  * There is no "/workflows" index: workflows are listed (and created) on the
  * Automations page's Workflows area (`/automations?view=workflows`), with a
@@ -84,6 +84,6 @@ export const workflowHistoryPath = (workflowId: string): string =>
 export const FROM_PARAM = "from";
 export const FROM_CHAT = "chat";
 
-/** A Workflow builder draft in the builder, opened from its chat tile: the "Draft from chat" banner leads back. */
+/** An agent's draft in the builder, opened from its chat tile: the "Draft from chat" banner leads back. */
 export const workflowFromChatPath = (workflowId: string): string =>
   `${workflowEditPath(workflowId)}?${FROM_PARAM}=${FROM_CHAT}`;

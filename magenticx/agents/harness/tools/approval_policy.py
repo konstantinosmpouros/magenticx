@@ -10,8 +10,9 @@ hands-off:
                    asks, whatever its server's hints say.
 ``ask_selected``   Only the tools the person switched on in Approvals (their
                    per-tool gates) ask, plus ``execute`` always.
-``autopilot``      Nothing asks — not ``execute``, not any MCP tool, except a
-                   reviewed connector's guarded ones.
+``autopilot``      Nothing asks — not ``execute``, not any MCP tool, except the
+                   guarded ones: a reviewed connector's, the two of a workflow's build,
+                   and those that make, change or delete a schedule.
 =================  ==========================================================
 
 **MCP tools in ``ask_changes``.** A server's ``readOnlyHint`` /
@@ -27,13 +28,31 @@ send, share or delete (the bridge puts both lists in the access bundle, and
 included — an email sent or a file shared cannot be taken back, and the text
 that asks for it may come from an email or a file the agent just read.
 
+**``workflow_finish``** and **``workflow_test_step``** are guarded too: one saves
+the workflow an agent built and puts it live, the other runs one of its steps.
+They ask for a yes or a no, and only when their **reviewer**
+(:attr:`ApprovalPolicy.reviewers`) checked the call and wrote what the card shows,
+from the workflow itself. That is pinned in the state like a connector's item.
+Without it nobody is asked, and the tool does nothing that needs a yes: it acts
+only on what was pinned for its own call.
+
+**``create_schedule``, ``update_schedule`` and ``delete_schedule``** are guarded:
+a schedule acts for the person, on their money, when nobody is looking. Each
+call asks, for a yes or a no.
+
+**How a built-in joins the guarded ones:** its row in ``builtins.BUILTIN_TOOLS``
+says ``guarded=True`` (with ``hitl_default=True, locked=True`` and the category
+``CHANGE``). Nothing here is written for it: :func:`build_policy` reads the flag,
+so it asks in every mode, takes only a yes or a no and is never offered for the
+whole chat. What the person is asked must be in the call's arguments, in words.
+
 **No trust.** Whether a person marked a server Trusted (the ``trusted``
 column the bridge keeps) plays no part here, in any mode: the mode alone
 decides, so a server is never more or less careful than the mode the person
 picked.
 
 The **UX tools** (``ask_user``, ``present_artifact``, ``start_page``, ``present_page``, ``write_todos``,
-``render_chart``, ``notify_user``, the canvas tools) never ask, in any mode — ``ask_user`` is
+``render_chart``, ``notify_user``, the canvas tools, those that build a workflow) never ask, in any mode — ``ask_user`` is
 itself a question, and a question cannot need approval. The per-tool
 **Ask first** gates count only in ``ask_selected``: they are that mode's
 "selected tools". In ``ask_changes`` the mode alone decides, so one switch
@@ -70,10 +89,10 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from enum import Enum
-from typing import Annotated, Any
+from typing import Annotated, Any, NamedTuple
 
 import redis.asyncio as aioredis
 from langchain.agents.middleware import AgentMiddleware, InterruptOnConfig
@@ -127,11 +146,26 @@ _CHANGES = frozenset({ToolCategory.CHANGE, ToolCategory.DESTRUCTIVE, ToolCategor
 #: The private state key the mode is pinned in for the step (see the module doc).
 SNAPSHOT_KEY = "approval_policy"
 
-#: The private state key of what the step's calls are about: ``{tool call id: item}`` (``utils.mcp_items``).
+#: The private state key of what the step's calls are about: ``{tool call id: item}``
+#: (``utils.mcp_items``, or a reviewer's).
 ITEMS_KEY = "approval_items"
+
+
+class Reviewer(NamedTuple):
+    """What checks a built-in's call before the person is asked."""
+
+    #: The word before the card's JSON in the approval's text.
+    label: str
+    #: Given the call, all the calls of the reply and the model request: what the card
+    #: shows, or None when there is nothing to ask.
+    check: Callable[[Mapping[str, Any], Sequence[Mapping[str, Any]], Any], Awaitable[dict[str, Any] | None]]
+
 
 #: Every decision a gated call accepts — what ``interrupt_on={name: True}`` gave.
 _ALL_DECISIONS = ["approve", "edit", "reject", "respond"]
+
+#: What a guarded built-in accepts: what the person is shown is what runs, or nothing does.
+_YES_OR_NO = ["approve", "reject"]
 
 #: Opens the extra entry of an approval request's ``allowed_decisions`` that says
 #: the tool may be allowed for the whole chat, and under which key. The library
@@ -251,16 +285,19 @@ class ApprovalPolicy:
     author_gates: Mapping[str, bool]
     legacy_gated: frozenset[str]
     start: Snapshot
-    #: A reviewed connector's tools by name → their rule (``read`` / ``guarded``).
+    #: The tools with a rule of their own, by name (``read`` / ``guarded``): a reviewed
+    #: connector's, and the guarded built-in ones.
     rules: Mapping[str, str] = field(default_factory=dict)
     #: A connector's tools by name → what reads the item their call is about.
     readers: Mapping[str, ItemReader] = field(default_factory=dict)
+    #: A guarded built-in by name → what checks its call before it may ask.
+    reviewers: Mapping[str, Reviewer] = field(default_factory=dict)
     #: Whether the run belongs to a chat a tool can be allowed for.
     in_chat: bool = False
 
     def chat_key(self, name: str) -> str | None:
         """The key ``name`` may be allowed for the chat under; None when it never may:
-        a UX tool, a connector's guarded one, or a tool this run does not know."""
+        a UX tool, a guarded one, or a tool this run does not know."""
         if self.categories.get(name, ToolCategory.UX) is ToolCategory.UX or self.rules.get(name) == RULE_GUARDED:
             return None
         return self.key_of.get(name)
@@ -318,6 +355,8 @@ class ApprovalPolicy:
             ask, why = False, "cut"  # it will not run: nobody is asked about half a call
         elif name == MESSAGE_AGENT_TOOL_NAME and not _restarts_work(request.tool_call.get("args"), state):
             ask, why = False, "agent_message"
+        elif name in self.reviewers and not self.item_of(request.tool_call, state):
+            ask, why = False, "nothing_to_ask"  # the tool does nothing that needs a yes
         else:
             ask, why = self.decide(name, snapshot)
         logger.info(
@@ -330,18 +369,27 @@ class ApprovalPolicy:
         )
         return ask
 
+    @staticmethod
+    def item_of(tool_call: Mapping[str, Any], state: Any) -> dict[str, Any] | None:
+        """What was pinned for this very call, or None."""
+        items = state.get(ITEMS_KEY) if isinstance(state, Mapping) else None
+        return items.get(tool_call.get("id")) if isinstance(items, Mapping) else None
+
     def describe(self, tool_call: Mapping[str, Any], state: Any, _runtime: Any) -> str:
-        """The request's text for a tool with a reader: the library's own opening, so
+        """The request's text for a tool with a reader or a reviewer: the library's own opening, so
         a client that knows no items shows what it always did, and the item (when it
         was read) as JSON on a line of its own. The arguments are left out: they are
         the model's, and nothing it writes may look like that line."""
         text = f"Tool execution requires approval\n\nTool: {tool_call['name']}"
-        items = state.get(ITEMS_KEY) if isinstance(state, Mapping) else None
-        item = items.get(tool_call.get("id")) if isinstance(items, Mapping) else None
-        return f"{text}\nItem: {json.dumps(item, ensure_ascii=False)}" if item else text
+        item = self.item_of(tool_call, state)
+        reviewer = self.reviewers.get(tool_call["name"])
+        label = reviewer.label if reviewer else "Item"
+        return f"{text}\n{label}: {json.dumps(item, ensure_ascii=False)}" if item else text
 
     def _decisions(self, name: str) -> list[str]:
         """What the person may answer for ``name``, with the offer to allow it for the chat when it stands."""
+        if name in BUILTIN_BY_NAME and self.rules.get(name) == RULE_GUARDED:
+            return list(_YES_OR_NO)
         key = self.chat_key(name) if self.in_chat else None
         return [*_ALL_DECISIONS, chat_allow_offer(key)] if key else list(_ALL_DECISIONS)
 
@@ -352,7 +400,7 @@ class ApprovalPolicy:
             name: InterruptOnConfig(
                 allowed_decisions=self._decisions(name),
                 when=self.should_ask,
-                **({"description": self.describe} if name in self.readers else {}),
+                **({"description": self.describe} if name in self.readers or name in self.reviewers else {}),
             )
             for name in dict.fromkeys(names)
             if self.categories.get(name) is not ToolCategory.UX
@@ -367,17 +415,18 @@ def build_policy(
     legacy_gated: Mapping[str, Any],
     context: Mapping[str, Any] | None,
     approvals: Mapping[str, bool],
+    reviewers: Mapping[str, Reviewer] | None = None,
 ) -> ApprovalPolicy:
     """The policy for one agent build.
 
     ``tools`` are the live tool objects (MCP and native); ``builtin_names`` the
     framework tools deepagents adds (never in ``tools``). ``approvals`` is the
     person's per-tool choice from the run context (``tool_config.approvals``),
-    the gates of the start snapshot.
+    the gates of the start snapshot. ``reviewers`` are this run's, by tool name.
     """
     key_of: dict[str, str] = {}
     categories: dict[str, ToolCategory] = {}
-    rules: dict[str, str] = {}
+    rules: dict[str, str] = {name: RULE_GUARDED for name, builtin in BUILTIN_BY_NAME.items() if builtin.guarded}
     readers: dict[str, ItemReader] = {}
     for tool in tools:
         name = getattr(tool, "name", None)
@@ -412,6 +461,7 @@ def build_policy(
         start=start,
         rules=rules,
         readers=readers,
+        reviewers=reviewers or {},
         # The bridge names the list, even empty, for a chat that can hold one: not
         # for a "Try it" trial or a workflow's step, which have nowhere to take it back.
         in_chat=ctx.get("chat_allowed_tools") is not None,
@@ -420,7 +470,7 @@ def build_policy(
 
 class _ApprovalState(AgentState):
     approval_policy: NotRequired[Annotated[dict[str, Any], PrivateStateAttr]]
-    approval_items: NotRequired[Annotated[dict[str, dict[str, str]], PrivateStateAttr]]
+    approval_items: NotRequired[Annotated[dict[str, dict[str, Any]], PrivateStateAttr]]
 
 
 #: One process-wide client, opened on the first read.
@@ -445,7 +495,7 @@ class ApprovalModeMiddleware(AgentMiddleware):
     cannot be known.
 
     After the call it reads what the connector calls that will ask are about
-    (``utils.mcp_items``). Here and not in the approval step, which runs again on
+    (``utils.mcp_items``), and has a built-in's reviewer check its call. Here and not in the approval step, which runs again on
     resume and cannot wait for a service.
     """
 
@@ -474,24 +524,34 @@ class ApprovalModeMiddleware(AgentMiddleware):
 
     async def awrap_model_call(self, request: Any, handler: Callable[[Any], Any]) -> Any:
         response = await handler(request)
-        items = await self._items(response, request.state)
+        items = await self._items(response, request)
         if not items:
             return response
         return ExtendedModelResponse(model_response=response, command=Command(update={ITEMS_KEY: items}))
 
-    async def _items(self, response: Any, state: Any) -> dict[str, dict[str, str]]:
+    async def _items(self, response: Any, request: Any) -> dict[str, dict[str, Any]]:
         """``{tool call id: item}`` for the reply's calls that will ask and name something."""
-        if not self._policy.readers:
+        policy = self._policy
+        if not policy.readers and not policy.reviewers:
             return {}
-        snapshot = self._policy.snapshot_of(state)
-        calls = [
+        snapshot = policy.snapshot_of(request.state)
+        whole = [
             call
             for message in getattr(response, "result", None) or []
             if isinstance(message, AIMessage)
             for call in message.tool_calls
-            if call["id"] not in cut_calls_of(message) and call["name"] in self._policy.readers and self._policy.decide(call["name"], snapshot)[0]
+            if call["id"] not in cut_calls_of(message)
         ]
-        found = await asyncio.gather(*(self._policy.readers[call["name"]](call["args"]) for call in calls))
+
+        def reading(call: Mapping[str, Any]) -> Awaitable[dict[str, Any] | None]:
+            reviewer = policy.reviewers.get(call["name"])
+            return reviewer.check(call, whole, request) if reviewer else policy.readers[call["name"]](call["args"])
+
+        calls = [
+            call for call in whole
+            if (call["name"] in policy.readers or call["name"] in policy.reviewers) and policy.decide(call["name"], snapshot)[0]
+        ]
+        found = await asyncio.gather(*(reading(call) for call in calls))
         return {str(call["id"]): item for call, item in zip(calls, found) if item}
 
     def _pin(self, state: Any, snapshot: Snapshot) -> dict[str, Any] | None:
@@ -532,6 +592,7 @@ __all__ = [
     "ApprovalMode",
     "ApprovalModeMiddleware",
     "ApprovalPolicy",
+    "Reviewer",
     "Snapshot",
     "build_policy",
     "category_from_hints",

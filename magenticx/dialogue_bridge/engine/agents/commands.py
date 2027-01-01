@@ -10,7 +10,7 @@ with the user's preference flags that decide the memory commands, and:
   committed. The agents service checks again at run time — two independent
   checks, as for everything else that crosses the trust boundary.
 
-An ``agent`` command (plan 50 R10: ``/workflow``) names the platform agent that
+An ``agent`` command (plan 50 R10: ``/research``) names the platform agent that
 answers its turn; the start flow runs that one turn on it
 (``engine.agents.command_agents``) — the slug comes from the catalog, never
 from the client and never hardcoded here.
@@ -117,7 +117,8 @@ async def _with_native_search(db: AsyncSession, user_id: str, commands: list[Com
 
 
 async def _fetch_catalog(db: AsyncSession, user_id: str, agent: AgentTable) -> list[CommandOut]:
-    """The agents service's catalog for this (user, agent). 503 when it cannot answer."""
+    """The agents service's catalog for this (user, agent): 404 when it has no such agent
+    (any more), 503 when it cannot answer."""
     use_memory, search_past_convs = await _preference_flags(db, user_id)
     web_search = await has_web_search_server(db, user_id)
     params: dict[str, Any] = {
@@ -132,6 +133,8 @@ async def _fetch_catalog(db: AsyncSession, user_id: str, agent: AgentTable) -> l
                 params=params,
                 headers=internal_service_headers(get_context().get("request_id")),
             )
+        if response.status_code == status.HTTP_404_NOT_FOUND:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unknown agent.")
         response.raise_for_status()
         commands = CommandListResponse.model_validate(response.json()).commands
     except (httpx.HTTPError, ValueError, ValidationError) as exc:

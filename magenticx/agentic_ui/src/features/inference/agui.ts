@@ -27,7 +27,7 @@ export const TOKEN_USAGE_EVENT_TYPE = "TOKEN_USAGE" as const;
 export const PRESENT_ARTIFACT_EVENT_TYPE = "PRESENT_ARTIFACT" as const;
 export const RENDER_CHART_EVENT_TYPE = "RENDER_CHART" as const;
 export const CONTEXT_COMPACTION_EVENT_TYPE = "CONTEXT_COMPACTION" as const;
-// The Workflow builder's card (plan 50 §3.8.5): its progress, then its draft tile.
+// A workflow build's card (plan 50 §3.8.5): its progress, then its draft tile.
 export const WORKFLOW_BUILD_EVENT_TYPE = "WORKFLOW_BUILD" as const;
 export const WORKFLOW_DRAFT_EVENT_TYPE = "WORKFLOW_DRAFT" as const;
 // Deep research's card events (plan 06): its progress, and the report its tile opens.
@@ -274,7 +274,7 @@ export const RenderChartPayloadSchema = z.object({
 });
 
 // ------------------------------------------------------
-// Workflow builder card (plan 50 §3.8.5)
+// Workflow build card (plan 50 §3.8.5)
 // ------------------------------------------------------
 // Card events are camelCase with nulls dropped (the agents service's
 // `card_value`), so absent fields are optional; nullish still accepts a null.
@@ -335,7 +335,7 @@ export const WorkflowDraftPayloadSchema = z.object({
 // Deep research card (plan 06 §5)
 // ------------------------------------------------------
 // camelCase, nulls dropped (the agents service's `card_value`), like the
-// Workflow builder's card. Nullish everywhere a field may be absent; a
+// workflow build's card. Nullish everywhere a field may be absent; a
 // malformed event is skipped whole by the fold, never half-applied.
 /** The card's stages: it exists only from the research's start (the plan started) on. */
 const RESEARCH_STAGES = [

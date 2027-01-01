@@ -10,7 +10,7 @@
 
 An ``action`` (``/compact``, ``/new`` …) runs in the app and never reaches a
 run; a ``prompt`` command rewrites that one turn and nothing after it; an
-``agent`` command (``/workflow``) does the same on the agent it names, which
+``agent`` command (``/research``) does the same on the agent it names, which
 the bridge runs for that turn only.
 """
 from harness.commands.policy import command_permissions

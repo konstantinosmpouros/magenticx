@@ -245,7 +245,7 @@ The UI shows agentic traces, not just text. `features/inference/timeline.ts` fol
 | `PRESENT_ARTIFACT`, `RENDER_CHART` | File cards (a `.md` opens in the canvas) and charts |
 | `TOOL_OUTPUT_DELTA` | A running tool's output as it arrives |
 | `RESEARCH_PROGRESS`, `RESEARCH_REPORT` | The Deep research card, then its report tile |
-| `WORKFLOW_BUILD`, `WORKFLOW_DRAFT` | The Workflow builder's card, then its draft tile |
+| `WORKFLOW_BUILD`, `WORKFLOW_DRAFT` | The card of a workflow an agent builds, then its draft tile |
 | `TOKEN_USAGE`, `CONTEXT_COMPACTION`, `USER_INTERJECTION` | Usage, compaction marker, a message queued during the answer |
 
 The protocol itself: [agui-protocol.md](../../docs/development/agui-protocol.md).

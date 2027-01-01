@@ -68,7 +68,7 @@ const localTimeZone = (): string | null => {
  * page's Workflows area, where workflows are listed and created. Leaving a
  * saved workflow opens its view (the back button is labelled with its name).
  * `?panel=history` (the workflow view's History link) opens the builder with
- * its History panel showing. `?from=chat` is a Workflow builder draft opened
+ * its History panel showing. `?from=chat` is an agent's draft opened
  * from its chat tile: Back to chat and Discard return to that conversation.
  */
 export default function WorkflowBuilderView() {
@@ -116,7 +116,7 @@ export default function WorkflowBuilderView() {
           // moves to the edit route keeps the same builder.
           seedSpec={template ? workflowTemplateSpec(template, localTimeZone()) : null}
           fromChat={fromChat}
-          // A Workflow builder draft's Back to chat, and where Discard lands.
+          // An agent's draft's Back to chat, and where Discard lands.
           onBackToChat={(conversationId) =>
             conversationId ? navigate(`/c/${encodeURIComponent(conversationId)}`) : navigate(-1)
           }

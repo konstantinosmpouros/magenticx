@@ -2041,7 +2041,7 @@ export type AccountDeletionStatus = z.infer<typeof AccountDeletionStatusSchema>;
 // unavailable — the server refuses an unavailable command anyway.
 const SlashCommandSchema = z.record(z.string(), z.unknown()).transform((raw) => {
   const name = typeof raw.name === "string" && /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(raw.name) ? raw.name : null;
-  // `agent` (plan 50 R10): the turn is answered by another agent (`/workflow` → the Workflow builder).
+  // `agent` (plan 50 R10): the turn is answered by another agent (`/research` → Deep research).
   const kind = raw.kind === "action" || raw.kind === "prompt" || raw.kind === "agent" ? raw.kind : null;
   if (!name || !kind) return null;
   return {

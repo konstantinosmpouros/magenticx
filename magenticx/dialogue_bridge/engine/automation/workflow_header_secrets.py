@@ -4,7 +4,7 @@ A ``fetch`` header whose name looks like a credential (``Authorization``,
 ``X-Api-Key``, ``Cookie`` …) keeps its value in the user's secrets store
 (plan 46 Part A, ``engine.account.user_secrets``), never in the spec. The spec
 holds :data:`SECRET_REF` instead, so drafts, versions, test snapshots, exports
-and the Workflow builder agent's context never see the value.
+and the context of an agent that builds one never see the value.
 
 =========================  ===================================================
 Write (UI)                 ``PUT …/header-secrets`` stores one value, purpose

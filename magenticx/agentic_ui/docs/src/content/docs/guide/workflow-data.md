@@ -92,4 +92,4 @@ Each path is a simple chain, without conditions, loops or an end in it.
 
 ## Sizes
 
-What a step sends to a model can be up to 64 KB. The result of an HTTP request, a tool or a code step can be up to 1 MB. If a page is larger than you need, take out the part that matters with a **Code** step.
+What a step sends to a model can be up to 64 KB. The result of an HTTP request, a tool or a code step can be up to 1 MB. More than 64 KB cannot go to a model or to a **Code** step: ask the source for less, with its own parameters (such as `limit`, `per_page` or a start date), or read only one part of the answer by its path.

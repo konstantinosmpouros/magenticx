@@ -986,7 +986,7 @@
   },
   "start": {
     "agent": "Crealo con l'agente",
-    "agentBody": "Spiega al builder di workflow cosa deve succedere. Chiede ciò che gli serve e ti consegna una bozza da rivedere.",
+    "agentBody": "Spiega al tuo agente cosa deve succedere. Chiede ciò che gli serve e ti consegna una bozza da rivedere.",
     "artPrompt": "ogni mattina…",
     "back": "Automazioni",
     "blank": "Workflow vuoto",

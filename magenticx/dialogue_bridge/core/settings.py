@@ -2196,10 +2196,12 @@ class SchedulerSettings(BaseSettings):
     poll_interval_seconds: int = Field(30, validation_alias="SCHEDULER_POLL_INTERVAL_SECONDS")
     # How many due tasks one tick claims (FOR UPDATE SKIP LOCKED) and fires.
     claim_batch_size: int = Field(10, validation_alias="SCHEDULER_CLAIM_BATCH_SIZE")
-    # Wall-clock watchdog: a fired run exceeding this is cancelled and the fire
-    # marked failed. This is the guard against a headless run hanging forever on
-    # a HITL approval gate (the resume signal only ever comes from a live client).
+    # Watchdog: a schedule's run that has worked longer than this is cancelled and
+    # its fire marked failed. The time it waited for its user is not work.
     run_timeout_seconds: int = Field(600, validation_alias="SCHEDULER_RUN_TIMEOUT_SECONDS")
+    # How long it may wait for its user's answer (an approval, a question). It is
+    # also given up when its schedule's next run is due, which would be skipped.
+    wait_timeout_seconds: int = Field(43200, ge=60, validation_alias="SCHEDULER_WAIT_TIMEOUT_SECONDS")
     max_tasks_per_user: int = Field(50, validation_alias="SCHEDULER_MAX_TASKS_PER_USER")
     # Floor on recurring cadence so a task can't hammer the agents service.
     min_interval_seconds: int = Field(300, validation_alias="SCHEDULER_MIN_INTERVAL_SECONDS")

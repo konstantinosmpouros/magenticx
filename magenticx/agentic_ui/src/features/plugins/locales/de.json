@@ -509,6 +509,10 @@
       "name": "Präsentationen",
       "line": ".pptx erstellen und bearbeiten"
     },
+    "workflows": {
+      "name": "Workflows",
+      "line": "Workflows entwerfen, erstellen und testen"
+    },
     "xlsx": {
       "name": "Tabellen",
       "line": ".xlsx erstellen und bearbeiten"

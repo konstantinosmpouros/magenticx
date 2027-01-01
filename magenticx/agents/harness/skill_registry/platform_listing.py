@@ -3,7 +3,7 @@
 :mod:`.platform` answers *which* platform skills exist; this module describes
 each one for a person: its name and description (from the SKILL.md front
 matter), the licence its ``LICENSE.txt`` carries, where it came from (the repo
-and commit ``SOURCE`` pins), how many files it ships and, on the detail read,
+and commit ``SOURCE`` pins, or :data:`_OWN_LABEL` for one of our own), how many files it ships and, on the detail read,
 the files themselves (text inline, anything else by path and size). The routes in
 ``router/skills.py`` serve it read-only — a platform skill is always on for
 every deep agent, so there is nothing to add, assign or remove.
@@ -28,6 +28,8 @@ logger = get_logger(__name__)
 
 #: The licence file every platform skill ships next to its SKILL.md.
 _LICENCE_FILE = "LICENSE.txt"
+#: The source shown for a skill we wrote: no repo, commit or link goes with it.
+_OWN_LABEL = "mAgenticX"
 #: Build leftovers that are not part of a skill, never counted as its files.
 _IGNORED_DIRS = frozenset({"__pycache__"})
 #: A text file larger than this is listed by path and size, without its text.
@@ -126,14 +128,16 @@ def _describe(platform: PlatformSkills, name: str) -> _Described | None:
             reason=check.refusal,
         )
         return None
+    own = name in platform.own
+    repo, commit = ("", "") if own else (platform.repo, platform.commit)
     row = PlatformSkill(
         name=check.name,
         description=check.description,
         licence=_licence(folder),
-        source_label=_source_label(platform.repo),
-        source_repo=platform.repo,
-        source_commit=platform.commit,
-        upstream_url=_upstream_url(platform.repo, platform.commit, name),
+        source_label=_OWN_LABEL if own else _source_label(repo),
+        source_repo=repo,
+        source_commit=commit,
+        upstream_url=_upstream_url(repo, commit, name),
         file_count=_file_count(folder),
     )
     return _Described(row=row, skill_md=raw.decode("utf-8"), folder=folder)
@@ -141,15 +145,17 @@ def _describe(platform: PlatformSkills, name: str) -> _Described | None:
 
 def _describe_all(platform: PlatformSkills) -> tuple[_Described, ...]:
     """Every readable platform skill, by name."""
-    return _describe_cached(platform.root, platform.repo, platform.commit, platform.names)
+    return _describe_cached(platform.root, platform.repo, platform.commit, platform.names, platform.own)
 
 
 @lru_cache(maxsize=4)
-def _describe_cached(root: Path, repo: str, commit: str, names: frozenset[str]) -> tuple[_Described, ...]:
+def _describe_cached(
+    root: Path, repo: str, commit: str, names: frozenset[str], own: frozenset[str],
+) -> tuple[_Described, ...]:
     """The folder ships with the image and never changes while the process runs,
     so one read is enough. Keyed on the hashable parts of :class:`PlatformSkills`
     (its ``upstream`` map is a dict, so the object itself cannot be a key)."""
-    platform = PlatformSkills(root=root, repo=repo, commit=commit, names=names)
+    platform = PlatformSkills(root=root, repo=repo, commit=commit, names=names, own=own)
     described = (_describe(platform, name) for name in sorted(names))
     return tuple(item for item in described if item is not None)
 

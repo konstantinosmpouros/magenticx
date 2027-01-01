@@ -19,7 +19,7 @@ If something is true for every answer of one agent, put it in that agent's instr
 
 ## The built-in ones
 
-Four skills are always on, for every agent: Word documents, Excel spreadsheets, PowerPoint presentations and PDF files. They are how agents make and edit such files.
+Five skills are always on, for every agent. Four are for Word documents, Excel spreadsheets, PowerPoint presentations and PDF files: they are how agents make and edit such files. The fifth, **Workflows**, is how an agent designs, builds and tests a [workflow](/docs/guide/workflows) for you.
 
 ## Add one from the catalogue
 

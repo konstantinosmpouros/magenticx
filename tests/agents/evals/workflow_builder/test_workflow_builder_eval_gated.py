@@ -4,7 +4,7 @@ Both run ``run_eval.py`` in a subprocess, so the suite's own fixtures (test
 keys, a stub memory pool, the test model catalogue) cannot leak into the run:
 
 * ``test_dry_run_drives_the_harness_end_to_end`` — the scripted model, the
-  real builder tools, ``ask_user`` pause and resume, the real store; needs
+  real workflow tools, ``ask_user`` pause and resume, the real store; needs
   ``WORKFLOW_EVAL_DATABASE_URL``, no provider;
 * ``test_the_full_eval`` — the real eval on the owner's key; also needs
   ``WORKFLOW_EVAL_PROVIDER_CREDENTIALS`` and ``WORKFLOW_EVAL_MODEL``. It fails

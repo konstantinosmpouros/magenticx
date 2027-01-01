@@ -363,13 +363,14 @@ class RenderChartEvent(BaseModel):
 
 
 # ------------------------------------------------------------------
-# Card events: the Workflow builder's build card (plan 50 R10)
+# Card events: the card of a workflow an agent builds (plan 50 R10)
 # ------------------------------------------------------------------
 #: The most log lines, graph nodes/edges, issues and assumptions one event carries.
 MAX_CARD_LOG_CHARS = 300
 MAX_CARD_ISSUES = 50
 MAX_CARD_ASSUMPTIONS = 10
 MAX_CARD_ASSUMPTION_CHARS = 300
+MAX_CARD_NEEDS = 10
 
 
 class _CardModel(BaseModel):
@@ -408,24 +409,34 @@ class BuildGraph(_CardModel):
     edges: List[BuildGraphEdge] = Field(default_factory=list, max_length=200)
 
 
+class StepTest(_CardModel):
+    """The agent's test of one step of the workflow it builds: it began, or how it went."""
+
+    step_id: str = Field(alias="stepId", max_length=64)
+    status: Literal["running", "passed", "failed"]
+
+
 class WorkflowBuildEvent(_CardModel):
     """The build card's progress (``WORKFLOW_BUILD``).
 
     Sent at every step of a build: the stage, the newest log line, the draft's
     shape when it changed (``graph`` absent = unchanged) and a 0-1 progress.
     ``workflowId`` is null until the draft row exists (the first patch).
-    ``existing`` is true when the row is a workflow the user already saved
-    (opened with ``workflow_open``, or a saved draft a reply continues): the
-    card then says nothing runs until they publish, not until they save.
+    ``existing`` is true when it changes a workflow the user already saved. That
+    one stays as it is until they approve. ``approving`` is the wait for that.
+    ``test`` is there when a step's test began or ended; a later one of the same
+    step replaces it.
     """
 
+    #: The run id, or ``<run id>:2`` for the answer's second build: one card each.
     build_id: str = Field(alias="buildId", max_length=64)
     workflow_id: Optional[str] = Field(default=None, alias="workflowId", max_length=64)
-    stage: Literal["asking", "planning", "building", "checking", "done", "failed"]
+    stage: Literal["asking", "planning", "building", "checking", "approving", "done", "failed"]
     log: Optional[BuildLogLine] = None
     graph: Optional[BuildGraph] = None
     progress: float = Field(ge=0.0, le=1.0)
     existing: Optional[bool] = None
+    test: Optional[StepTest] = None
 
 
 class WorkflowIssue(_CardModel):
@@ -438,12 +449,21 @@ class WorkflowIssue(_CardModel):
 
 
 class WorkflowDraftEvent(_CardModel):
-    """The build's outcome (``WORKFLOW_DRAFT``): the draft the card's tile opens.
+    """The workflow as the user is asked to approve it, and what came of it (``WORKFLOW_DRAFT``).
 
-    ``status`` is ``done`` (no strict errors), ``finished_with_issues`` (the
-    fix budget ran out with errors left) or ``stopped`` (a hard limit ended
-    the build). A build the user stopped sends none: the UI reads that from
-    the run's own status.
+    One per change of ``approval``; each replaces the one before of its ``buildId``:
+
+    * ``waiting``: the user is being asked; nothing is saved.
+    * ``approved``: it is saved. ``live`` says whether it also runs from now on;
+      when it does not, ``needs`` says what only the user can add first.
+    * ``declined``: nothing was saved, and no workflow of theirs changed.
+    * ``not_asked``: nothing was saved, and the user is not being asked: the
+      answer ended before they could be (``status`` ``finished_with_issues``:
+      errors left; ``stopped``: a limit), or what they approved could not be saved.
+
+    An event without ``approval`` is from before one approval saved and published:
+    its workflow is a draft the user opens, saves and publishes. A build the user
+    stopped sends none: the UI reads that from the run's own status.
     """
 
     build_id: str = Field(alias="buildId", max_length=64)
@@ -456,6 +476,13 @@ class WorkflowDraftEvent(_CardModel):
     status: Literal["done", "finished_with_issues", "stopped"]
     #: A workflow the user already saved, changed by this build (see ``WorkflowBuildEvent``).
     existing: Optional[bool] = None
+    approval: Optional[Literal["waiting", "approved", "declined", "not_asked"]] = None
+    #: With ``approved``: it runs from now on.
+    live: Optional[bool] = None
+    #: When it runs next by itself (ISO 8601, UTC).
+    next_run: Optional[str] = Field(default=None, alias="nextRun", max_length=64)
+    #: What only the user can add before it can go live, a sentence each.
+    needs: List[str] = Field(default_factory=list, max_length=MAX_CARD_NEEDS)
 
 
 # ------------------------------------------------------------------

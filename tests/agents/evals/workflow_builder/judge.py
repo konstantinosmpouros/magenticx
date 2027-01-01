@@ -2,13 +2,13 @@
 
 Off unless asked for (``run_eval.py --judge`` or ``WORKFLOW_EVAL_JUDGE=1``): it
 costs one model call per case, on the same provider credentials as the
-builder. The prompt and the reply parser are pure functions (tested without a
+agent. The prompt and the reply parser are pure functions (tested without a
 model); :func:`judge_case` is the only part that calls one, and the normal test
 suite never does.
 
 The judge sees the request, the chat turns before it, the questions the
-builder asked with the scripted answers, and the final draft with positions
-left out. It never sees the builder's own messages: it grades the result, not
+agent asked with the scripted answers, and the final draft with positions
+left out. It never sees the agent's own messages: it grades the result, not
 the explanation.
 """
 from __future__ import annotations

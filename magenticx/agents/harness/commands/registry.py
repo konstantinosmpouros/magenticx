@@ -7,7 +7,7 @@ carries the reason, so the menu can say why instead of hiding it. The same
 check refuses it at run time: the bridge validates an invocation first, but this
 service never trusts that alone.
 
-An ``agent`` command (``/workflow``) runs only on the agent its file names: the
+An ``agent`` command (``/research``) runs only on the agent its file names: the
 bridge routes the turn there, and this service refuses it on any other agent,
 so a client can never use a command to give an agent another one's turn.
 """

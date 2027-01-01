@@ -69,4 +69,4 @@ A source shows where a claim came from. It does not prove the claim. Open the pa
 
 The work goes on when you close the page or open another chat. In the sidebar, a mark shows which conversations are still being written. Up to 5 answers can be written for you at once.
 
-An approval or a question waits for you. There are three exceptions: a research closes after 30 minutes without an answer, a scheduled run after 10 minutes, and a workflow after 24 hours.
+An approval or a question waits for you. There are three exceptions: a research closes after 30 minutes without an answer, a scheduled run after 12 hours or when its next run is due, and a workflow after 24 hours.

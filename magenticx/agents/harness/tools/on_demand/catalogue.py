@@ -16,11 +16,15 @@ from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
 from langchain_core.tools import BaseTool
 from langchain_core.utils.function_calling import convert_to_openai_tool
+from pydantic import BaseModel, ValidationError
 
 from harness.tools.canvas_comments import ADD_TOOL_NAME, LIST_TOOL_NAME, REPLY_TOOL_NAME
 from harness.tools.canvas_suggestions import REVIEW_TOOL_NAME
 from harness.tools.conversations import CONVERSATION_TOOL_NAMES
 from harness.tools.notify_user import NOTIFY_USER_TOOL_NAME
+from harness.tools.schedules.names import CREATE_TOOL_NAME, SCHEDULE_TOOL_NAMES
+from harness.tools.schedules.rules import SCHEDULE_OR_WORKFLOW
+from harness.tools.workflow_builder.names import BUILD_TOOL_NAME, WORKFLOW_TOOL_NAMES
 from utils.mcp_sessions import META_SERVER
 
 #: How long a tool's line may be: a server's description can be paragraphs.
@@ -41,6 +45,8 @@ class BuiltinGroup:
     tools: tuple[str, ...]
     #: What to say in a run that has none of them.
     absent: str
+    #: How to choose between some of its tools, told with its list where a run has them all.
+    choose: tuple[frozenset[str], str] | None = None
 
 
 #: A new built-in tool the agent need not think of by itself goes in a group
@@ -65,6 +71,14 @@ BUILTIN_GROUPS: dict[str, BuiltinGroup] = {
     "notify": BuiltinGroup(
         "Notify the user", "send a notification to the user's phone while you work", (NOTIFY_USER_TOOL_NAME,),
         "The user cannot be notified from this run.",
+    ),
+    # What should happen without the user starting it.
+    "automations": BuiltinGroup(
+        "Automations", "make something run by itself, once at a time or every morning (a schedule), or as fixed steps "
+        "(a workflow); see, change or delete the user's schedules and workflows",
+        (*SCHEDULE_TOOL_NAMES, *WORKFLOW_TOOL_NAMES),
+        "Schedules and workflows can only be made in a chat with the user.",
+        choose=(frozenset({CREATE_TOOL_NAME, BUILD_TOOL_NAME}), SCHEDULE_OR_WORKFLOW),
     ),
 }
 _GROUP_OF = {name: key for key, group in BUILTIN_GROUPS.items() for name in group.tools}
@@ -165,7 +179,10 @@ class ToolCatalogue:
 
     def listing(self, source: Source) -> str:
         """One source's tools, a line each."""
-        return f"{source.title}:\n{self._rows(source.tools)}\n\nLoad the ones you need with load_tools."
+        group = BUILTIN_GROUPS.get(source.key)
+        between, rule = (group and group.choose) or (frozenset(), "")
+        choose = f"\n\n{rule}" if rule and between <= {tool.name for tool in source.tools} else ""
+        return f"{source.title}:\n{self._rows(source.tools)}{choose}\n\nLoad the ones you need with load_tools."
 
     def matching(self, words: str) -> dict[str, list[BaseTool]]:
         """The tools with the most of ``words`` in their name or description, by source key."""
@@ -206,6 +223,34 @@ class ToolCatalogue:
         return [known for score, known in sorted(scored, key=lambda item: -item[0]) if score][:5]
 
     # ------------------------------------------------------------------- use
+    def readable(self, name: str, arguments: Mapping[str, Any]) -> dict[str, Any]:
+        """The arguments with a list or an object that was written as JSON text read as what it is.
+
+        Small models do that, and the tool takes only the list or the object:
+        as text it would be refused, over and over. Anything else stays as written.
+        """
+        read = dict(arguments)
+        tool = self._by_name.get(name)
+        if tool is None:
+            return read
+        fields = (self.definition(tool).get("parameters") or {}).get("properties") or {}
+        for key, value in arguments.items():
+            field = fields.get(key)
+            if not isinstance(field, dict) or not isinstance(value, str):
+                continue
+            # An optional one is written as "this or null".
+            kinds = {str(each.get("type")) for each in field.get("anyOf") or [field] if isinstance(each, dict)} - {"null"}
+            wanted = {"array": list, "object": dict}.get(kinds.pop()) if len(kinds) == 1 else None
+            if wanted is None:
+                continue
+            try:
+                parsed = json.loads(value)
+            except ValueError:
+                continue
+            if isinstance(parsed, wanted):
+                read[key] = parsed
+        return read
+
     def problems(self, name: str, arguments: Mapping[str, Any]) -> list[str]:
         """What is wrong with a call's arguments, checked before anybody is asked to approve it."""
         tool = self._by_name.get(name)
@@ -216,7 +261,19 @@ class ToolCatalogue:
             errors = sorted(Draft202012Validator(schema).iter_errors(dict(arguments)), key=lambda e: list(map(str, e.path)))
         except SchemaError:  # a server's own schema can be malformed: it judges the call itself
             return []
-        return [f"{'.'.join(map(str, error.path)) or 'arguments'}: {error.message[:200]}" for error in errors[:_MAX_PROBLEMS]]
+        if errors:
+            return [f"{'.'.join(map(str, error.path)) or 'arguments'}: {error.message[:200]}" for error in errors[:_MAX_PROBLEMS]]
+        # Our own tools may know more than a schema can say, such as a moment that has passed.
+        if not (isinstance(tool.args_schema, type) and issubclass(tool.args_schema, BaseModel)):
+            return []
+        try:
+            tool.args_schema.model_validate(dict(arguments))
+        except ValidationError as exc:
+            # An argument the run fills in itself (``tool_call_id``) is not the agent's to give.
+            own = [error for error in exc.errors() if not error["loc"] or error["loc"][0] in schema.get("properties", {})]
+            return [f"{'.'.join(map(str, error['loc'])) or 'arguments'}: {error['msg'].removeprefix('Value error, ')}"
+                    for error in own[:_MAX_PROBLEMS]]
+        return []
 
 
 __all__ = ["BUILTIN_GROUPS", "BuiltinGroup", "Source", "ToolCatalogue", "absent_group", "one_line"]

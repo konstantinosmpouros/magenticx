@@ -147,8 +147,6 @@
       "menu": "Ajouter à votre message",
       "upload": "Importer des fichiers",
       "researchAria": "Recherche",
-      "workflow": "Workflow",
-      "workflowAria": "Créateur de workflows",
       "commands": "Commandes",
       "commandsAria": "Commandes slash",
       "notOffered": "Non proposé pour cet agent",
@@ -161,7 +159,8 @@
       "connectors": "Connecteurs",
       "connectorsAria": "Connecteurs",
       "connectorAria": "{{name}} actif pour vos agents",
-      "manageConnectors": "Gérer les connecteurs"
+      "manageConnectors": "Gérer les connecteurs",
+      "availableAfter": "Disponible à la fin de la réponse"
     }
   },
   "agent": {
@@ -278,12 +277,6 @@
     "failed": "Échec de la dictée",
     "micUnavailable": "Micro indisponible"
   },
-  "workflowBuilder": {
-    "name": "Créateur de workflows",
-    "askAgent": "Demandez des modifications à {{agent}}...",
-    "describe": "Décrivez le workflow à créer...",
-    "availableAfter": "Disponible à la fin de la réponse"
-  },
   "deepResearch": {
     "ask": "Posez une question de recherche...",
     "followUp": "Demandez des modifications du rapport...",
@@ -371,8 +364,6 @@
     "upToLinks_other": "jusqu’à {{count}} liens",
     "via": "via {{server}}",
     "letContinue": "Laisser l’agent continuer",
-    "editWorkflow": "Modifier votre workflow",
-    "untilPublish": "rien ne s’exécute tant que vous ne l’avez pas publié",
     "messageSubagent": "Envoyer un message à un sous-agent",
     "messageParent": "Envoyer un message à l’agent qui l’a lancé",
     "checkSession": "Consulter la session d’un sous-agent"
@@ -483,7 +474,10 @@
       "messageAgent": "Impossible d’envoyer le message",
       "checkSession": "Impossible de consulter la session",
       "startConversation": "Impossible de lancer la conversation",
-      "changeConversations": "Impossible de modifier les conversations"
+      "changeConversations": "Impossible de modifier les conversations",
+      "createSchedule": "Impossible de créer le planning",
+      "changeSchedule": "Impossible de modifier le planning",
+      "deleteSchedules": "Impossible de supprimer les plannings"
     },
     "timedOut": "délai dépassé",
     "phrase": {
@@ -1726,7 +1720,10 @@
     "conversation_other": "{{count}} nouvelles conversations",
     "tidy_one": "{{count}} conversation rangée",
     "tidy_many": "{{count}} conversations rangées",
-    "tidy_other": "{{count}} conversations rangées"
+    "tidy_other": "{{count}} conversations rangées",
+    "schedule_one": "{{count}} planning",
+    "schedule_many": "{{count}} plannings",
+    "schedule_other": "{{count}} plannings"
   },
   "conversationTools": {
     "start": "Nouvelle conversation",
@@ -1766,6 +1763,49 @@
       "unarchive_many": "Sortir {{count}} conversations des archives",
       "unarchive_other": "Sortir {{count}} conversations des archives"
     }
+  },
+  "scheduleTools": {
+    "create": "Créer un planning",
+    "change": "Modifier le planning",
+    "pause": "Suspendre le planning",
+    "resume": "Reprendre le planning",
+    "delete": "Supprimer le planning",
+    "deleteMany_one": "Supprimer {{count}} planning",
+    "deleteMany_many": "Supprimer {{count}} plannings",
+    "deleteMany_other": "Supprimer {{count}} plannings",
+    "list": "Regarder vos plannings",
+    "setTimes": "À heures fixes",
+    "perDay_one": "{{count}} exécution par jour",
+    "perDay_many": "{{count}} exécutions par jour",
+    "perDay_other": "{{count}} exécutions par jour",
+    "chatsStay_one": "Ses chats restent",
+    "chatsStay_many": "Leurs chats restent",
+    "chatsStay_other": "Leurs chats restent",
+    "newName": "Nouveau nom",
+    "when": "Quand",
+    "nextRuns": "Prochaines exécutions",
+    "state": "État",
+    "hereAgent": "L’agent de ce chat",
+    "ends": "Se termine",
+    "noEnd": "Sans fin",
+    "deleted": "Supprimé"
+  },
+  "workflowAsk": {
+    "turnOn": "Enregistrer et activer le workflow",
+    "change": "Modifier le workflow",
+    "test": "Tester l’étape",
+    "forReal": "Ce test est réel",
+    "does": "Ce qu’elle fait",
+    "after": "Quand {{name}} se termine",
+    "byHand": "Quand vous le lancez",
+    "steps": "Étapes",
+    "changes": "Envoie ou modifie",
+    "agentActs": "L’agent peut agir seul",
+    "callsServer": "Appelle {{server}}",
+    "callsAny": "Appelle une adresse web",
+    "alsoLive": "Aussi mis en ligne",
+    "ownChanges": "Les modifications que vous n’aviez pas publiées",
+    "needs": "Attendu de vous avant qu’il fonctionne"
   },
   "panel": {
     "button": "Panneau latéral",
@@ -1856,7 +1896,8 @@
       "canvas": "Canvas",
       "charts": "Graphiques",
       "skills": "Skills",
-      "notify": "Notifications"
+      "notify": "Notifications",
+      "automations": "Automatisations"
     }
   }
 }

@@ -85,8 +85,8 @@ function storedCard<Card>(config: AgentCommandConfig<Card>, message: MessageOut)
 }
 
 /**
- * An agent command's mode in the open conversation (plan 50 §3.8.1, made
- * generic by plan 06 P0 for `/workflow` and `/research`): each answer's card,
+ * An agent command's mode in the open conversation (plan 50 §3.8.1, plan 06
+ * P0: `/research` and `/deep-research`): each answer's card,
  * whether a follow-up is changing it, and the **mode** — while the agent's
  * answer is the last message (and no run is going), a message without a
  * command goes to that agent and continues its result. The composer shows it

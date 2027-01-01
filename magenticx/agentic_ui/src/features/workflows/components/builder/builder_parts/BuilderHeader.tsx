@@ -23,7 +23,7 @@ const PILL =
  * (edited in place, sized to its text) · save status (the draft saves
  * itself, R5) · issues pill · **Changes** (only with unpublished changes
  * to a live version: what the draft changed since — the user's edits and the
- * Workflow builder's alike — at the top of the History panel) · **Test run** · **Publish vN+1** (disabled
+ * agents' alike — at the top of the History panel) · **Test run** · **Publish vN+1** (disabled
  * with issues or nothing new; its tooltip says why) · ⋯ (Settings, Version
  * history, Delete). Test run (plan 50 R7) saves the pending edit and runs the
  * draft as a test — published or not (D2) — then opens the run.

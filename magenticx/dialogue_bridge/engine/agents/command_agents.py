@@ -1,7 +1,7 @@
-"""Agent commands in the bridge (plan 50 R10): who answers a ``/workflow`` turn, and how often.
+"""Agent commands in the bridge (plan 50 R10): who answers a ``/research`` turn, and how often.
 
-An ``agent`` command (``/workflow``) hands **one turn** to the platform agent the
-agents service's command catalog names for it (the Workflow builder) — the slug
+An ``agent`` command (``/research``, ``/deep-research``) hands **one turn** to
+the platform agent the agents service's command catalog names for it — the slug
 comes from the catalog row (:class:`schema.CommandOut.agent`), never from the
 client and never hardcoded here. Such an agent is ``hidden``: never in the
 picker, never the conversation's agent (``records.create_inference_run_record``
@@ -11,95 +11,72 @@ leaves ``conversation.agent`` alone), and it runs only:
 * on a **follow-up** — a turn whose user message replies to one of that
   agent's own answers. The client asks for it by sending the hidden agent's id
   as ``agentId``; anything else (a new branch elsewhere, the first turn) is a
-  400 like an unknown agent. The client leaves "builder mode" by sending the
+  400 like an unknown agent. The client leaves that mode by sending the
   conversation's own agent again. A retry re-runs its prompt's command, or is
   a follow-up when its prompt was.
 
-Every run on a hidden agent counts against its user's **limit for that
-command** (a fixed hourly window in Redis, one counter per command —
-``agentcmd:<command>:…``): the command's own ``runsPerHour`` from its catalog
-row (``/research`` and ``/deep-research`` 5 each, plan 06), else
-:data:`BUILDS_PER_HOUR`. A follow-up carries no command: it counts under the
-command that started its answers (:func:`chain_command_name` — one agent may
-answer several commands), else the agent's first command in the catalog
-(:func:`engine.agents.commands.agent_command_row`). A command marked
-``countsOn: "start"`` (``/research``, ``/deep-research``) is not counted per
-turn at all: its agent counts the start of the real work through
-:func:`count_command_start`, so the conversation before it costs no run. Past the limit the start is
-a 429 with ``Retry-After`` (and the command's name, so the UI words it),
-before anything is written. Redis unreachable is a 503 — the limit fails
-closed.
+A hidden agent **no command names any more** is retired
+(:func:`is_retired`): the Workflow builder was one, until every agent could
+build workflows. Its answers stay in old conversations, and a client may still
+name it (an open page, the mobile app, a queued message); every such turn goes
+to the conversation's own agent instead of failing.
+
+A command with a ``runsPerHour`` in its catalog row has a **limit** per user (a
+fixed hourly window in Redis, one counter per command: ``agentcmd:<command>:…``).
+Its agent counts the start of the real work through
+:func:`count_command_start`, so the conversation before it (questions, a plan)
+costs no run. Past the limit that start is a 429 with ``Retry-After`` (and the
+command's name, so the UI words it). Redis unreachable is a 503 — the limit
+fails closed.
 
 What such a run gets in its context (:func:`command_agent_context`): the result
 its answer continues (``command_target``, read from the card events of the
-agent's answers — the agents service checks it is really that conversation's
-agent draft), the command the run answers (``agent_command``: the turn's own,
-or on a follow-up the one that started its answers — Deep Research's mode
-comes from it) and the owner's agents and models (``owner_catalog``) — the
-bridge owns these, so the agent reads them from the run, never from the
-model. The target is:
+agent's answers) and the command the run answers (``agent_command``: the turn's
+own, or on a follow-up the one that started its answers — Deep Research's mode
+comes from it). The target is:
 
 =================================  ==========================================
 a reply to one of its answers      that answer's result (back through its
                                    follow-ups that changed nothing)
-any other turn — a bare            the newest result the agent produced up
-``/workflow``                      this turn's branch, marked
-                                   ``via='latest'``: the agents service then
-                                   continues it, saved since or not (it is the
-                                   builder's own work here); any other
-                                   workflow is changed only after the user
-                                   approves it (once per workflow in the
-                                   conversation)
-no answer of the agent's above     no target: a new draft
+any other turn — a bare command    the newest result the agent produced up
+                                   this turn's branch, marked ``via='latest'``
+no answer of the agent's above     no target
 =================================  ==========================================
 """
 from __future__ import annotations
 
 import hashlib
 import time
-from typing import Any, Iterable
+from collections.abc import Iterable, Mapping
+from typing import Any
 
 from fastapi import HTTPException, status
 from redis.exceptions import RedisError
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.cache import LazyRedis
 from core.database import AgentTable, MessageTable
 from core.logging import get_logger, hash_identifier
-from engine.agents import model_availability
 from engine.agents.commands import agent_command_row
-from engine.agents.catalog import (
-    get_cached_agents,
-    get_platform_agent_by_slug,
-    is_hidden_agent,
-    list_user_agents,
-)
+from engine.agents.catalog import get_platform_agent_by_slug, is_hidden_agent
 from schema import CommandOut
 
 logger = get_logger(__name__)
 
-#: Runs on a hidden command agent one user may start per hour, per command,
-#: when the command sets no ``runsPerHour`` of its own.
-BUILDS_PER_HOUR = 10
 _WINDOW_SECONDS = 3600
-#: Most agents / models one run's ``owner_catalog`` lists.
-MAX_CATALOG_AGENTS = 50
-MAX_CATALOG_MODELS = 60
-_MAX_DESCRIPTION = 500
 #: Card events whose ``value`` names the result a follow-up continues (event → key):
-#: the Workflow builder's draft id, Deep Research's report document (plan 06).
+#: Deep Research's report document (plan 06).
 RESULT_EVENTS = {
-    "WORKFLOW_DRAFT": "workflowId",
-    "WORKFLOW_BUILD": "workflowId",
     "RESEARCH_REPORT": "documentPath",
     "RESEARCH_PROGRESS": "documentPath",
 }
 
 _UNAVAILABLE = "This command is unavailable right now."
-_LIMIT_UNAVAILABLE = "Builds can't be started right now. Try again in a moment."
+_LIMIT_UNAVAILABLE = "This can't be started right now. Try again in a moment."
 
 
-class BuildLimiter(LazyRedis):
+class CommandLimiter(LazyRedis):
     """Fixed hourly windows per user and command (``agentcmd:<command>:<user hash>:<hour>``).
 
     A holder with a lazily opened client, so tests point it at their in-process
@@ -108,7 +85,7 @@ class BuildLimiter(LazyRedis):
 
     _PREFIX = "agentcmd:"
 
-    async def hit(self, user_id: str, *, command: str, limit: int = BUILDS_PER_HOUR) -> None:
+    async def hit(self, user_id: str, *, command: str, limit: int) -> None:
         """Count one run of ``command``; 429 (``Retry-After``) past ``limit``, 503 without Redis."""
         now = time.time()
         window = int(now // _WINDOW_SECONDS)
@@ -121,12 +98,12 @@ class BuildLimiter(LazyRedis):
             pipe.expire(key, _WINDOW_SECONDS + 60)
             count = int((await pipe.execute())[0])
         except RedisError as exc:
-            logger.warning("agent_command_limit_unavailable", "Could not count a build; refusing it",
+            logger.warning("agent_command_limit_unavailable", "Could not count a command's start; refusing it",
                            error_type=type(exc).__name__)
             raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_LIMIT_UNAVAILABLE) from exc
         if count > limit:
             retry_after = max(1, int((window + 1) * _WINDOW_SECONDS - now))
-            logger.info("agent_command_rate_limited", "A build was refused by its hourly limit",
+            logger.info("agent_command_rate_limited", "A command's start was refused by its hourly limit",
                         user_ref=hash_identifier(user_id), retry_after=retry_after, command=command)
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -136,7 +113,7 @@ class BuildLimiter(LazyRedis):
             )
 
 
-build_limiter = BuildLimiter()
+command_limiter = CommandLimiter()
 
 
 async def command_agent(command: CommandOut) -> AgentTable:
@@ -186,12 +163,19 @@ def _chain_result_id(messages: list[MessageTable], answer: MessageTable, agent_i
     return None
 
 
-def _latest_result_id(messages: list[MessageTable], user_message_id: str, agent_id: str) -> str | None:
-    """The newest result id ``agent_id``'s answers name up this turn's branch, or ``None``.
+def newest_on_branch(
+    messages: Iterable[MessageTable],
+    user_message_id: str,
+    events: Mapping[str, str],
+    *,
+    agent_id: str | None = None,
+) -> str | None:
+    """The newest result id this turn's branch names in ``events`` cards, or ``None``.
 
     Walks the parents from the turn's user message (its own branch only — never
     a sibling's), newest first, at most :data:`MAX_BRANCH_MESSAGES` messages; the
-    first answer by ``agent_id`` that names a result wins.
+    first answer that names a result wins. ``agent_id`` reads only that agent's
+    answers.
     """
     by_id = {m.id: m for m in messages}
     user = by_id.get(user_message_id)
@@ -203,8 +187,8 @@ def _latest_result_id(messages: list[MessageTable], user_message_id: str, agent_
         if current is None or current.id in seen:
             return None
         seen.add(current.id)
-        if current.sender == "ai" and current.agent_id == agent_id:
-            found = _result_id(current)
+        if current.sender == "ai" and (agent_id is None or current.agent_id == agent_id):
+            found = _result_id(current, events)
             if found is not None:
                 return found
         current = by_id.get(current.parent_message_id) if current.parent_message_id else None
@@ -264,33 +248,25 @@ async def route_turn(
     return agent
 
 
-async def check_build_start(
-    db: AsyncSession,
-    user_id: str,
-    agent: AgentTable,
-    command: CommandOut | None = None,
-    *,
-    follow_up_command: str | None = None,
-) -> None:
-    """Before a run on a hidden agent is created: its models (the usual provider
-    refusal), then one run counted against its command's hourly limit.
+async def is_retired(db: AsyncSession, user_id: str, agent_id: str | None, agent: AgentTable | None) -> bool:
+    """Whether ``agent_id`` names a hidden agent that no command names any more.
 
-    ``command`` is the turn's agent command; a follow-up has none, so its
-    command is ``follow_up_command`` (the one that started its answers,
-    :func:`chain_command_name`) or else the agent's first in the catalog. A
-    hidden agent no command names is counted under its own slug at the
-    default limit.
+    ``agent`` is what looking the id up gave. ``None`` may still be one: the
+    agents service has stopped listing it, and its row is kept, inactive. A turn
+    meant for a retired agent belongs to the conversation's own agent. Right after
+    a release the cached row may still be active while the agents service says 404:
+    that is gone too. When the catalog cannot answer, the agent is taken as still there.
     """
-    await model_availability.require_run_models(db, user_id, agent)
-    if command is None or command.kind != "agent":
-        command = await agent_command_row(db, user_id, agent, name=follow_up_command)
-    if command is not None and command.countsOn == "start":
-        # Counted when its agent reports the work really started (count_command_start):
-        # the conversation before it (questions, a plan proposal) costs no run.
-        return
-    name = command.name if command is not None else str(getattr(agent, "slug", "") or "hidden")
-    limit = command.runsPerHour if command is not None and command.runsPerHour else BUILDS_PER_HOUR
-    await build_limiter.hit(user_id, command=name, limit=limit)
+    if not agent_id:
+        return False
+    if agent is None:
+        return bool(await db.scalar(select(AgentTable.hidden).where(AgentTable.id == agent_id)))
+    if not is_hidden_agent(agent):
+        return False
+    try:
+        return await agent_command_row(db, user_id, agent) is None
+    except HTTPException as exc:
+        return exc.status_code == status.HTTP_404_NOT_FOUND
 
 
 async def count_command_start(db: AsyncSession, user_id: str, agent_slug: str, command_name: str) -> None:
@@ -299,14 +275,15 @@ async def count_command_start(db: AsyncSession, user_id: str, agent_slug: str, c
     Its agent calls this when the work really begins (the user started the
     research's plan), through the internal route. The command must be one of
     that agent's ``counts-on: start`` commands in the catalog: anything else
-    is a 404 (never a free pass to the limiter). 429 past the hourly limit
-    (the same detail a turn's start gets), 503 when Redis is down.
+    is a 404 (never a free pass to the limiter). 429 past the hourly limit,
+    503 when Redis is down.
     """
     agent = await get_platform_agent_by_slug(agent_slug)
     command = await agent_command_row(db, user_id, agent, name=command_name) if agent is not None else None
     if command is None or command.name != command_name or command.countsOn != "start":
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No such command start to count.")
-    await build_limiter.hit(user_id, command=command.name, limit=command.runsPerHour or BUILDS_PER_HOUR)
+    if command.runsPerHour:
+        await command_limiter.hit(user_id, command=command.name, limit=command.runsPerHour)
 
 
 async def pause_limit_seconds(db: AsyncSession, user_id: str, agent: AgentTable) -> float | None:
@@ -331,13 +308,13 @@ async def pause_limit_seconds(db: AsyncSession, user_id: str, agent: AgentTable)
     return float(command.pauseSeconds)
 
 
-def _result_id(answer: MessageTable | None) -> str | None:
-    """The newest result id an answer's card events name (``RESULT_EVENTS``), or ``None``."""
+def _result_id(answer: MessageTable | None, result_events: Mapping[str, str] = RESULT_EVENTS) -> str | None:
+    """The newest result id an answer's card events name, or ``None``."""
     events = answer.raw_events if answer is not None and isinstance(answer.raw_events, list) else []
     for event in reversed(events):
         if not isinstance(event, dict) or event.get("type") != "CUSTOM":
             continue
-        key = RESULT_EVENTS.get(str(event.get("name")))
+        key = result_events.get(str(event.get("name")))
         value = event.get("value") if isinstance(event.get("value"), dict) else {}
         found = value.get(key) if key else None
         if isinstance(found, str) and found:
@@ -345,39 +322,13 @@ def _result_id(answer: MessageTable | None) -> str | None:
     return None
 
 
-async def _owner_agents(db: AsyncSession, user_id: str) -> list[dict[str, Any]]:
-    rows = [*get_cached_agents(), *await list_user_agents(db, user_id)]
-    return [
-        {"id": a.id, "name": a.name, "description": (a.description or "")[:_MAX_DESCRIPTION],
-         "kind": "custom" if a.owner_user_id else "platform"}
-        for a in rows if not is_hidden_agent(a)
-    ][:MAX_CATALOG_AGENTS]
-
-
-async def _owner_models(db: AsyncSession, user_id: str) -> list[dict[str, Any]]:
-    try:
-        choices = await model_availability.builder_model_choices(db, user_id)
-    except HTTPException:
-        return []  # the catalogue is down: the agent offers the default model only
-    # The default first, so the cap can never drop it.
-    choices = sorted(choices, key=lambda c: not c.get("default"))
-    return [
-        {"spec": c["id"], "name": c["label"], "provider": c["provider"], "default": bool(c.get("default"))}
-        for c in choices
-    ][:MAX_CATALOG_MODELS]
-
-
-async def command_agent_context(
-    db: AsyncSession, user_id: str, agent: Any, *, messages: Iterable[MessageTable], user_message_id: str | None
+def command_agent_context(
+    agent: Any, *, messages: Iterable[MessageTable], user_message_id: str | None
 ) -> dict[str, Any]:
     """The run context a hidden (command) agent's run adds; ``{}`` for any other agent."""
-    if not is_hidden_agent(agent):
+    if not is_hidden_agent(agent) or not user_message_id:
         return {}
-    context: dict[str, Any] = {
-        "owner_catalog": {"agents": await _owner_agents(db, user_id), "models": await _owner_models(db, user_id)},
-    }
-    if not user_message_id:
-        return context
+    context: dict[str, Any] = {}
     messages = list(messages)
     command_name = chain_command_name(messages, user_message_id, agent.id)
     if command_name is not None:
@@ -389,22 +340,22 @@ async def command_agent_context(
             context["command_target"] = {"result_id": result_id}
         return context
     # A bare command turn: continue the agent's newest result on this branch, if any.
-    result_id = _latest_result_id(messages, user_message_id, agent.id)
+    result_id = newest_on_branch(messages, user_message_id, RESULT_EVENTS, agent_id=agent.id)
     if result_id is not None:
         context["command_target"] = {"result_id": result_id, "via": "latest"}
     return context
 
 
 __all__ = [
-    "BUILDS_PER_HOUR",
-    "BuildLimiter",
-    "build_limiter",
+    "CommandLimiter",
     "chain_command_name",
-    "check_build_start",
-    "count_command_start",
     "command_agent",
     "command_agent_context",
+    "command_limiter",
+    "count_command_start",
     "is_follow_up",
+    "is_retired",
+    "newest_on_branch",
     "pause_limit_seconds",
     "route_turn",
 ]

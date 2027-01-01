@@ -1130,6 +1130,32 @@
       "title": "SourcesEvent",
       "type": "object"
     },
+    "StepTest": {
+      "additionalProperties": false,
+      "description": "The agent's test of one step of the workflow it builds: it began, or how it went.",
+      "properties": {
+        "stepId": {
+          "maxLength": 64,
+          "title": "Stepid",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "running",
+            "passed",
+            "failed"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "stepId",
+        "status"
+      ],
+      "title": "StepTest",
+      "type": "object"
+    },
     "TaskLaunchedEvent": {
       "description": "This run started a background task: ``start_async_task`` returned its id.\n\nThe UI folds it into the \"Started task\" reference block, linked to the\ntask's node in the conversation's task tree. It carries no status: the\ntask outlives this run, and its life arrives on the conversation channel.\n\n``name`` is the ``subagent_type`` the model asked for and ``description``\nthe task it was given — both read off the launching tool call's args.\n``action`` is ``\"update\"`` when a message put a finished task back to work:\nthe same live card, running again — the name then comes from the tree.",
       "properties": {
@@ -1612,7 +1638,7 @@
     },
     "WorkflowBuildEvent": {
       "additionalProperties": false,
-      "description": "The build card's progress (``WORKFLOW_BUILD``).\n\nSent at every step of a build: the stage, the newest log line, the draft's\nshape when it changed (``graph`` absent = unchanged) and a 0-1 progress.\n``workflowId`` is null until the draft row exists (the first patch).\n``existing`` is true when the row is a workflow the user already saved\n(opened with ``workflow_open``, or a saved draft a reply continues): the\ncard then says nothing runs until they publish, not until they save.",
+      "description": "The build card's progress (``WORKFLOW_BUILD``).\n\nSent at every step of a build: the stage, the newest log line, the draft's\nshape when it changed (``graph`` absent = unchanged) and a 0-1 progress.\n``workflowId`` is null until the draft row exists (the first patch).\n``existing`` is true when it changes a workflow the user already saved. That\none stays as it is until they approve. ``approving`` is the wait for that.\n``test`` is there when a step's test began or ended; a later one of the same\nstep replaces it.",
       "properties": {
         "buildId": {
           "maxLength": 64,
@@ -1638,6 +1664,7 @@
             "planning",
             "building",
             "checking",
+            "approving",
             "done",
             "failed"
           ],
@@ -1683,6 +1710,17 @@
           ],
           "default": null,
           "title": "Existing"
+        },
+        "test": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StepTest"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -1695,7 +1733,7 @@
     },
     "WorkflowDraftEvent": {
       "additionalProperties": false,
-      "description": "The build's outcome (``WORKFLOW_DRAFT``): the draft the card's tile opens.\n\n``status`` is ``done`` (no strict errors), ``finished_with_issues`` (the\nfix budget ran out with errors left) or ``stopped`` (a hard limit ended\nthe build). A build the user stopped sends none: the UI reads that from\nthe run's own status.",
+      "description": "The workflow as the user is asked to approve it, and what came of it (``WORKFLOW_DRAFT``).\n\nOne per change of ``approval``; each replaces the one before of its ``buildId``:\n\n* ``waiting``: the user is being asked; nothing is saved.\n* ``approved``: it is saved. ``live`` says whether it also runs from now on;\n  when it does not, ``needs`` says what only the user can add first.\n* ``declined``: nothing was saved, and no workflow of theirs changed.\n* ``not_asked``: nothing was saved, and the user is not being asked: the\n  answer ended before they could be (``status`` ``finished_with_issues``:\n  errors left; ``stopped``: a limit), or what they approved could not be saved.\n\nAn event without ``approval`` is from before one approval saved and published:\nits workflow is a draft the user opens, saves and publishes. A build the user\nstopped sends none: the UI reads that from the run's own status.",
       "properties": {
         "buildId": {
           "maxLength": 64,
@@ -1759,6 +1797,57 @@
           ],
           "default": null,
           "title": "Existing"
+        },
+        "approval": {
+          "anyOf": [
+            {
+              "enum": [
+                "waiting",
+                "approved",
+                "declined",
+                "not_asked"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Approval"
+        },
+        "live": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Live"
+        },
+        "nextRun": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Nextrun"
+        },
+        "needs": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 10,
+          "title": "Needs",
+          "type": "array"
         }
       },
       "required": [

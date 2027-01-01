@@ -1,4 +1,4 @@
-"""Platform skills (plan 44): the document skills every deep agent gets.
+"""Platform skills (plan 44): the document skills and our own that every deep agent gets.
 
 Pinned here:
 
@@ -9,8 +9,9 @@ Pinned here:
   skills and can never change them;
 * it is the lowest-precedence source: an agent's own or a user's skill of the
   same name wins;
-* the shipped folder holds the four skills, each with its licence, and the
-  upstream commit they were taken from.
+* the shipped folder holds the four document skills, each with its licence,
+  and the upstream commit they were taken from, beside the skills of our own,
+  which the update script never touches.
 """
 from __future__ import annotations
 
@@ -25,6 +26,7 @@ from deepagents.backends import FilesystemBackend
 REPO = Path(__file__).resolve().parents[2]
 SHIPPED = REPO / "magenticx" / "agents" / "harness" / "skill_registry" / "platform_skills"
 DOCUMENT_SKILLS = ("docx", "xlsx", "pptx", "pdf")
+OWN_SKILLS = ("workflows",)
 
 
 @pytest.fixture()
@@ -144,6 +146,40 @@ def test_the_tree_is_exactly_what_source_records():
     assert source["repo"] == "https://github.com/anthropics/skills"
     assert len(source["commit"]) == 40
     assert source["tree"] == BUILDER.tree_hash(SHIPPED)
+
+
+def test_our_own_skills_are_named_in_source_and_ship_with_a_licence():
+    source = dict(line.split(" ", 1) for line in (SHIPPED / "SOURCE").read_text(encoding="utf-8").splitlines())
+    assert tuple(source["own"].split()) == BUILDER.OWN_SKILLS == OWN_SKILLS
+    assert {path.name for path in SHIPPED.iterdir() if path.is_dir()} == {*DOCUMENT_SKILLS, *OWN_SKILLS}
+    for name in OWN_SKILLS:
+        assert (SHIPPED / name / "SKILL.md").read_text(encoding="utf-8").startswith(f"---\nname: {name}\n")
+        assert "MIT License" in (SHIPPED / name / "LICENSE.txt").read_text(encoding="utf-8")
+
+
+def test_an_update_keeps_our_own_skills_and_replaces_the_rest(tmp_path, monkeypatch):
+    """A build rewrites what came from upstream; a skill of ours has no upstream to come back from."""
+    upstream, out = tmp_path / "upstream", tmp_path / "out"
+    for name in DOCUMENT_SKILLS:
+        (upstream / "skills" / name).mkdir(parents=True)
+        (upstream / "skills" / name / "SKILL.md").write_text(f"---\nname: {name}\n---\nNew\n", encoding="utf-8", newline="\n")
+    for stale in ("docx/old.py", "gone/SKILL.md", "workflows/SKILL.md", "workflows/patterns/digest.md"):
+        (out / stale).parent.mkdir(parents=True, exist_ok=True)
+        (out / stale).write_bytes(b"before\r\n")
+    monkeypatch.setattr(BUILDER, "EDITS", {name: [] for name in DOCUMENT_SKILLS})
+    monkeypatch.setattr(BUILDER, "upstream_ref", lambda *_: "ref")
+    BUILDER.build(upstream, "c" * 40, out)
+
+    assert {path.name for path in out.iterdir()} == {*DOCUMENT_SKILLS, "workflows", "SOURCE"}
+    assert not (out / "docx" / "old.py").exists()
+    assert (out / "workflows" / "SKILL.md").read_bytes() == b"before\r\n"
+    assert (out / "workflows" / "patterns" / "digest.md").is_file()
+    source = dict(line.split(" ", 1) for line in (out / "SOURCE").read_text(encoding="utf-8").splitlines())
+    assert source["own"] == "workflows"
+    (out / "workflows" / "SKILL.md").write_text("after", encoding="utf-8")
+    assert source["tree"] == BUILDER.tree_hash(out)  # ours may change without a build
+    (out / "docx" / "SKILL.md").write_text("after", encoding="utf-8")
+    assert source["tree"] != BUILDER.tree_hash(out)
 
 
 def test_the_shared_office_tooling_is_the_same_in_every_skill():

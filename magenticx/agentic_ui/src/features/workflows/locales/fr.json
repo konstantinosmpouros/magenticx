@@ -986,7 +986,7 @@
   },
   "start": {
     "agent": "Le créer avec l’agent",
-    "agentBody": "Dites au créateur de workflows ce qui doit se passer. Il demande ce dont il a besoin et vous remet un brouillon à relire.",
+    "agentBody": "Dites à votre agent ce qui doit se passer. Il demande ce dont il a besoin et vous remet un brouillon à relire.",
     "artPrompt": "chaque matin…",
     "back": "Automatisations",
     "blank": "Workflow vierge",

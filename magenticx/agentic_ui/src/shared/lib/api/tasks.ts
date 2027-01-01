@@ -72,6 +72,7 @@ export async function updateScheduledTask(
   if (typeof payload.notify === "boolean") body.notify = payload.notify;
   if (typeof payload.maxRuns === "number") body.maxRuns = payload.maxRuns;
   if (payload.expiresAt) body.expiresAt = payload.expiresAt;
+  if (payload.clearEnd) body.clearEnd = true;
   if (payload.scheduleKind) body.scheduleKind = payload.scheduleKind;
   if (payload.runAt) body.runAt = payload.runAt;
   if (typeof payload.intervalSeconds === "number") body.intervalSeconds = payload.intervalSeconds;

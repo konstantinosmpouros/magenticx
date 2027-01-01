@@ -17,7 +17,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import type { Agent, ScheduleFormInitial, ScheduledTaskCreatePayload } from "@/shared/lib/types";
+import type { Agent, ScheduleFormInitial, ScheduleFormPayload } from "@/shared/lib/types";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { EASE_ENTER, EASE_EXIT } from "@/shared/lib/motion/panels";
 import { cn } from "@/shared/lib/utils";
@@ -41,7 +41,7 @@ type ScheduleDialogProps = {
   templateLabel?: string | null;
   submitting: boolean;
   submitError?: string | null;
-  onSubmit: (payload: ScheduledTaskCreatePayload) => void;
+  onSubmit: (payload: ScheduleFormPayload) => void;
   onClose: () => void;
 };
 

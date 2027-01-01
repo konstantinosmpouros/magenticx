@@ -373,6 +373,16 @@ export type StartedConversationBlock = {
 };
 
 /**
+ * A schedule the agent created or changed, drawn as its card. Made when an
+ * answer is drawn (`withAgentTalk`), never by the fold.
+ */
+export type ScheduleBlock = {
+  kind: "schedule";
+  id: string;
+  tool: TimelineToolExecution;
+};
+
+/**
  * A message the user sent while the run worked, which the run read at its next
  * step (SSE plan phase 5, USER_INTERJECTION) — drawn where the agent read it,
  * so the answer around it makes sense. Persisted with the run's events.
@@ -439,7 +449,7 @@ export type WorkflowBuildDraft = {
 };
 
 /**
- * One `/workflow` build in an answer (plan 50 §3.8): ONE card, not a stream of
+ * One workflow build in an answer (plan 50 §3.8): ONE card, not a stream of
  * turns. Opened at the first `WORKFLOW_BUILD` of its `buildId` and updated in
  * place by the rest — the last stage and progress, every log line in order,
  * the last graph seen — then given its draft by `WORKFLOW_DRAFT`, when the
@@ -573,6 +583,7 @@ export type TimelineBlock =
   | AgentMessageBlock
   | AgentTalkBlock
   | StartedConversationBlock
+  | ScheduleBlock
   | UserInterjectionBlock
   | WorkflowBuildBlock
   | ResearchBlock

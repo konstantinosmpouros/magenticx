@@ -42,6 +42,7 @@ from router.internal.agent_commands import router as internal_agent_commands_rou
 from router.internal.conversations import router as internal_conversations_router
 from router.internal.credentials import router as internal_credentials_router
 from router.internal.memory import router as internal_memory_router
+from router.internal.schedules import router as internal_schedules_router
 
 __all__ = [
     "account_choice_router",
@@ -70,6 +71,7 @@ __all__ = [
     "internal_conversations_router",
     "internal_credentials_router",
     "internal_memory_router",
+    "internal_schedules_router",
     "mcp_oauth_router",
     "mcp_servers_router",
     "memories_router",

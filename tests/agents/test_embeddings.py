@@ -22,7 +22,7 @@ from harness.models.catalog import CATALOG, dev_layer, _DevModel
 from harness.models.errors import EmbeddingsUnsupported, ProviderKeyMissing
 from harness.models.factory import build_embeddings
 from harness.models.providers.google import model_layer
-from harness.abstractions.user_agents import agent_model_options, is_offered_model
+from harness.models.offered import agent_model_options, is_offered_model
 
 HEADER = "X-Provider-Credentials"
 
