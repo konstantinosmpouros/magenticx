@@ -24,7 +24,7 @@ import { useReducedMotion } from "framer-motion";
 
 import { COMPANION_PET_GEOMETRY, PET_MOVE_THRESHOLD_PX, PET_SCHEDULE, PET_TICK_MS } from "@/shared/lib/consts";
 import { PetAwareness, PetRig, PetScheduler, giggle, hoverLean, hoverLeave, nodOff, trackPointer, wake } from "@/shared/lib/pet-motion";
-import type { CompanionState, PetEnv, PetRun, PetScene, PetStageHandle, PetStageOptions } from "@/shared/lib/types";
+import type { CompanionState, PetEnv, PetRun, PetStageHandle, PetStageOptions } from "@/shared/lib/types";
 
 export function usePetStage({ stageRef, scenes, filler, targets, busy, typing, aware = false }: PetStageOptions): PetStageHandle {
   const reduceMotion = useReducedMotion() ?? false;
@@ -233,10 +233,5 @@ export function usePetStage({ stageRef, scenes, filler, targets, busy, typing, a
     [stageRef, startHover, reduceMotion],
   );
 
-  const react = useCallback((scene: PetScene) => {
-    awareRef.current?.rest();
-    void rigRef.current?.play(scene);
-  }, []);
-
-  return { state, hover, handlers, react };
+  return { state, hover, handlers };
 }

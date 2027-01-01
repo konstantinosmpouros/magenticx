@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import { Check, Info, Loader2, RotateCcw } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
@@ -13,11 +13,10 @@ import {
   ApprovalToolTile,
 } from "@/features/chat/components/approval_parts/ApprovalActionParts";
 import { ApprovalBatchRow } from "@/features/chat/components/approval_parts/ApprovalBatchRow";
-import { APPROVAL_EASE } from "@/features/chat/lib/approvalMotion";
-import { CLIP_CARD } from "@/features/chat/lib/paneHeight";
 import { ApprovalDetailPanel } from "@/features/chat/components/approval_parts/ApprovalDetailPanel";
 import { ApprovalReasonField } from "@/features/chat/components/approval_parts/ApprovalReasonField";
 import { ApprovalReceipt } from "@/features/chat/components/approval_parts/ApprovalReceipt";
+import { ApprovalSurface } from "@/features/chat/components/approval_parts/ApprovalSurface";
 import {
   approvalSentence,
   hasApprovalPanel,
@@ -65,11 +64,11 @@ type BusyKind = "approve" | "reject" | "send" | "chat";
 /** The last decision sent, kept so a failed send can be tried again as it was. */
 type Sent = { resolved: HitlActionDecision[]; busy: BusyKind; receipt: Receipt };
 
-/** Focus the card itself when focus fell to the page (what held it went away). */
-const focusIfLost = (node: HTMLElement | null) => {
+/** Focus the card itself when focus fell to the page, or is in the part that is going away (`from`). */
+const focusIfLost = (node: HTMLElement | null, from?: HTMLElement | null) => {
   if (!node) return;
   const active = document.activeElement;
-  if (!active || active === document.body) node.focus({ preventScroll: true });
+  if (!active || active === document.body || from?.contains(active)) node.focus({ preventScroll: true });
 };
 
 /**
@@ -93,6 +92,9 @@ const focusIfLost = (node: HTMLElement | null) => {
  * "Allow for this chat" stands between them when the backend offers it: one call,
  * or several of the same tool with none decided yet.
  *
+ * Once the answer went through, the ask fades into its one-line receipt
+ * (`ApprovalSurface`).
+ *
  * The approval mode itself is set only from the composer (its chip), never here.
  * Key it by the interrupt id, so a new interrupt starts a fresh card.
  */
@@ -108,8 +110,8 @@ export function ApprovalCard({
   takeover = false,
 }: ApprovalCardProps) {
   const { t } = useTranslation(["chat", "common"]);
-  const reduceMotion = useReducedMotion();
-  const sectionRef = useRef<HTMLElement>(null);
+  const askRef = useRef<HTMLElement>(null);
+  const receiptRef = useRef<HTMLElement>(null);
   const lastSent = useRef<Sent | null>(null);
   const actions = useMemo(
     () => presentApprovalActions(interrupt.content, originOf ?? undefined),
@@ -127,13 +129,16 @@ export function ApprovalCard({
   // The row whose panel is open: the first one that has something to read.
   const [open, setOpen] = useState(() => actions.findIndex(hasApprovalPanel));
 
+  // Mounted with its answer already sent, it was never an ask here.
+  const [asked] = useState(!sent);
+
   useEffect(() => {
     // Keyboard users start at the card, not on Allow: nothing is pressed by a
     // key that was meant for the composer this card replaced.
-    if (takeover) focusIfLost(sectionRef.current);
+    if (takeover) focusIfLost(askRef.current);
   }, [takeover]);
   useEffect(() => {
-    if (receipt) focusIfLost(sectionRef.current);
+    if (receipt) focusIfLost(receiptRef.current, askRef.current);
   }, [receipt]);
 
   const send = async (next: Sent) => {
@@ -296,176 +301,176 @@ export function ApprovalCard({
   );
 
   return (
-    <motion.section
-      ref={sectionRef}
-      tabIndex={-1}
-      initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.24, ease: APPROVAL_EASE }}
-      aria-labelledby={shown ? undefined : titleId}
-      aria-label={shown ? t("approval.aria") : undefined}
-      data-busy={busy !== null}
-      {...CLIP_CARD}
-      className={cn(
-        "overflow-hidden rounded-[1.4rem] border bg-card [container-type:inline-size] outline-none shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_8px_24px_-12px_hsl(var(--foreground)/0.12)] transition-colors duration-200",
-        takeover && "z-20",
-        shown?.kind === "approved" ? "border-success/30" : shown?.kind === "rejected" ? "border-destructive/25" : "border-border",
-      )}
-    >
-      {shown ? (
-        <ApprovalReceipt {...shown} />
-      ) : !batch ? (
-        // ---------------- one call ----------------
-        <>
-          <div className="flex items-center gap-3 px-4 py-3.5">
-            <ApprovalToolTile action={single} />
-            <div className="min-w-0 flex-1">
-              {askerLine}
-              <h3 id={titleId} className="text-[15px] font-semibold leading-snug text-foreground">
-                <ApprovalSentence action={single} />
-              </h3>
-              <div className="mt-0.5">
-                <ApprovalMeta action={single} extra={queued} />
-              </div>
-            </div>
-            <div className={cn("hidden shrink-0 items-center", offersChat ? "gap-2" : "gap-1", beside)}>{singleButtons}</div>
-          </div>
-          <ApprovalDetailPanel action={single} />
-        </>
-      ) : (
-        // ---------------- several calls ----------------
-        <>
-          <div className="px-4 pb-2.5 pt-4">
-            {askerLine}
-            <h3 id={titleId} className="text-[15px] font-semibold text-foreground">
-              {t("approval.batchTitle", { count: total })}
-            </h3>
-          </div>
-          <ol className="divide-y divide-border/60 border-t border-border/60">
-            {actions.map((action, i) => (
-              <ApprovalBatchRow
-                key={i}
-                action={action}
-                decision={decisions[i]}
-                expanded={open === i}
-                onToggle={() => setOpen(open === i ? -1 : i)}
-                onApprove={() => decideRow(i, "approve")}
-                onReject={() => decideRow(i, "reject")}
-                onClear={() => setDecision(i, null)}
-                reason={reasons[i]}
-                onReasonChange={(value) => setReason(i, value)}
-                disabled={disabled}
-              />
-            ))}
-          </ol>
-        </>
-      )}
-
-      {!shown && error ? (
-        <div
-          role="alert"
-          className="flex items-center gap-2 border-t border-destructive/20 bg-destructive/[0.04] px-4 py-2 text-xs text-destructive"
-        >
-          <Info className="h-3.5 w-3.5 shrink-0" aria-hidden />
-          <span className="min-w-0 flex-1 break-words">{t("approval.sendFailed", { error })}</span>
-          <button
-            type="button"
-            onClick={retry}
-            disabled={disabled}
-            aria-disabled={runBlockedReason ? true : undefined}
-            data-unavailable={runBlockedReason ? "true" : undefined}
-            title={runBlockedReason ?? undefined}
-            aria-label={runBlockedReason ? t("approval.retryBlocked", { reason: runBlockedReason }) : undefined}
-            className="focus-ring inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2 font-medium hover:bg-destructive/10 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-transparent"
+    <div className="relative">
+      <AnimatePresence>
+        {shown ? (
+          <ApprovalSurface
+            key="receipt"
+            ref={receiptRef}
+            takeover={takeover}
+            replaces={asked}
+            label={t("approval.aria")}
+            className={shown.kind === "approved" ? "border-success/30" : shown.kind === "rejected" ? "border-destructive/25" : "border-border"}
           >
-            <RotateCcw className="h-3 w-3" aria-hidden /> {t("common:actions.retry")}
-          </button>
-        </div>
-      ) : null}
+            <ApprovalReceipt {...shown} />
+          </ApprovalSurface>
+        ) : (
+          <ApprovalSurface key="ask" ref={askRef} takeover={takeover} labelledBy={titleId} busy={busy !== null} className="border-border">
+            {!batch ? (
+              // ---------------- one call ----------------
+              <>
+                <div className="flex items-center gap-3 px-4 py-3.5">
+                  <ApprovalToolTile action={single} />
+                  <div className="min-w-0 flex-1">
+                    {askerLine}
+                    <h3 id={titleId} className="text-[15px] font-semibold leading-snug text-foreground">
+                      <ApprovalSentence action={single} />
+                    </h3>
+                    <div className="mt-0.5">
+                      <ApprovalMeta action={single} extra={queued} />
+                    </div>
+                  </div>
+                  <div className={cn("hidden shrink-0 items-center", offersChat ? "gap-2" : "gap-1", beside)}>{singleButtons}</div>
+                </div>
+                <ApprovalDetailPanel action={single} />
+              </>
+            ) : (
+              // ---------------- several calls ----------------
+              <>
+                <div className="px-4 pb-2.5 pt-4">
+                  {askerLine}
+                  <h3 id={titleId} className="text-[15px] font-semibold text-foreground">
+                    {t("approval.batchTitle", { count: total })}
+                  </h3>
+                </div>
+                <ol className="divide-y divide-border/60 border-t border-border/60">
+                  {actions.map((action, i) => (
+                    <ApprovalBatchRow
+                      key={i}
+                      action={action}
+                      decision={decisions[i]}
+                      expanded={open === i}
+                      onToggle={() => setOpen(open === i ? -1 : i)}
+                      onApprove={() => decideRow(i, "approve")}
+                      onReject={() => decideRow(i, "reject")}
+                      onClear={() => setDecision(i, null)}
+                      reason={reasons[i]}
+                      onReasonChange={(value) => setReason(i, value)}
+                      disabled={disabled}
+                    />
+                  ))}
+                </ol>
+              </>
+            )}
 
-      {shown ? null : !batch ? (
-        // One call: the footer is the optional reason, and a phone's two buttons under it.
-        <div className="space-y-2 border-t border-border/60 p-2.5 [@container(min-width:30rem)]:px-3">
-          <ApprovalReasonField value={reasons[0]} onChange={(value) => setReason(0, value)} disabled={disabled} />
-          <div className={cn("grid grid-cols-2 gap-2", below)}>{singleButtons}</div>
-        </div>
-      ) : (
-        // Wraps: in a language with long words the buttons of a narrow card go under the count.
-        <div className="flex min-h-[52px] flex-wrap items-center justify-end gap-2 border-t border-border/60 px-2.5 py-2 [@container(min-width:30rem)]:px-3">
-          {/* Where the batch stands: one dot per action, in its order. */}
-          <div className="flex min-w-fit flex-1 items-center gap-2.5 pl-1.5">
-            <span aria-hidden className="flex shrink-0 items-center gap-1">
-              {decisions.map((d, i) => (
-                <span
-                  key={i}
-                  className={cn(
-                    "h-2 w-2 rounded-full transition-colors",
-                    d === "approve" ? "bg-success" : d === "reject" ? "bg-destructive" : "bg-muted-foreground/25",
-                  )}
-                />
-              ))}
-            </span>
-            <span aria-live="polite" className="truncate text-xs tabular-nums text-muted-foreground">
-              {left ? (
-                <>
-                  {/* A narrow card (a phone) has Deny all and Decide N more beside it, so the
-                      count is "0/3" there; the dots already show which rows are decided. */}
-                  <span className="sr-only">{t("approval.decidedOf", { decided, total })}</span>
-                  <span aria-hidden className="[@container(min-width:30rem)]:hidden">{t("approval.decidedShort", { decided, total })}</span>
-                  <span aria-hidden className="hidden [@container(min-width:30rem)]:inline">
-                    {t("approval.decidedOf", { decided, total })}
-                  </span>
-                </>
-              ) : denied ? (
-                t("approval.allowedDenied", { allowed: total - denied, denied })
-              ) : (
-                t("approval.allAllowed")
-              )}
-            </span>
-          </div>
-          {autopilot && decided === 0 ? chatButton : null}
-          {autopilot && decided === 0 ? (
-            <Button
-              type="button"
-              onClick={allowAll}
-              disabled={disabled}
-              className="h-9 shrink-0 gap-1.5 rounded-full px-4 text-[13px] font-semibold"
-            >
-              {busy === "send" ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-              ) : (
-                <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden />
-              )}
-              {t("approval.allowAll", { count: total })}
-            </Button>
-          ) : (
-            <>
-              {decided === 0 ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={denyAll}
-                  disabled={disabled}
-                  className="h-9 shrink-0 gap-1.5 rounded-full px-3.5 text-[13px] font-medium text-muted-foreground hover:text-destructive"
-                >
-                  {busy === "reject" ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
-                  {t("approval.denyAll")}
-                </Button>
-              ) : null}
-              {decided === 0 ? chatButton : null}
-              <Button
-                type="button"
-                disabled={left > 0 || disabled}
-                onClick={sendAll}
-                className="h-9 shrink-0 gap-1.5 rounded-full px-4 text-[13px] font-semibold"
+            {error ? (
+              <div
+                role="alert"
+                className="flex items-center gap-2 border-t border-destructive/20 bg-destructive/[0.04] px-4 py-2 text-xs text-destructive"
               >
-                {busy === "send" ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
-                {left > 0 ? t("approval.decideMore", { count: left }) : t("approval.send")}
-              </Button>
-            </>
-          )}
-        </div>
-      )}
-    </motion.section>
+                <Info className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                <span className="min-w-0 flex-1 break-words">{t("approval.sendFailed", { error })}</span>
+                <button
+                  type="button"
+                  onClick={retry}
+                  disabled={disabled}
+                  aria-disabled={runBlockedReason ? true : undefined}
+                  data-unavailable={runBlockedReason ? "true" : undefined}
+                  title={runBlockedReason ?? undefined}
+                  aria-label={runBlockedReason ? t("approval.retryBlocked", { reason: runBlockedReason }) : undefined}
+                  className="focus-ring inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2 font-medium hover:bg-destructive/10 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-transparent"
+                >
+                  <RotateCcw className="h-3 w-3" aria-hidden /> {t("common:actions.retry")}
+                </button>
+              </div>
+            ) : null}
+
+            {!batch ? (
+              // One call: the footer is the optional reason, and a phone's two buttons under it.
+              <div className="space-y-2 border-t border-border/60 p-2.5 [@container(min-width:30rem)]:px-3">
+                <ApprovalReasonField value={reasons[0]} onChange={(value) => setReason(0, value)} disabled={disabled} />
+                <div className={cn("grid grid-cols-2 gap-2", below)}>{singleButtons}</div>
+              </div>
+            ) : (
+              // Wraps: in a language with long words the buttons of a narrow card go under the count.
+              <div className="flex min-h-[52px] flex-wrap items-center justify-end gap-2 border-t border-border/60 px-2.5 py-2 [@container(min-width:30rem)]:px-3">
+                {/* Where the batch stands: one dot per action, in its order. */}
+                <div className="flex min-w-fit flex-1 items-center gap-2.5 pl-1.5">
+                  <span aria-hidden className="flex shrink-0 items-center gap-1">
+                    {decisions.map((d, i) => (
+                      <span
+                        key={i}
+                        className={cn(
+                          "h-2 w-2 rounded-full transition-colors",
+                          d === "approve" ? "bg-success" : d === "reject" ? "bg-destructive" : "bg-muted-foreground/25",
+                        )}
+                      />
+                    ))}
+                  </span>
+                  <span aria-live="polite" className="truncate text-xs tabular-nums text-muted-foreground">
+                    {left ? (
+                      <>
+                        {/* A narrow card (a phone) has Deny all and Decide N more beside it, so the
+                            count is "0/3" there; the dots already show which rows are decided. */}
+                        <span className="sr-only">{t("approval.decidedOf", { decided, total })}</span>
+                        <span aria-hidden className="[@container(min-width:30rem)]:hidden">{t("approval.decidedShort", { decided, total })}</span>
+                        <span aria-hidden className="hidden [@container(min-width:30rem)]:inline">
+                          {t("approval.decidedOf", { decided, total })}
+                        </span>
+                      </>
+                    ) : denied ? (
+                      t("approval.allowedDenied", { allowed: total - denied, denied })
+                    ) : (
+                      t("approval.allAllowed")
+                    )}
+                  </span>
+                </div>
+                {autopilot && decided === 0 ? chatButton : null}
+                {autopilot && decided === 0 ? (
+                  <Button
+                    type="button"
+                    onClick={allowAll}
+                    disabled={disabled}
+                    className="h-9 shrink-0 gap-1.5 rounded-full px-4 text-[13px] font-semibold"
+                  >
+                    {busy === "send" ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                    ) : (
+                      <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden />
+                    )}
+                    {t("approval.allowAll", { count: total })}
+                  </Button>
+                ) : (
+                  <>
+                    {decided === 0 ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={denyAll}
+                        disabled={disabled}
+                        className="h-9 shrink-0 gap-1.5 rounded-full px-3.5 text-[13px] font-medium text-muted-foreground hover:text-destructive"
+                      >
+                        {busy === "reject" ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
+                        {t("approval.denyAll")}
+                      </Button>
+                    ) : null}
+                    {decided === 0 ? chatButton : null}
+                    <Button
+                      type="button"
+                      disabled={left > 0 || disabled}
+                      onClick={sendAll}
+                      className="h-9 shrink-0 gap-1.5 rounded-full px-4 text-[13px] font-semibold"
+                    >
+                      {busy === "send" ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
+                      {left > 0 ? t("approval.decideMore", { count: left }) : t("approval.send")}
+                    </Button>
+                  </>
+                )}
+              </div>
+            )}
+          </ApprovalSurface>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }

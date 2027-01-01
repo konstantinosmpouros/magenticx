@@ -35,13 +35,26 @@ export function mergeReadSchedules(
   return merged.length === held.length && merged.every((task, i) => task === held[i]) ? held : merged;
 }
 
+/** How many reads have begun: the number of each, kept in the store once it came in. */
+let readsBegun = 0;
+
+/** The number of the next read: the first that can know of something that happened by now. */
+export const nextRead = (): number => readsBegun + 1;
+
 /** Read them again. Rejects when it failed; what is on screen stays. */
 export async function readSchedules(userId: string): Promise<void> {
+  const number = ++readsBegun;
   const before = useWorkspaceStore.getState().scheduledTasks;
   const read = await listScheduledTasks(userId);
-  const { userId: now, setScheduledTasks } = useWorkspaceStore.getState();
-  // The account may have been switched meanwhile.
-  if (now === userId) setScheduledTasks((held) => mergeReadSchedules(held, read, before));
+  useWorkspaceStore.setState((state) =>
+    // The account may have been switched meanwhile.
+    state.userId === userId
+      ? {
+          scheduledTasks: mergeReadSchedules(state.scheduledTasks, read, before),
+          schedulesRead: Math.max(state.schedulesRead, number),
+        }
+      : state,
+  );
 }
 
 /** A schedule as it now is; a new one goes on top. */

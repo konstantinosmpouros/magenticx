@@ -14,7 +14,7 @@
  *   and not only a colour.
  */
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -212,6 +212,65 @@ describe("nothing came of it", () => {
   });
 });
 
+describe("the stages and the light of a tried step", () => {
+  const tries = (stepId: string, status: string) => build({ stage: "building", test: { stepId, status }, log: { ts: 9, text: `${stepId} ${status}` } });
+  const stageOf = (...events: Record<string, unknown>[]) => blockOf(build({ stage: "building", graph: GRAPH }), ...events).stage;
+  const lit = () => screen.getAllByTestId("workflow-module").map((one) => one.getAttribute("data-test"));
+  const pass = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+
+  it("stays at the check once a step was tried, until steps are really added or changed", () => {
+    const tried = [tries("b", "running"), tries("b", "passed")];
+    expect(stageOf()).toBe("building");
+    expect(stageOf(tries("b", "running"))).toBe("checking");
+    expect(stageOf(...tried)).toBe("checking");
+    expect(stageOf(...tried, build({ stage: "building", log: { ts: 10, text: "Read the page." } }))).toBe("checking");
+    expect(stageOf(...tried, build({ stage: "building", graph: GRAPH }))).toBe("building");
+    expect(stageOf(...tried, build({ stage: "building", graph: GRAPH }), tries("c", "running"))).toBe("checking");
+    // After a no it starts over.
+    expect(stageOf(...tried, draft("waiting"), draft("declined"), build({ stage: "planning" }), build({ stage: "building" }))).toBe("building");
+  });
+
+  describe("with the clock", () => {
+    beforeEach(() => void vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] }));
+    afterEach(() => void vi.useRealTimers());
+
+    it("keeps each step lit long enough, one after the other, however short its test", () => {
+      const { rerender } = render(view(blockOf(), "live"));
+      // Both began and ended before the card was drawn again.
+      rerender(view(blockOf(tries("b", "running"), tries("b", "passed"), tries("c", "running"), tries("c", "failed")), "live"));
+      expect(lit()).toEqual([null, "running", null]);
+      expect(screen.getByText("Testing Get ferry prices…")).toBeInTheDocument();
+      pass(390);
+      expect(lit()).toEqual([null, "running", null]);
+      pass(10);
+      expect(lit()).toEqual([null, "passed", "running"]);
+      pass(400);
+      expect(lit()).toEqual([null, "passed", "failed"]);
+    });
+
+    it("lights a long test as long as it goes, and no longer", () => {
+      const { rerender } = render(view(blockOf(tries("b", "running")), "live"));
+      pass(5_000);
+      expect(lit()).toEqual([null, "running", null]);
+      rerender(view(blockOf(tries("b", "running"), tries("b", "passed")), "live"));
+      pass(0);
+      expect(lit()).toEqual([null, "passed", null]);
+    });
+
+    it("never makes the approval or the end wait, and replays nothing read later", () => {
+      const both = [tries("b", "running"), tries("b", "passed"), tries("c", "running"), tries("c", "passed")];
+      const { rerender, unmount } = render(view(blockOf(), "live"));
+      rerender(view(blockOf(...both), "live"));
+      rerender(view(blockOf(...both, draft("waiting")), "live"));
+      expect(lit()).toEqual([null, "passed", "passed"]);
+      expect(screen.getByText("Waiting for your approval")).toBeInTheDocument();
+      unmount();
+      render(view(blockOf(...both), "live"));
+      expect(lit()).toEqual([null, "passed", "passed"]);
+    });
+  });
+});
+
 describe("the agent tries a step", () => {
   const test = (status: string) => build({ stage: "building", test: { stepId: "b", status } });
   const step = () => screen.getAllByTestId("workflow-module")[1]!;
@@ -224,7 +283,7 @@ describe("the agent tries a step", () => {
     expect(stages.querySelectorAll("svg.lucide-check")).toHaveLength(2);
 
     rerender(view(blockOf(test("failed")), "live"));
-    expect(step()).toHaveAttribute("data-test", "failed");
+    await waitFor(() => expect(step()).toHaveAttribute("data-test", "failed"));
     expect(within(step()).getByTestId("workflow-step-test").querySelector("svg.lucide-x")).not.toBeNull();
     await waitFor(() => expect(screen.queryByText("Testing Get ferry prices…")).toBeNull());
 

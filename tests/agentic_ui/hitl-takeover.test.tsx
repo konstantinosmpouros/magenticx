@@ -104,6 +104,21 @@ describe("HitlInputTakeover", () => {
     expect(screen.queryByRole("button", { name: "Allow" })).not.toBeInTheDocument();
   });
 
+  it("fades the answered ask over its receipt: out of the flow, dead to keys and readers, then gone", async () => {
+    const { container } = renderTakeover(async () => {});
+    const box = () => [...container.querySelectorAll<HTMLElement>("section")];
+    expect(box()).toHaveLength(1);
+    await userEvent.click(screen.getAllByRole("button", { name: "Allow" })[0]);
+    const receipt = (await screen.findByRole("status")).closest("section");
+    const leaving = box().find((section) => section !== receipt);
+    expect(leaving).toHaveAttribute("inert");
+    expect(leaving).toHaveAttribute("aria-hidden", "true");
+    expect(leaving?.className).toMatch(/absolute.*bottom-0/);
+    // The focus moves on to what stays.
+    expect(receipt).toHaveFocus();
+    await waitFor(() => expect(box()).toEqual([receipt]));
+  });
+
   it("surfaces a failed decision instead of failing silently, and tries it again", async () => {
     // The run-died-with-no-message case: onResolve rejects, and the component
     // must say so rather than leaving the user staring at a dead prompt.

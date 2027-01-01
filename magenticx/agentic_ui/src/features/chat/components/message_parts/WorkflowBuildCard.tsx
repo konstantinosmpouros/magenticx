@@ -38,6 +38,7 @@ import { toastError } from "@/shared/lib/toast";
 import { useToast } from "@/shared/hooks/use-toast";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { workflowFromChatPath, workflowPath } from "@/features/workflows/lib/routes";
+import { usePacedTests } from "@/features/chat/hooks/usePacedTests";
 import { useWorkflowDraftSaved } from "@/features/chat/hooks/useWorkflowDraftSaved";
 import { useWorkflowBuilds } from "@/features/chat/lib/workflowBuildContext";
 import { draftEndedState, markDraftEnded } from "@/features/chat/lib/workflowBuilds";
@@ -70,20 +71,20 @@ import { WorkflowDraftActions, WorkflowDraftHead, type WorkflowTileChanges } fro
 
 /** The build in three words, and the stages of the log each stands for (past the last: all three are done). */
 const STAGES = ["choose", "add", "check"] as const;
-const CHECK = 2;
 const STAGE_AT: Record<WorkflowBuildBlock["stage"], number> = {
   asking: 0,
   planning: 0,
   building: 1,
-  checking: CHECK,
+  checking: 2,
   approving: 3,
   done: 3,
-  failed: CHECK,
+  failed: 2,
 };
 
 /** What is happening while it builds: the step it tries, the newest line of its log, or what it waits for. */
 function BuildHead({
   block,
+  step,
   title,
   updating,
   waiting,
@@ -91,6 +92,8 @@ function BuildHead({
   onStop,
 }: {
   block: WorkflowBuildBlock;
+  /** The step being tried, as the board shows it. */
+  step: string | null;
   title: string;
   updating: boolean;
   /** On its questions. */
@@ -101,7 +104,6 @@ function BuildHead({
 }) {
   const { t } = useTranslation("chat");
   const last = block.log[block.log.length - 1];
-  const step = stepInTest(block);
   const paused = waiting || approving;
   return (
     <CommandCardHead
@@ -139,8 +141,7 @@ function BuildWork({
   onDetails: () => void;
 }) {
   const { t } = useTranslation("chat");
-  // Trying a step is part of the check, whatever was done just before it.
-  const at = approving ? STAGE_AT.approving : stepInTest(block) ? CHECK : STAGE_AT[block.stage];
+  const at = STAGE_AT[approving ? "approving" : block.stage];
   const steps = block.graph?.nodes.length ?? 0;
   const note = waiting ? "wfCard.noteWaiting" : block.existing ? "workCard.noteApproveChange" : "workCard.noteApprove";
   return (
@@ -243,6 +244,7 @@ export function WorkflowBuildCard({
   const workflowId = block.draft?.workflowId ?? block.workflowId;
   const [ended, setEnded] = useState<WorkflowDraftTileState | null>(() => draftEndedState(workflowId));
   const phase = buildCardPhase(block, run);
+  const tests = usePacedTests(block.tests, phase === "building");
   // Saved, paused or gone since: the workflow itself says, once there is one.
   const {
     state: server,
@@ -382,7 +384,7 @@ export function WorkflowBuildCard({
 
   const showDetails = () => setDetailsOpen(true);
   const steps = draft?.steps ?? block.graph?.nodes.length ?? 0;
-  const tried = { tests: block.tests, graph: block.graph };
+  const tried = { tests, graph: block.graph };
   let name = "card";
   let body;
   if (draft && turn?.supersededBy === "updated" && !ended) {
@@ -483,7 +485,7 @@ export function WorkflowBuildCard({
       <WorkflowCard
         {...tried}
         board={approving ? "whole" : "building"}
-        adding={block.stage === "building" && !stepInTest(block)}
+        adding={block.stage === "building"}
         working
         sceneTestId="workflow-build-graph"
         aria-label={t(waiting || approving ? "wfCard.ariaWaiting" : updating ? "wfCard.ariaUpdating" : "wfCard.ariaBuilding", { title })}
@@ -494,6 +496,7 @@ export function WorkflowBuildCard({
         head={
           <BuildHead
             block={block}
+            step={stepInTest(tried)}
             title={title}
             updating={updating}
             waiting={waiting}

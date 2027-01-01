@@ -203,7 +203,7 @@ export type PetStageOptions = {
   aware?: boolean;
 };
 
-/** What the stage hook gives back: the state override, hover, the stage's pointer handlers, a way to react. */
+/** What the stage hook gives back: the state override, hover, the stage's pointer handlers. */
 export type PetStageHandle = {
   /** A state the engine imposes (asleep, a scene's cue), or null: the owner's own state. */
   state: CompanionState | null;
@@ -215,6 +215,4 @@ export type PetStageHandle = {
     onPointerLeave: () => void;
     onClick: () => void;
   };
-  /** Plays an act now (the send jump), over whatever is playing. */
-  react: (scene: PetScene) => void;
 };
