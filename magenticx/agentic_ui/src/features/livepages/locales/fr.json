@@ -1,0 +1,154 @@
+{
+  "card": {
+    "kind": "Page interactive",
+    "untitled": "Nouvelle page",
+    "stopped": "Arrêté avant que la page soit prête",
+    "earlier": "Version précédente",
+    "aria": "Page interactive : {{title}}",
+    "ariaBuilding": "Page interactive : {{title}}, en préparation",
+    "ariaLine": "Page interactive : {{title}}. {{line}}",
+    "openAria": "Ouvrir la page : {{title}}",
+    "openEarlierAria": "Ouvrir la version précédente : {{title}}"
+  },
+  "count": {
+    "photos_one": "{{count}} photo",
+    "photos_many": "{{count}} photos",
+    "photos_other": "{{count}} photos",
+    "excel_one": "{{count}} Excel",
+    "excel_many": "{{count}} Excel",
+    "excel_other": "{{count}} Excel",
+    "sheets_one": "{{count}} tableau",
+    "sheets_many": "{{count}} tableaux",
+    "sheets_other": "{{count}} tableaux",
+    "videos_one": "{{count}} vidéo",
+    "videos_many": "{{count}} vidéos",
+    "videos_other": "{{count}} vidéos",
+    "audio_one": "{{count}} fichier audio",
+    "audio_many": "{{count}} fichiers audio",
+    "audio_other": "{{count}} fichiers audio",
+    "documents_one": "{{count}} document",
+    "documents_many": "{{count}} documents",
+    "documents_other": "{{count}} documents"
+  },
+  "steps": {
+    "label": "Étapes",
+    "photos_one": "Regarder votre photo",
+    "photos_many": "Regarder vos {{count}} photos",
+    "photos_other": "Regarder vos {{count}} photos",
+    "read": "Lire {{name}}",
+    "files_one": "Lire votre fichier",
+    "files_many": "Lire vos {{count}} fichiers",
+    "files_other": "Lire vos {{count}} fichiers",
+    "write": "Écrire la page",
+    "check": "Vérifier la page",
+    "state": {
+      "done": "Terminé",
+      "active": "En cours",
+      "ahead": "Pas commencé"
+    }
+  },
+  "live": {
+    "starting": "Démarrage",
+    "reading": "Choix de ce dont la page a besoin",
+    "check": "Vérification que tout est en place"
+  },
+  "panel": {
+    "section": "page",
+    "label": "Page interactive : {{title}}",
+    "view": "Affichage",
+    "page": "Page",
+    "files": "Fichiers",
+    "versions": "Versions",
+    "versionsOf": "{{title}}, version {{version}}. Choisir une version",
+    "version": "Version {{version}}",
+    "versionLatest": "Version {{version}} (la plus récente)",
+    "fullscreen": "Plein écran",
+    "exitFullscreen": "Quitter le plein écran",
+    "close": "Fermer la page",
+    "loading": "Chargement de la page",
+    "errorTitle": "La page n’a pas pu s’ouvrir",
+    "errorBody": "Vérifiez votre connexion et réessayez.",
+    "goneTitle": "Cette page n’est pas ici",
+    "goneBody": "Elle appartient peut-être à une autre branche de la conversation, ou elle a été supprimée."
+  },
+  "files": {
+    "uploads": "Vos fichiers",
+    "total_one": "{{count}} fichier · {{size}}",
+    "total_many": "{{count}} fichiers · {{size}}",
+    "total_other": "{{count}} fichiers · {{size}}",
+    "downloadAll": "Tout télécharger (ZIP)",
+    "kind": {
+      "page": "la page",
+      "style": "son apparence",
+      "script": "ce qu’elle fait",
+      "data": "ses chiffres et ses textes",
+      "image": "image",
+      "video": "vidéo",
+      "audio": "audio",
+      "sheet": "tableau",
+      "document": "document",
+      "other": "fichier"
+    }
+  },
+  "download": {
+    "label": "Télécharger {{title}} (ZIP)",
+    "short": "Télécharger",
+    "failed": "La page n’a pas pu être téléchargée"
+  },
+  "send": {
+    "added": "Ajouté à votre message",
+    "tooLong": "Le texte est trop long",
+    "tooLongBody": "Une page peut envoyer jusqu’à {{limit}} caractères."
+  },
+  "trouble": {
+    "title": "Quelque chose ne fonctionne pas sur cette page.",
+    "ask": "Demander une correction",
+    "dismiss": "Fermer cet avis",
+    "request": "Quelque chose ne fonctionne pas sur la page « {{title}} ». Trouve ce qui ne va pas et corrige-le, s’il te plaît.",
+    "said": "La page a dit : « {{message}} »",
+    "saidFile": "La page a dit : « {{message}} » ({{file}})",
+    "saidLine": "La page a dit : « {{message}} » (ligne {{line}})",
+    "saidFileLine": "La page a dit : « {{message}} » ({{file}}, ligne {{line}})"
+  },
+  "ask": {
+    "bar": "Demander à propos de cette page",
+    "askAgent": "Demander à l’agent",
+    "hint": "Demander à l’agent de modifier cette page",
+    "pick": "Choisir un élément de la page",
+    "picking": "Choisissez un élément de la page",
+    "pickStop": "Arrêter de choisir",
+    "menu": "Ce que vous avez désigné",
+    "about": "Demander à ce sujet",
+    "input": "Ce que l’agent doit modifier sur la page",
+    "placeholder": "Demandez à l’agent de modifier ceci…",
+    "send": "Envoyer à l’agent",
+    "close": "Fermer",
+    "wait": "Attendez la réponse en cours",
+    "working": "L’agent modifie la page",
+    "waiting": {
+      "approval": "En attente de votre approbation",
+      "question": "L’agent a une question",
+      "show": "Afficher dans le chat"
+    },
+    "open": "Ouvrir la page « {{title}} », version {{version}}. Le message porte sur : {{part}}",
+    "quote": {
+      "named": "{{kind}} « {{label}} »",
+      "namedIn": "{{kind}} « {{label}} » dans {{section}}",
+      "kindIn": "{{kind}} dans {{section}}"
+    },
+    "kind": {
+      "button": "Bouton",
+      "link": "Lien",
+      "image": "Image",
+      "icon": "Icône",
+      "chart": "Graphique",
+      "field": "Champ",
+      "heading": "Titre",
+      "text": "Texte",
+      "table": "Tableau",
+      "list": "Liste",
+      "section": "Section",
+      "other": "Élément"
+    }
+  }
+}

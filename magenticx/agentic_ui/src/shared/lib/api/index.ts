@@ -296,5 +296,7 @@ export {
   exportDocument,
 } from "./documents";
 
+export { openLivePage, downloadLivePage } from "./livePages";
+
 export { faviconUrl } from "./favicons";
 export { remoteImageUrl, saveRemoteImage } from "./remoteImages";

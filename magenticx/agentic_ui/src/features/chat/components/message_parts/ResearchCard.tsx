@@ -60,6 +60,7 @@ import {
   CommandCardChip,
   CommandCardHead,
   CommandCardIconButton,
+  CommandCardLiveLine,
   CommandCardProgress,
   CommandCardSteps,
   type CommandCardIconTone,
@@ -76,33 +77,6 @@ const ENDED_MARK: Record<EndedPhase, { icon: LucideIcon; tone: CommandCardIconTo
   failed: { icon: AlertTriangle, tone: "destructive" },
   answered: { icon: MessageSquareText, tone: "muted" },
 };
-
-/** The one live step: one line of a fixed height that cross-fades when it changes and shimmers. */
-function LiveLine({ block }: { block: ResearchBlock }) {
-  const reduce = useReducedMotion() ?? false;
-  const text = researchLiveLine(block);
-  const Icon = block.stage === "writing" ? PenLine : Globe;
-  return (
-    <span className="flex items-center gap-1.5 text-muted-foreground">
-      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-      <span className="relative block h-[18px] min-w-0 flex-1 overflow-hidden">
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.span
-            key={text}
-            initial={reduce ? false : { opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reduce ? undefined : { opacity: 0, y: -4 }}
-            transition={{ duration: 0.22, ease: EASE_ENTER }}
-            className="shimmer-text block truncate text-[12px] leading-[18px] motion-safe:animate-shimmer-text"
-            data-testid="research-line"
-          >
-            {text}
-          </motion.span>
-        </AnimatePresence>
-      </span>
-    </span>
-  );
-}
 
 /** "Research · 1 min 4 s": a component of its own, so only this line renders again every second. */
 function WorkingSubline({ block }: { block: ResearchBlock }) {
@@ -182,7 +156,13 @@ function ResearchWorking({
             state: question.status === "pending" ? "ahead" : question.status,
             stateLabel: t(`research.planStatus.${question.status}`),
           }))}
-          live={<LiveLine block={block} />}
+          live={
+            <CommandCardLiveLine
+              icon={block.stage === "writing" ? PenLine : Globe}
+              text={researchLiveLine(block)}
+              testId="research-line"
+            />
+          }
         />
       </div>
       <CommandCardFooter testId="research-foot">

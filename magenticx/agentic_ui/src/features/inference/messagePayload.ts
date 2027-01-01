@@ -6,6 +6,7 @@ import type {
   EffortLevel,
   MessageIn,
   MessageOut,
+  PageAskRef,
 } from "@/shared/lib/types";
 
 /**
@@ -21,6 +22,7 @@ export function buildUserMessage({
   command,
   effort,
   canvasEdit,
+  pageAsk,
 }: {
   parentMessageId: string | null;
   content?: string;
@@ -29,6 +31,8 @@ export function buildUserMessage({
   effort?: EffortLevel | null;
   /** Ask agent on a canvas selection (plan 44, Phase 4.3). */
   canvasEdit?: CanvasEditRef;
+  /** The part of a live page it is about (the ask bar). */
+  pageAsk?: PageAskRef;
 }): MessageIn {
   return {
     sender: "user",
@@ -38,6 +42,7 @@ export function buildUserMessage({
     ...(command ? { command } : {}),
     ...(effort ? { effort } : {}),
     ...(canvasEdit ? { canvasEdit } : {}),
+    ...(pageAsk ? { pageAsk } : {}),
   };
 }
 

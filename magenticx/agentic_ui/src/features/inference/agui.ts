@@ -13,6 +13,8 @@
  */
 import { z } from "zod";
 
+import { LIVE_PAGE_VERSION_ID } from "@/shared/lib/livePages";
+
 export * from "@ag-ui/core";
 
 export const HITL_INTERRUPT_EVENT_TYPE = "HITL_INTERRUPT" as const;
@@ -31,6 +33,9 @@ export const WORKFLOW_DRAFT_EVENT_TYPE = "WORKFLOW_DRAFT" as const;
 // Deep research's card events (plan 06): its progress, and the report its tile opens.
 export const RESEARCH_PROGRESS_EVENT_TYPE = "RESEARCH_PROGRESS" as const;
 export const RESEARCH_REPORT_EVENT_TYPE = "RESEARCH_REPORT" as const;
+// A live page the agent makes: the build began, and one version of it is ready.
+export const PAGE_STARTED_EVENT_TYPE = "PAGE_STARTED" as const;
+export const PAGE_READY_EVENT_TYPE = "PAGE_READY" as const;
 // The bridge cancelled a run that waited on the user past its command's pause limit (plan 06).
 export const BRIDGE_RUN_EXPIRED_EVENT_TYPE = "BRIDGE_RUN_EXPIRED" as const;
 // Async sub-agents (plan 41 §14.4), inside a run's own stream.
@@ -391,6 +396,43 @@ export const ResearchReportPayloadSchema = z.object({
   openQuestions: z.array(z.string().max(400)).max(10).nullish(),
   status: z.enum(["done", "partial", "stopped"]),
   exhaustedBy: z.enum(RESEARCH_EXHAUSTED_BY).nullish(),
+});
+
+// ------------------------------------------------------
+// Live page card
+// ------------------------------------------------------
+// camelCase like the other cards. `folder` is the page's slug, a file's `path`
+// its place in the page's tree; a kind this app does not know reads as "other".
+const PAGE_FILE_KINDS = [
+  "page",
+  "style",
+  "script",
+  "image",
+  "video",
+  "audio",
+  "sheet",
+  "document",
+  "other",
+] as const;
+
+const PageFileSchema = z.object({
+  path: z.string().min(1).max(1024),
+  size: z.number().min(0),
+  kind: z.enum(PAGE_FILE_KINDS).catch("other"),
+});
+
+export const PageStartedPayloadSchema = z.object({
+  // A slug: it is part of paths, and read as one.
+  folder: z.string().regex(/^[\w-]{1,200}$/),
+  title: z.string().max(300),
+});
+
+export const PageReadyPayloadSchema = PageStartedPayloadSchema.extend({
+  versionId: z.string().regex(LIVE_PAGE_VERSION_ID),
+  version: z.number().int().min(1),
+  files: z.array(PageFileSchema).max(1000),
+  inputs: z.array(PageFileSchema).max(1000).nullish(),
+  totalBytes: z.number().min(0),
 });
 
 export const BridgeRunExpiredPayloadSchema = z.object({

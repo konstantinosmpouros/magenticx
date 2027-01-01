@@ -1,0 +1,154 @@
+{
+  "card": {
+    "kind": "Pagina interattiva",
+    "untitled": "Nuova pagina",
+    "stopped": "Interrotto prima che la pagina fosse pronta",
+    "earlier": "Versione precedente",
+    "aria": "Pagina interattiva: {{title}}",
+    "ariaBuilding": "Pagina interattiva: {{title}}, in preparazione",
+    "ariaLine": "Pagina interattiva: {{title}}. {{line}}",
+    "openAria": "Apri la pagina: {{title}}",
+    "openEarlierAria": "Apri la versione precedente: {{title}}"
+  },
+  "count": {
+    "photos_one": "{{count}} foto",
+    "photos_many": "{{count}} foto",
+    "photos_other": "{{count}} foto",
+    "excel_one": "{{count}} Excel",
+    "excel_many": "{{count}} Excel",
+    "excel_other": "{{count}} Excel",
+    "sheets_one": "{{count}} tabella",
+    "sheets_many": "{{count}} tabelle",
+    "sheets_other": "{{count}} tabelle",
+    "videos_one": "{{count}} video",
+    "videos_many": "{{count}} video",
+    "videos_other": "{{count}} video",
+    "audio_one": "{{count}} file audio",
+    "audio_many": "{{count}} file audio",
+    "audio_other": "{{count}} file audio",
+    "documents_one": "{{count}} documento",
+    "documents_many": "{{count}} documenti",
+    "documents_other": "{{count}} documenti"
+  },
+  "steps": {
+    "label": "Passaggi",
+    "photos_one": "Guardare la tua foto",
+    "photos_many": "Guardare le tue {{count}} foto",
+    "photos_other": "Guardare le tue {{count}} foto",
+    "read": "Leggere {{name}}",
+    "files_one": "Leggere il tuo file",
+    "files_many": "Leggere i tuoi {{count}} file",
+    "files_other": "Leggere i tuoi {{count}} file",
+    "write": "Scrivere la pagina",
+    "check": "Controllare la pagina",
+    "state": {
+      "done": "Fatto",
+      "active": "Ora",
+      "ahead": "Non iniziato"
+    }
+  },
+  "live": {
+    "starting": "Si comincia",
+    "reading": "Scelta di ciò che serve alla pagina",
+    "check": "Controllo che tutto sia al suo posto"
+  },
+  "panel": {
+    "section": "pagina",
+    "label": "Pagina interattiva: {{title}}",
+    "view": "Cosa mostrare",
+    "page": "Pagina",
+    "files": "File",
+    "versions": "Versioni",
+    "versionsOf": "{{title}}, versione {{version}}. Scegli una versione",
+    "version": "Versione {{version}}",
+    "versionLatest": "Versione {{version}} (la più recente)",
+    "fullscreen": "Schermo intero",
+    "exitFullscreen": "Esci da schermo intero",
+    "close": "Chiudi la pagina",
+    "loading": "Caricamento della pagina",
+    "errorTitle": "Impossibile aprire la pagina",
+    "errorBody": "Controlla la connessione e riprova.",
+    "goneTitle": "Questa pagina non è qui",
+    "goneBody": "Forse appartiene a un altro ramo della conversazione, oppure è stata eliminata."
+  },
+  "files": {
+    "uploads": "I tuoi file",
+    "total_one": "{{count}} file · {{size}}",
+    "total_many": "{{count}} file · {{size}}",
+    "total_other": "{{count}} file · {{size}}",
+    "downloadAll": "Scarica tutto (ZIP)",
+    "kind": {
+      "page": "la pagina",
+      "style": "il suo aspetto",
+      "script": "cosa fa",
+      "data": "i suoi numeri e testi",
+      "image": "immagine",
+      "video": "video",
+      "audio": "audio",
+      "sheet": "tabella",
+      "document": "documento",
+      "other": "file"
+    }
+  },
+  "download": {
+    "label": "Scarica {{title}} (ZIP)",
+    "short": "Scarica",
+    "failed": "Impossibile scaricare la pagina"
+  },
+  "send": {
+    "added": "Aggiunto al tuo messaggio",
+    "tooLong": "Il testo è troppo lungo",
+    "tooLongBody": "Una pagina può inviare fino a {{limit}} caratteri."
+  },
+  "trouble": {
+    "title": "Qualcosa in questa pagina non funziona.",
+    "ask": "Chiedi di correggere",
+    "dismiss": "Chiudi questo avviso",
+    "request": "Qualcosa nella pagina «{{title}}» non funziona. Trova che cosa non va e correggilo, per favore.",
+    "said": "La pagina ha detto: «{{message}}»",
+    "saidFile": "La pagina ha detto: «{{message}}» ({{file}})",
+    "saidLine": "La pagina ha detto: «{{message}}» (riga {{line}})",
+    "saidFileLine": "La pagina ha detto: «{{message}}» ({{file}}, riga {{line}})"
+  },
+  "ask": {
+    "bar": "Chiedi di questa pagina",
+    "askAgent": "Chiedi all'agente",
+    "hint": "Chiedi all'agente di modificare questa pagina",
+    "pick": "Scegli qualcosa nella pagina",
+    "picking": "Scegli qualcosa nella pagina",
+    "pickStop": "Smetti di scegliere",
+    "menu": "Ciò che hai indicato",
+    "about": "Chiedi di questo",
+    "input": "Che cosa deve modificare l'agente nella pagina",
+    "placeholder": "Chiedi all'agente di modificarlo…",
+    "send": "Invia all'agente",
+    "close": "Chiudi",
+    "wait": "Attendi la risposta in corso",
+    "working": "L'agente sta modificando la pagina",
+    "waiting": {
+      "approval": "In attesa della tua approvazione",
+      "question": "L'agente ha una domanda",
+      "show": "Mostra nella chat"
+    },
+    "open": "Apri la pagina «{{title}}», versione {{version}}. Il messaggio riguarda: {{part}}",
+    "quote": {
+      "named": "{{kind}} «{{label}}»",
+      "namedIn": "{{kind}} «{{label}}» in {{section}}",
+      "kindIn": "{{kind}} in {{section}}"
+    },
+    "kind": {
+      "button": "Pulsante",
+      "link": "Link",
+      "image": "Immagine",
+      "icon": "Icona",
+      "chart": "Grafico",
+      "field": "Campo",
+      "heading": "Titolo",
+      "text": "Testo",
+      "table": "Tabella",
+      "list": "Elenco",
+      "section": "Sezione",
+      "other": "Parte"
+    }
+  }
+}

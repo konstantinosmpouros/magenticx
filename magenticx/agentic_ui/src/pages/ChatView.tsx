@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import type { Variants } from "framer-motion";
@@ -24,6 +25,10 @@ import { createCommandActions } from "@/features/chat/handlers/commandActions";
 import { Loader } from "@/shared/ui/shadcn-io/loader";
 import { CanvasDock } from "@/features/canvas/components/CanvasDock";
 import { useCanvasRoute } from "@/features/canvas/hooks/useCanvasRoute";
+import { LivePagePanel } from "@/features/livepages/components/LivePagePanel";
+import { useConversationPages } from "@/features/livepages/hooks/useConversationPages";
+import { useLivePageRoute } from "@/features/livepages/hooks/useLivePageRoute";
+import { LivePagesContext, type LivePages } from "@/features/livepages/lib/livePagesContext";
 import { agentWritingIn } from "@/features/canvas/lib/agentWriting";
 import { requestCanvasShine } from "@/features/canvas/lib/pendingShine";
 import { requestCanvasThread } from "@/features/canvas/lib/pendingThread";
@@ -86,16 +91,19 @@ const FADE_FACE: Variants = {
   exit: { opacity: 0, transition: { duration: 0.2, ease: "easeIn" } },
 };
 const BODY_MODES = ["chat", "voice"] as const;
+const NO_MESSAGES: MessageOut[] = [];
 
 /**
  * The conversation surface for routes "/" and "/c/:conversationId": header,
  * the voice/chat body transition shell, the composer, and the load overlay —
- * and, when `?doc=` names one, the document canvas docked beside them (plan 44).
+ * and, when `?doc=` or `?page=` names one, the document canvas (plan 44) or a
+ * live page docked beside them.
  * Pure presentation — all state/handlers come from the workspace context built
  * by ChatShell. Rendered via <Outlet/> (or directly as ChatShell children for
  * the shared-conversation path).
  */
 export default function ChatView() {
+  const { t } = useTranslation("livepages");
   const {
     navigate,
     handleAgentChange,
@@ -123,6 +131,7 @@ export default function ChatView() {
     handleSendMessage,
     handleAskAside,
     handleSendCanvasEdit,
+    handleSendPageAsk,
     handleStopStreaming,
     handleImageClick,
     triggerVoiceMode,
@@ -291,11 +300,13 @@ export default function ChatView() {
   const canvas = useCanvasRoute();
   // Opening the canvas narrows the chat: keep what the user clicked in place.
   const { open: openCanvasPath } = canvas;
+  // A live page (`?page=`) opens in the same place; each takes the other out of the URL.
+  const pageRoute = useLivePageRoute();
   // The slot beside the chat: the canvas or one of the chat's side panels.
   const sideDock = useChatSideDock({
     conversationId: routeConversationId ?? null,
     scheduleId: schedule?.id ?? null,
-    canvasOpen: Boolean(canvas.path),
+    canvasOpen: Boolean(canvas.path || pageRoute.versionId),
     closeCanvas: canvas.close,
   });
   const { yieldToCanvas } = sideDock;
@@ -334,6 +345,49 @@ export default function ChatView() {
     }
     return paths.join("\n");
   }, [runTimeline]);
+  // The live pages of this branch: the cards in the answers open them beside the chat.
+  const conversationLoaded = Boolean(canvasConversationId) && currentConversation?.id === canvasConversationId;
+  const pageVersions = useConversationPages(
+    conversationLoaded ? activeMessages : NO_MESSAGES,
+    activeConversationRun?.assistantMessageId ?? null,
+    runTimeline,
+  );
+  const { open: openPageVersion } = pageRoute;
+  const livePages = useMemo<LivePages | null>(
+    () =>
+      userId && canvasConversationId
+        ? {
+            userId,
+            conversationId: canvasConversationId,
+            versions: pageVersions,
+            open: (versionId, anchor) =>
+              keepInView(anchor, () => {
+                yieldToCanvas();
+                openPageVersion(versionId);
+              }),
+          }
+        : null,
+    [userId, canvasConversationId, pageVersions, yieldToCanvas, openPageVersion],
+  );
+  const { setCurrentMessage, focusComposer } = composer;
+  // Text a page sends goes after what is already written; the person sends it.
+  const addToMessage = useCallback(
+    (text: string) => {
+      setCurrentMessage((draft) => (draft.trim() ? `${draft.trimEnd()}\n\n${text}` : text));
+      requestAnimationFrame(focusComposer);
+      toast({ title: t("send.added") });
+    },
+    [setCurrentMessage, focusComposer, toast, t],
+  );
+  // The card or the question in the composer's place, for a live page that waits on it.
+  const { composerContainerEl } = composer;
+  const showTakeover = useCallback(
+    () =>
+      requestAnimationFrame(() =>
+        composerContainerEl?.querySelector<HTMLElement>("[data-takeover] section")?.focus(),
+      ),
+    [composerContainerEl],
+  );
   const { capturePending } = useCanvasRunSync({
     userId: userId || null,
     conversationId: canvasConversationId,
@@ -450,6 +504,41 @@ export default function ChatView() {
               }
             : null
         }
+        page={
+          livePages && pageRoute.versionId
+            ? {
+                label: t("panel.section"),
+                render: (slot) => (
+                  <LivePagePanel
+                    key={livePages.conversationId}
+                    target={{
+                      userId: livePages.userId,
+                      conversationId: livePages.conversationId,
+                      versionId: pageRoute.versionId!,
+                    }}
+                    versions={pageVersions}
+                    loading={!conversationLoaded || loadingConversation}
+                    slot={slot}
+                    onSelectVersion={pageRoute.switchTo}
+                    onText={addToMessage}
+                    ask={
+                      conversationLoaded
+                        ? {
+                            runActive: isCurrentConversationBusy,
+                            waiting: activeHitlInterrupt
+                              ? { for: activeHitlIsQuestion ? "question" : "approval", show: showTakeover }
+                              : null,
+                            blockedReason: runBlockedReason,
+                            send: handleSendPageAsk,
+                          }
+                        : null
+                    }
+                  />
+                ),
+                onClose: sideDock.closeCanvasInPlace,
+              }
+            : null
+        }
       >
         {/* Header */}
         <ChatHeader
@@ -546,7 +635,9 @@ export default function ChatView() {
                   initial={mode === "chat" && !bodyTransition.exiting ? false : "hidden"}
                   animate={leaving ? "exit" : "shown"}
                 >
-                  {mode === "voice" && voiceFace === "avatar" ? null : renderConversationBody(mode)}
+                  {mode === "voice" && voiceFace === "avatar" ? null : (
+                    <LivePagesContext.Provider value={livePages}>{renderConversationBody(mode)}</LivePagesContext.Provider>
+                  )}
                 </motion.div>
               );
             })}

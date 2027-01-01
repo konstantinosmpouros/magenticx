@@ -119,6 +119,38 @@ server {
     proxy_send_timeout 60s;
   }
 
+  # The files of an open live page (a small website an agent made, shown in a
+  # sandboxed frame). The bridge gives each response its own strict CSP and the
+  # other headers; a second CSP here, or the app's framing and CORP headers,
+  # would stop the page from loading its own files. The address holds the token
+  # that opens the page, so it is written in no log, the error log included
+  # (its lines quote the request). No cookie goes in or out.
+  location ^~ /api/v1/pages/live/ {
+    access_log off;
+    error_log /dev/null crit;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+
+    rewrite ^/api/(.*) /$1 break;
+    proxy_pass $bff;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header CF-Connecting-IP $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Internal-Proxy-Secret ${TRUSTED_PROXY_SECRET};
+    proxy_set_header X-Request-ID $req_id;
+    proxy_set_header Cookie "";
+    proxy_hide_header Set-Cookie;
+    proxy_set_header Range $http_range;
+    proxy_set_header If-Range $http_if_range;
+    proxy_request_buffering off;
+    proxy_buffering off;
+    gzip off;
+    proxy_read_timeout 300s;
+    proxy_send_timeout 300s;
+  }
+
   # Inference run routes: REST (start, cancel, list) and the SSE event stream
   # (…/events) share this prefix. Same upstream as /api/ but with no buffering
   # or compression, so every SSE event leaves the moment the bridge writes it,

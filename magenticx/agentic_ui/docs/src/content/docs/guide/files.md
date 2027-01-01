@@ -35,6 +35,7 @@ Ask for the format you need. If you name one, you get that file.
 - **Images and data files** made with code.
 - **Charts** inside the answer: bar, line, area, pie, radar, radial, scatter, and combined ones.
 - **Diagrams** and **tables** inside the answer.
+- **Live pages**: small websites made from your files. See [Live pages](/docs/guide/live-pages).
 
 A chart or a diagram can be saved as an image. A table can be copied, or downloaded as CSV.
 

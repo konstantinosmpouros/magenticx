@@ -34,6 +34,7 @@ import { z } from "zod";
 
 import { avatarPathFor } from "./api/paths";
 import { isCanvasDocumentPath } from "./canvasDocuments";
+import { LIVE_PAGE_ADDRESS, LIVE_PAGE_ERROR_LIMITS, PAGE_ASK_LIMITS, PAGE_ELEMENT_KINDS } from "./livePages";
 import { ERROR_BRANCH, readSettingsSupport, readStepSettings } from "./workflowStepSettings";
 
 // ---------------------------------------------------------------------------
@@ -2907,6 +2908,117 @@ export const toCitationSources = (value: unknown): CitationSource[] => {
 export const ConversationSourcesSchema = z
   .record(z.string(), z.unknown())
   .transform((raw) => toCitationSources(raw.sources));
+
+// Where one version of a live page is served, and until when. Only our own
+// path is ever put in a frame; `expiresAt` becomes a time in ms.
+export const LivePageAddressSchema = z.object({
+  url: z.string().regex(LIVE_PAGE_ADDRESS),
+  expiresAt: z
+    .string()
+    .refine((value) => !Number.isNaN(Date.parse(value)))
+    .transform((value) => Date.parse(value)),
+});
+export type LivePageAddress = z.output<typeof LivePageAddressSchema>;
+
+// What a live page may send the app. Text for the message box:
+export const LivePageMessageSchema = z.strictObject({
+  type: z.literal("magenticx:send-to-chat"),
+  text: z.string(),
+});
+
+/** A page's words as one plain line: no control or invisible formatting characters, cut at `limit`. */
+const pageLine = (limit: number) =>
+  z
+    .string()
+    // Far more than is kept, so a huge text costs nothing to clean.
+    .transform((text) => {
+      const line = text.slice(0, limit * 10).replace(/[\p{C}\p{Z}\s]+/gu, " ").trim();
+      return [...line].slice(0, limit).join("").trim() || null;
+    })
+    .nullable()
+    .catch(null);
+
+// …and that its code broke (the script the bridge adds to the page tells).
+// The page can post the same with anything in it, so what is not as agreed is
+// unknown (null), never a reason to trust the rest less or more.
+export const LivePageErrorSchema = z.object({
+  type: z.literal("magenticx:page-error"),
+  message: pageLine(LIVE_PAGE_ERROR_LIMITS.message),
+  file: pageLine(LIVE_PAGE_ERROR_LIMITS.file),
+  line: z.number().int().positive().nullable().catch(null),
+});
+export type LivePageError = z.output<typeof LivePageErrorSchema>;
+
+// Where in a page the user is: its file, the nearest heading, the headings on screen.
+const pagePlace = {
+  file: pageLine(PAGE_ASK_LIMITS.file),
+  section: pageLine(PAGE_ASK_LIMITS.section),
+  inView: z
+    .array(z.unknown())
+    .catch([])
+    .transform((headings) =>
+      headings
+        .slice(0, PAGE_ASK_LIMITS.inView)
+        .flatMap((heading) => pageLine(PAGE_ASK_LIMITS.heading).parse(heading) ?? []),
+    ),
+};
+// One part of a page. A share leaves `path` and `html` out, so they may be empty.
+const pageElement = z.object({
+  kind: z.enum(PAGE_ELEMENT_KINDS).catch("other"),
+  label: pageLine(PAGE_ASK_LIMITS.label),
+  path: pageLine(PAGE_ASK_LIMITS.path).transform((path) => path ?? ""),
+  html: pageLine(PAGE_ASK_LIMITS.html).transform((html) => html ?? ""),
+});
+export type LivePageElement = z.output<typeof pageElement>;
+
+// What the page's script tells the ask bar (plans/live-pages-ask.md). The page's
+// own code can post the same, so each is cleaned and cut like the error above.
+/** A part of the page was picked: with the pick button, or with a right click. */
+export const LivePagePickedSchema = z.object({
+  type: z.literal("magenticx:page-picked"),
+  by: z.enum(["pick", "menu"]),
+  at: z.object({ x: z.number(), y: z.number() }),
+  ...pagePlace,
+  element: pageElement,
+});
+export type LivePagePicked = z.output<typeof LivePagePickedSchema>;
+/** Escape was pressed in the page while picking. */
+export const LivePagePickOffSchema = z.object({ type: z.literal("magenticx:page-pick-off") });
+/** The page was pressed or scrolled under an open menu. */
+export const LivePagePressSchema = z.object({ type: z.literal("magenticx:page-press") });
+/** The answer to `page-where`, with the question's number. */
+export const LivePageHereSchema = z.object({
+  type: z.literal("magenticx:page-here"),
+  id: z.number().int(),
+  ...pagePlace,
+});
+export type LivePagePlace = Pick<z.output<typeof LivePageHereSchema>, "file" | "section" | "inView">;
+
+const PageAskSchema = z.object({
+  versionId: z.string().regex(CANVAS_UUID),
+  folder: z.string().min(1).max(200),
+  version: z.number().int().positive(),
+  title: pageLine(PAGE_ASK_LIMITS.title).pipe(z.string()),
+  ...pagePlace,
+  element: pageElement.nullable().catch(null),
+});
+export type PageAskRef = z.output<typeof PageAskSchema>;
+
+/**
+ * `messages.page_ask` on a read: which part of which live page a user message
+ * is about. Anything but a well-formed one is null, since it becomes a quote
+ * that opens the page.
+ */
+export const toPageAsk = (raw: unknown): PageAskRef | null => {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const record = raw as Record<string, unknown>;
+  const ask = PageAskSchema.safeParse({
+    ...record,
+    versionId: atField(record, "versionId", "version_id"),
+    inView: atField(record, "inView", "in_view"),
+  });
+  return ask.success ? ask.data : null;
+};
 
 // `{"mode": …}` from the approval-mode routes (plan 39).
 export const ApprovalModeResponseSchema = z.object({

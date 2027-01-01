@@ -1,7 +1,7 @@
 import type { AttachmentOut } from "../../types/attachments";
 import type { CommandRef } from "../../types/commands";
 import type { MessageCompaction, MessageOut } from "../../types/messages";
-import { toCanvasEdit, toContextBreakdown, toEffortLevel, toTaskNotice } from "../../schemas";
+import { toCanvasEdit, toContextBreakdown, toEffortLevel, toPageAsk, toTaskNotice } from "../../schemas";
 import { toDate, toOptionalDate, toOptionalNumber, toOptionalString } from "./base";
 
 // A manual compaction on an answer (plan 34), or null for anything that is not
@@ -123,4 +123,6 @@ export const transformMessage = (message: Record<string, any>): MessageOut => ({
   // out, the chip would never show; junk becomes null, never a chip.
   canvasEdit:
     message.sender === "user" ? toCanvasEdit(message.canvasEdit ?? message.canvas_edit) : null,
+  // The part of a live page it is about, the same way.
+  pageAsk: message.sender === "user" ? toPageAsk(message.pageAsk ?? message.page_ask) : null,
 });

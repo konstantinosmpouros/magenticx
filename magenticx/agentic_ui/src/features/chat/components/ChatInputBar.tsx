@@ -808,7 +808,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                 {...dock}
                 style={{ transformOrigin: "center bottom" }}
               >
-                <div className="relative mx-auto max-w-3xl pointer-events-auto">
+                <div data-takeover="" className="relative mx-auto max-w-3xl pointer-events-auto">
                   {hitlTakeover}
                 </div>
               </motion.div>

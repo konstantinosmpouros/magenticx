@@ -36,6 +36,8 @@ export const WORKFLOW_RUNS_BASE_PATH = `${API_BASE_PATH}/workflow-runs`;
 export const TASKS_BASE_PATH = `${API_BASE_PATH}/tasks`;
 // Site icons for source chips and citations, fetched by the bridge (never by the browser).
 export const FAVICONS_BASE_PATH = `${API_BASE_PATH}/favicons`;
+// Live pages the agents made: the address of one, and its files as a zip.
+export const LIVE_PAGES_BASE_PATH = `${API_BASE_PATH}/pages`;
 export const REMOTE_IMAGES_BASE_PATH = `${API_BASE_PATH}/remote-images`;
 // LLM providers and per-user model keys (plan 47).
 export const PROVIDERS_BASE_PATH = `${API_BASE_PATH}/providers`;

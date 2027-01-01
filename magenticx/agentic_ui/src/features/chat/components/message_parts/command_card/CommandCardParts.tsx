@@ -8,6 +8,7 @@
  *   quiet line, and a corner action;
  * - {@link CommandCardProgress}: the bar, one piece per step, or one continuous bar;
  * - {@link CommandCardSteps}: the steps with their state, the live line under the active one;
+ * - {@link CommandCardLiveLine}: that line: what is happening now, with a shimmer;
  * - {@link CommandCardChip}: a count in a few words;
  * - {@link CommandCardIconButton}: an icon-only action (Stop, Download).
  *
@@ -19,7 +20,7 @@
  * `PlanStepList` has no place for a live line and no skipped state.
  */
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Check, CircleDashed, type LucideIcon } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
@@ -56,7 +57,7 @@ export function CommandCardIcon({ icon: Icon, tone = "accent" }: { icon: LucideI
   );
 }
 
-/** The card's head: its icon tile, the title, one quiet line under it, and a corner action. */
+/** The card's head: its icon tile (left out where the result itself is shown), the title, one quiet line, and a corner action. */
 export function CommandCardHead({
   icon,
   tone,
@@ -65,7 +66,7 @@ export function CommandCardHead({
   subline,
   action,
 }: {
-  icon: LucideIcon;
+  icon?: LucideIcon;
   tone?: CommandCardIconTone;
   title: ReactNode;
   titleTestId?: string;
@@ -74,7 +75,7 @@ export function CommandCardHead({
 }) {
   return (
     <div className="flex items-center gap-3">
-      <CommandCardIcon icon={icon} tone={tone} />
+      {icon ? <CommandCardIcon icon={icon} tone={tone} /> : null}
       <div className="min-w-0 flex-1">
         <p
           className="line-clamp-2 text-[15px] font-semibold leading-5 text-foreground [overflow-wrap:anywhere]"
@@ -151,6 +152,31 @@ export function CommandCardProgress({
         </span>
       )}
     </div>
+  );
+}
+
+/** What is happening now: one line of a fixed height that cross-fades when it changes and shimmers. */
+export function CommandCardLiveLine({ icon: Icon, text, testId }: { icon?: LucideIcon; text: string; testId?: string }) {
+  const reduce = useReducedMotion() ?? false;
+  return (
+    <span className="flex items-center gap-1.5 text-muted-foreground">
+      {Icon ? <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden /> : null}
+      <span className="relative block h-[18px] min-w-0 flex-1 overflow-hidden">
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.span
+            key={text}
+            initial={reduce ? false : { opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduce ? undefined : { opacity: 0, y: -4 }}
+            transition={{ duration: 0.22, ease: EASE_ENTER }}
+            className="shimmer-text block truncate text-[12px] leading-[18px] motion-safe:animate-shimmer-text"
+            data-testid={testId}
+          >
+            {text}
+          </motion.span>
+        </AnimatePresence>
+      </span>
+    </span>
   );
 }
 

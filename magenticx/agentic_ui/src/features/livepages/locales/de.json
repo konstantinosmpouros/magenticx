@@ -1,0 +1,145 @@
+{
+  "card": {
+    "kind": "Live-Seite",
+    "untitled": "Neue Seite",
+    "stopped": "Gestoppt, bevor die Seite fertig war",
+    "earlier": "Frühere Version",
+    "aria": "Live-Seite: {{title}}",
+    "ariaBuilding": "Live-Seite: {{title}}, wird erstellt",
+    "ariaLine": "Live-Seite: {{title}}. {{line}}",
+    "openAria": "Seite öffnen: {{title}}",
+    "openEarlierAria": "Frühere Version öffnen: {{title}}"
+  },
+  "count": {
+    "photos_one": "{{count}} Foto",
+    "photos_other": "{{count}} Fotos",
+    "excel_one": "{{count}} Excel",
+    "excel_other": "{{count}} Excel",
+    "sheets_one": "{{count}} Tabelle",
+    "sheets_other": "{{count}} Tabellen",
+    "videos_one": "{{count}} Video",
+    "videos_other": "{{count}} Videos",
+    "audio_one": "{{count}} Audiodatei",
+    "audio_other": "{{count}} Audiodateien",
+    "documents_one": "{{count}} Dokument",
+    "documents_other": "{{count}} Dokumente"
+  },
+  "steps": {
+    "label": "Schritte",
+    "photos_one": "Dein Foto ansehen",
+    "photos_other": "Deine {{count}} Fotos ansehen",
+    "read": "{{name}} lesen",
+    "files_one": "Deine Datei lesen",
+    "files_other": "Deine {{count}} Dateien lesen",
+    "write": "Die Seite schreiben",
+    "check": "Die Seite prüfen",
+    "state": {
+      "done": "Fertig",
+      "active": "Jetzt",
+      "ahead": "Nicht begonnen"
+    }
+  },
+  "live": {
+    "starting": "Es geht los",
+    "reading": "Auswählen, was die Seite braucht",
+    "check": "Prüfen, ob alles an seinem Platz ist"
+  },
+  "panel": {
+    "section": "Seite",
+    "label": "Live-Seite: {{title}}",
+    "view": "Ansicht",
+    "page": "Seite",
+    "files": "Dateien",
+    "versions": "Versionen",
+    "versionsOf": "{{title}}, Version {{version}}. Version wählen",
+    "version": "Version {{version}}",
+    "versionLatest": "Version {{version}} (neueste)",
+    "fullscreen": "Vollbild",
+    "exitFullscreen": "Vollbild verlassen",
+    "close": "Seite schließen",
+    "loading": "Seite wird geladen",
+    "errorTitle": "Die Seite konnte nicht geöffnet werden",
+    "errorBody": "Prüfe deine Verbindung und versuche es noch einmal.",
+    "goneTitle": "Diese Seite ist nicht hier",
+    "goneBody": "Vielleicht gehört sie zu einem anderen Zweig des Chats oder wurde gelöscht."
+  },
+  "files": {
+    "uploads": "Deine Dateien",
+    "total_one": "{{count}} Datei · {{size}}",
+    "total_other": "{{count}} Dateien · {{size}}",
+    "downloadAll": "Alles herunterladen (ZIP)",
+    "kind": {
+      "page": "die Seite",
+      "style": "wie sie aussieht",
+      "script": "was sie tut",
+      "data": "ihre Zahlen und Texte",
+      "image": "Bild",
+      "video": "Video",
+      "audio": "Audio",
+      "sheet": "Tabelle",
+      "document": "Dokument",
+      "other": "Datei"
+    }
+  },
+  "download": {
+    "label": "{{title}} herunterladen (ZIP)",
+    "short": "Herunterladen",
+    "failed": "Die Seite konnte nicht heruntergeladen werden"
+  },
+  "send": {
+    "added": "Zu deiner Nachricht hinzugefügt",
+    "tooLong": "Der Text ist zu lang",
+    "tooLongBody": "Eine Seite kann bis zu {{limit}} Zeichen senden."
+  },
+  "trouble": {
+    "title": "Etwas auf dieser Seite funktioniert nicht.",
+    "ask": "Beheben lassen",
+    "dismiss": "Hinweis schließen",
+    "request": "Etwas auf der Seite „{{title}}“ funktioniert nicht. Bitte finde heraus, was falsch ist, und behebe es.",
+    "said": "Die Seite meldete: „{{message}}“",
+    "saidFile": "Die Seite meldete: „{{message}}“ ({{file}})",
+    "saidLine": "Die Seite meldete: „{{message}}“ (Zeile {{line}})",
+    "saidFileLine": "Die Seite meldete: „{{message}}“ ({{file}}, Zeile {{line}})"
+  },
+  "ask": {
+    "bar": "Zu dieser Seite fragen",
+    "askAgent": "Agent fragen",
+    "hint": "Den Agent bitten, diese Seite zu ändern",
+    "pick": "Etwas auf der Seite auswählen",
+    "picking": "Wähle etwas auf der Seite aus",
+    "pickStop": "Auswahl beenden",
+    "menu": "Worauf du gezeigt hast",
+    "about": "Dazu fragen",
+    "input": "Was der Agent auf der Seite ändern soll",
+    "placeholder": "Bitte den Agent, das zu ändern…",
+    "send": "An den Agent senden",
+    "close": "Schließen",
+    "wait": "Warte auf die aktuelle Antwort",
+    "working": "Der Agent ändert die Seite",
+    "waiting": {
+      "approval": "Wartet auf deine Freigabe",
+      "question": "Der Agent hat eine Frage",
+      "show": "Im Chat zeigen"
+    },
+    "open": "Die Seite „{{title}}“ öffnen, Version {{version}}. In der Nachricht geht es um: {{part}}",
+    "quote": {
+      "named": "{{kind}} „{{label}}“",
+      "namedIn": "{{kind}} „{{label}}“ in {{section}}",
+      "kindIn": "{{kind}} in {{section}}"
+    },
+    "kind": {
+      "button": "Schaltfläche",
+      "link": "Link",
+      "image": "Bild",
+      "icon": "Symbol",
+      "chart": "Diagramm",
+      "field": "Feld",
+      "heading": "Überschrift",
+      "text": "Text",
+      "table": "Tabelle",
+      "list": "Liste",
+      "section": "Abschnitt",
+      "other": "Teil"
+    }
+  }
+}

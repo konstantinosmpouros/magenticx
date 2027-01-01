@@ -9,6 +9,7 @@
 // lives there so this type stays derived from the wire contract; agui re-exports
 // it so the AG-UI consumers still have one import site.
 import type { AsyncTaskStatus, CitationSource, ContextPart, PlanSnapshot, ToolResultImage } from "../schemas";
+import type { LivePageVersion } from "./livePages";
 
 export type { ToolResultImage } from "../schemas";
 
@@ -506,6 +507,25 @@ export type ResearchBlock = {
 };
 
 /**
+ * One version of a live page in an answer: ONE card, opened at `PAGE_STARTED`
+ * and given its version by `PAGE_READY` of the same folder. The same folder
+ * presented again is a new card. The card's steps are the answer's own tool
+ * calls between the two events, so the block keeps where they begin and end:
+ * how many calls its thinking blocks held at each (calls are only ever added).
+ */
+export type LivePageBlock = {
+  kind: "live_page";
+  id: string;
+  folder: string;
+  title: string;
+  /** The answer's own tool calls before the page was started. */
+  toolsBefore: number;
+  /** Those by the time it was ready; null while it is built. */
+  toolsUntil: number | null;
+  ready: LivePageVersion | null;
+};
+
+/**
  * The chat's draft tile: `updating` while a follow-up changes the draft,
  * `discarded` once the user discarded it, `gone` when the server no longer
  * has it (swept after 30 days unsaved).
@@ -528,7 +548,8 @@ export type TimelineBlock =
   | StartedConversationBlock
   | UserInterjectionBlock
   | WorkflowBuildBlock
-  | ResearchBlock;
+  | ResearchBlock
+  | LivePageBlock;
 
 export type TimelineTerminalStatus = "completed" | "cancelled" | "failed";
 

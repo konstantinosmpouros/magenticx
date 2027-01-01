@@ -1346,7 +1346,13 @@ export function useChatWorkspace({
   });
 
   // Inference handler
-  const { handleSendMessage, handleSendCanvasEdit, handleAskAside, handleStopStreaming } = createInferenceHandlers({
+  const {
+    handleSendMessage,
+    handleSendCanvasEdit,
+    handleSendPageAsk,
+    handleAskAside,
+    handleStopStreaming,
+  } = createInferenceHandlers({
     userId,
     selectedAgent,
     isPrivateMode,
@@ -1980,6 +1986,7 @@ export function useChatWorkspace({
     handleToggleShowMessageTokenUsage,
     handleSendMessage,
     handleSendCanvasEdit,
+    handleSendPageAsk,
     handleAskAside,
     handleStopStreaming,
     handleImageClick,

@@ -24,9 +24,7 @@ import {
 
 import { CanvasHint } from "./CanvasHint";
 import { documentTitle } from "../../lib/documentTitle";
-
-const iconButton =
-  "flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-ring disabled:pointer-events-none disabled:opacity-40 [@media(pointer:coarse)]:size-11 [&_svg]:size-[18px]";
+import { HEADER_ICON_BUTTON } from "../../lib/headerButton";
 
 export function CanvasHeader({
   title,
@@ -73,7 +71,7 @@ export function CanvasHeader({
         <CanvasHint label={t("outline.title")}>
           <button
             type="button"
-            className={iconButton}
+            className={HEADER_ICON_BUTTON}
             aria-label={t("outline.title")}
             disabled={!canFind}
             onClick={onToggleOutline}
@@ -127,7 +125,7 @@ export function CanvasHeader({
           <CanvasHint label={fullscreen ? t("header.exitFullscreen") : t("header.fullscreen")}>
             <button
               type="button"
-              className={iconButton}
+              className={HEADER_ICON_BUTTON}
               aria-label={fullscreen ? t("header.exitFullscreen") : t("header.fullscreen")}
               onClick={onToggleFullscreen}
             >
@@ -138,7 +136,7 @@ export function CanvasHeader({
         <CanvasHint label={t("common:actions.close")}>
           <button
             type="button"
-            className={iconButton}
+            className={HEADER_ICON_BUTTON}
             aria-label={t("header.close")}
             onClick={onClose}
           >

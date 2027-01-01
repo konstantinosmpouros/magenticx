@@ -105,6 +105,8 @@ The tool it then uses asks you as always.
 | --- | --- | --- |
 | `render_chart` | Draws a chart in the answer | Never |
 | `present_artifact` | Shows you a finished file | Never |
+| `start_page` | Begins a [live page](/docs/guide/live-pages) and puts its card in the answer | Never |
+| `present_page` | Checks the page and shows it to you | Never |
 | `list_comments`, `add_comment`, `reply_to_comment` | Read and write comments in the canvas | Never |
 | `review_suggestions` | Accepts or rejects your suggestions, when you ask for it | Never |
 | `create_skill` | Saves a new skill | Yes |

@@ -16,6 +16,7 @@ import type {
   InferenceStartOutcome,
   InferenceStartRequest,
   InferenceStartResponse,
+  PageAskRef,
   QueuedMessage,
   ToastFn,
 } from "@/shared/lib/types";
@@ -538,16 +539,19 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
   };
 
   /**
-   * Ask agent on a canvas selection (plan 44, Phase 4.3): a user message in
-   * the open conversation whose text is the instruction and whose
-   * `canvasEdit` names the passage. It goes through the same start as a send
-   * (optimistic bubble, run status, Stop), but leaves the composer alone: its
-   * draft, slash command and attachments are not this message's. Resolves
-   * true once the run has started; false when it could not (the canvas then
-   * lets the user try again). Never queued: the canvas offers it only while
-   * no run is going.
+   * A message written beside the chat, about a passage of the open document or
+   * a part of the open live page: a user message in the open conversation
+   * whose text is the user's words and whose `about` says what they mean. It
+   * goes through the same start as a send (optimistic bubble, run status,
+   * Stop), but leaves the composer alone: its draft, slash command and
+   * attachments are not this message's. Resolves true once the run has
+   * started; false when it could not (the user can then try again). Never
+   * queued: it is offered only while no run is going.
    */
-  const handleSendCanvasEdit = async (canvasEdit: CanvasEditRef): Promise<boolean> => {
+  const sendFromBeside = async (
+    content: string,
+    about: { canvasEdit: CanvasEditRef } | { pageAsk: PageAskRef },
+  ): Promise<boolean> => {
     if (ctx.isSendingMessage) return false;
     if (!userId) {
       toast({
@@ -561,7 +565,6 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
     if (!currentConversation?.id || !lastPersistedMessageId || messages.length === 0) return false;
 
     setIsSendingMessage(true);
-    const content = canvasEdit.instruction;
     const now = new Date();
     const tempId = tempMessageId(now);
     setMessages((prev) => [
@@ -571,7 +574,7 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
         parentMessageId: lastPersistedMessageId,
         sender: "user",
         content,
-        canvasEdit,
+        ...about,
         created_at: now,
         updated_at: now,
         attachments: [],
@@ -594,7 +597,7 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
           parentMessageId: lastPersistedMessageId,
           content,
           attachments: [],
-          canvasEdit,
+          ...about,
           effort: effortForAgent(ctx.effort, agentId),
         }),
       });
@@ -613,6 +616,14 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
       setIsSendingMessage(false);
     }
   };
+
+  /** Ask agent on a canvas selection (plan 44, Phase 4.3): its instruction is the message. */
+  const handleSendCanvasEdit = (canvasEdit: CanvasEditRef): Promise<boolean> =>
+    sendFromBeside(canvasEdit.instruction, { canvasEdit });
+
+  /** The ask bar of a live page: the user's words about the part of it in `pageAsk`. */
+  const handleSendPageAsk = (words: string, pageAsk: PageAskRef): Promise<boolean> =>
+    sendFromBeside(words, { pageAsk });
 
   /**
    * `/btw <question>`, or a question about a quoted passage: starts a
@@ -666,7 +677,13 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
     if (setShowAiTransition) setShowAiTransition(false);
   };
 
-  return { handleSendMessage, handleSendCanvasEdit, handleAskAside, handleStopStreaming };
+  return {
+    handleSendMessage,
+    handleSendCanvasEdit,
+    handleSendPageAsk,
+    handleAskAside,
+    handleStopStreaming,
+  };
 }
 
 // Editing a user message creates a new user branch and immediately starts a fresh AI run beneath it.
@@ -770,6 +787,8 @@ export function createMessageEditHandlers(ctx: MessageEditHandlersCtx) {
         // The bridge checks it against the agent the edit runs on (422 if
         // that agent does not offer it).
         command: target.command ?? undefined,
+        // And the part of a live page it is about.
+        pageAsk: target.pageAsk ?? undefined,
         effort: effortForEdit(ctx.effort, target, runAgentId),
       });
 
@@ -785,6 +804,7 @@ export function createMessageEditHandlers(ctx: MessageEditHandlersCtx) {
           sender: "user",
           content: trimmed,
           command: target.command ?? null,
+          pageAsk: target.pageAsk ?? null,
           created_at: now,
           updated_at: now,
           attachments: [

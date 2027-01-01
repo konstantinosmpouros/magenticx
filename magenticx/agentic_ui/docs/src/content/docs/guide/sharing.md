@@ -3,7 +3,7 @@ title: Share a conversation
 description: Make a link or a PDF, choose what it shows and for how long, and end it when you want.
 section: guide
 group: conversations
-order: 9
+order: 10
 icon: share-2
 ---
 

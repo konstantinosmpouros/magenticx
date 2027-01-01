@@ -136,3 +136,101 @@ describe("timelineThoughtStrings", () => {
     expect(timelineThoughtStrings(undefined)).toEqual([]);
   });
 });
+
+describe("a card whose message ran again after an approval", () => {
+  const custom = (name: string, value: Record<string, unknown>) => ({ type: "CUSTOM", name, value });
+  const file = (id: string, path = `/conversation/output/${id}.md`, title = id) =>
+    custom("PRESENT_ARTIFACT", { artifact_id: id, path, filename: path.split("/").pop(), title });
+  const chart = (id: string) =>
+    custom("RENDER_CHART", { chart_id: id, type: "bar", title: "T", x_key: "x", series: [{ key: "y", label: "Y" }], data: [{ x: "a", y: 1 }] });
+  const start = (id: string, name = "write_file") => ({ type: "TOOL_CALL_START", toolCallId: id, toolCallName: name });
+  const result = (id: string, content: string) => ({ type: "TOOL_CALL_RESULT", toolCallId: id, content });
+  const interrupt = custom("HITL_INTERRUPT", {
+    interrupt_id: "i1",
+    thread_id: "t1",
+    content: { action_requests: [{ name: "write_file", args: {} }], review_configs: [] },
+  });
+  const resolved = custom("BRIDGE_HITL_RESOLVED", { interrupt_id: "i1", decision: "approve" });
+  const whole = (events: Record<string, unknown>[]) => reduceTimelineEvents(createTimeline(), events);
+  /** One by one, each state frozen in text first: a frame must not write into the one before it. */
+  const stepwise = (events: Record<string, unknown>[]) =>
+    events.reduce<ReturnType<typeof createTimeline>>((state, event) => {
+      const before = JSON.stringify(state);
+      const next = reduceTimelineEvents(state, [event]);
+      expect(JSON.stringify(state)).toBe(before);
+      return next;
+    }, createTimeline());
+  const kinds = (events: Record<string, unknown>[]) => whole(events).blocks.map((block) => block.kind);
+
+  it("keeps one tile for the file, where it was last presented", () => {
+    const events = [
+      text("Here is the diagram."),
+      start("w1"),
+      file("login"),
+      interrupt,
+      resolved,
+      start("w1"),
+      result("w1", "Updated file /conversation/output/login.md"),
+      file("login"),
+      text("The flow starts at the login page."),
+    ];
+    const state = whole(events);
+    expect(state.blocks.filter((block) => block.kind === "artifact")).toHaveLength(1);
+    expect(state.blocks.slice(-2).map((block) => block.kind)).toEqual(["artifact", "content"]);
+    expect(stepwise(events)).toEqual(state);
+  });
+
+  it("knows the file by its id or its path, and takes the newer words", () => {
+    const path = "/conversation/output/a.md";
+    const state = whole([file("c1", path, "Old"), text("x"), file("c2", path, "New")]);
+    expect(state.blocks.map((block) => block.kind)).toEqual(["content", "artifact"]);
+    expect(state.blocks[1]).toMatchObject({ title: "New", artifactId: "c2" });
+    // One that matches two earlier tiles takes the place of both.
+    expect(kinds([file("c1", "/a.md"), file("c2", "/b.md"), file("c1", "/b.md")])).toEqual(["artifact"]);
+    expect(kinds([file("c1", "/a.md"), file("c2", "/b.md")])).toEqual(["artifact", "artifact"]);
+  });
+
+  it("does not take files without an id or a path for the same one", () => {
+    const bare = (filename: string) => custom("PRESENT_ARTIFACT", { artifact_id: "", path: "", filename, title: filename });
+    expect(kinds([bare("a.md"), bare("b.md")])).toEqual(["artifact", "artifact"]);
+  });
+
+  it("keeps every later event on its own block", () => {
+    const events = [
+      file("login"),
+      start("t1"),
+      custom("TASK_SUBAGENT", { task_id: "s1", subagent_type: "writer", description: "d" }),
+      start("t2", "read_file"),
+      file("login"),
+      // Both steps and the sub-agent stood after the tile that went.
+      result("t1", "one"),
+      result("t2", "two"),
+      { type: "THINKING_TEXT_MESSAGE_START" },
+      thinking("a"),
+      thinking("b"),
+      file("other"),
+      file("login"),
+      text("end"),
+    ];
+    const state = whole(events);
+    const tools = state.blocks.flatMap((block) =>
+      block.kind === "thinking" ? block.items.filter((item) => item.kind === "tool") : [],
+    );
+    expect(tools.map((tool) => [tool.id, tool.kind === "tool" && tool.result])).toEqual([
+      ["t1", "one"],
+      ["t2", "two"],
+    ]);
+    const { subagentIndexByKey } = state.fold;
+    expect(Object.values(subagentIndexByKey)).toHaveLength(1);
+    for (const index of Object.values(subagentIndexByKey)) expect(state.blocks[index].kind).toBe("subagent");
+    expect(state.blocks.filter((block) => block.kind === "artifact").map((block) => block.filename)).toEqual(["other.md", "login.md"]);
+    expect(new Set(state.blocks.map((block) => block.id)).size).toBe(state.blocks.length);
+    expect(stepwise(events)).toEqual(state);
+  });
+
+  it("keeps one chart too", () => {
+    const events = [text("a"), chart("k1"), interrupt, resolved, chart("k1"), chart("k2"), text("b")];
+    expect(whole(events).blocks.filter((block) => block.kind === "chart")).toHaveLength(2);
+    expect(stepwise(events)).toEqual(whole(events));
+  });
+});

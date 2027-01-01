@@ -3,7 +3,7 @@ title: The avatar
 description: Choose a character, dress it, and build the place where it lives.
 section: guide
 group: conversations
-order: 11
+order: 12
 icon: cat
 ---
 

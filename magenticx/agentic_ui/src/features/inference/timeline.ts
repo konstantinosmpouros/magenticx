@@ -41,6 +41,10 @@ import {
   RESEARCH_REPORT_EVENT_TYPE,
   ResearchProgressPayloadSchema,
   ResearchReportPayloadSchema,
+  PAGE_READY_EVENT_TYPE,
+  PAGE_STARTED_EVENT_TYPE,
+  PageReadyPayloadSchema,
+  PageStartedPayloadSchema,
 } from "./agui";
 import { actionsToTell, AGENT_STARTS, askUserAnswers, askUserQuestions, hitlActionRequests, isAskUserInterrupt } from "./hitl";
 import { advancePlanTimings, planSnapshotTime } from "./planTiming";
@@ -71,6 +75,8 @@ import type {
   TimelineToolExecution,
   WorkflowBuildBlock,
   ResearchBlock,
+  LivePageBlock,
+  LivePageVersion,
 } from "@/shared/lib/types";
 import type { AsyncTaskStatus, CitationSource, SubagentItem } from "@/shared/lib/types";
 import { ASYNC_TASK_STATUSES, parseToolResultImages, toCitationSources, toContextBreakdown } from "@/shared/lib/schemas";
@@ -221,6 +227,44 @@ function subBlockForWrite<T extends ThinkingBlock | ContentBlock>(
     cloned.add(index);
   }
   return parent.blocks[index] as T;
+}
+
+/**
+ * Takes the block at `index` out. Every place the fold and this session keep
+ * of a block after it moves up by one; whoever held the block itself (an open
+ * thinking or content block, a tool step) must have let go of it first.
+ */
+function removeBlock(session: Session, index: number): void {
+  const fold = session.state.fold;
+  const moved = (at: number): number => (at > index ? at - 1 : at);
+  session.state.blocks.splice(index, 1);
+  if (fold.openThinkingIndex !== null) fold.openThinkingIndex = moved(fold.openThinkingIndex);
+  if (fold.openContentIndex !== null) fold.openContentIndex = moved(fold.openContentIndex);
+  if (fold.openThought) fold.openThought = { ...fold.openThought, block: moved(fold.openThought.block) };
+  if (fold.pendingRetool) fold.pendingRetool = { ...fold.pendingRetool, block: moved(fold.pendingRetool.block) };
+  const subagents = foldMapForWrite(session, "subagentIndexByKey");
+  for (const key of Object.keys(subagents)) subagents[key] = moved(subagents[key]);
+  // New path objects: the copied map still shares the old ones with the state before this frame.
+  const paths = foldMapForWrite(session, "toolPaths");
+  for (const [id, path] of Object.entries(paths)) paths[id] = { ...path, block: moved(path.block) };
+  session.clonedBlocks = new Set([...session.clonedBlocks].filter((at) => at !== index).map(moved));
+  session.clonedSubBlocks = new Map(
+    [...session.clonedSubBlocks].filter(([at]) => at !== index).map(([at, cloned]) => [moved(at), cloned]),
+  );
+}
+
+/**
+ * Takes out the earlier cards a new one replaces, and gives the first one's id
+ * for the new one to keep. A step that waited for an approval runs its message
+ * again when it goes on, so its card events come a second time with the same id.
+ */
+function replaceEarlier(session: Session, isEarlier: (block: TimelineBlock) => boolean): string | null {
+  let id: string | null = null;
+  for (let at = session.state.blocks.findIndex(isEarlier); at >= 0; at = session.state.blocks.findIndex(isEarlier)) {
+    id ??= session.state.blocks[at].id;
+    removeBlock(session, at);
+  }
+  return id;
 }
 
 function nextBlockId(session: Session): string {
@@ -411,10 +455,17 @@ function pushArtifactBlock(
   const fold = session.state.fold;
   closeThinking(session, ts);
   fold.openContentIndex = null;
+  const artifactId = typeof data.artifact_id === "string" ? data.artifact_id : "";
+  // One file, one tile, where it was last presented.
+  const earlier = replaceEarlier(
+    session,
+    (one) =>
+      one.kind === "artifact" && ((artifactId !== "" && one.artifactId === artifactId) || (path !== "" && one.path === path)),
+  );
   const block: ArtifactBlock = {
     kind: "artifact",
-    id: nextBlockId(session),
-    artifactId: typeof data.artifact_id === "string" ? data.artifact_id : "",
+    id: earlier ?? nextBlockId(session),
+    artifactId,
     path,
     filename,
     title: data.title || undefined,
@@ -619,6 +670,65 @@ function foldResearchReport(session: Session, event: RawEvent): void {
   };
 }
 
+/** The page of `folder` that is still being built in this answer, or -1. */
+const openLivePage = (session: Session, folder: string): number =>
+  session.state.blocks.findIndex((block) => block.kind === "live_page" && block.folder === folder && !block.ready);
+
+/** How many tool calls of its own the answer has so far. */
+const ownToolCalls = (session: Session): number =>
+  session.state.blocks.reduce(
+    (count, block) => count + (block.kind === "thinking" ? block.items.filter((item) => item.kind === "tool").length : 0),
+    0,
+  );
+
+/** A page's card at the log position, both open blocks closed, so text after it starts below it. */
+function pushLivePageBlock(session: Session, page: Pick<LivePageBlock, "folder" | "title">, ts?: number): number {
+  const fold = session.state.fold;
+  closeThinking(session, ts);
+  fold.openContentIndex = null;
+  const block: LivePageBlock = {
+    kind: "live_page",
+    id: nextBlockId(session),
+    ...page,
+    toolsBefore: ownToolCalls(session),
+    toolsUntil: null,
+    ready: null,
+  };
+  session.state.blocks.push(block);
+  const index = session.state.blocks.length - 1;
+  session.clonedBlocks.add(index);
+  return index;
+}
+
+/** `PAGE_STARTED`: the card opens; started again before it is ready, only its title may change. */
+function foldPageStarted(session: Session, event: RawEvent): void {
+  const parsed = PageStartedPayloadSchema.safeParse(event.value);
+  if (!parsed.success) return;
+  const { folder, title } = parsed.data;
+  const index = openLivePage(session, folder);
+  if (index < 0) pushLivePageBlock(session, { folder, title }, eventTimestamp(event));
+  else blockForWrite<LivePageBlock>(session, index).title = title;
+}
+
+/** A `PAGE_READY` event's version, or null when it is not one. */
+export function livePageVersionOf(event: RawEvent | null | undefined): LivePageVersion | null {
+  if (event?.type !== "CUSTOM" || event.name !== PAGE_READY_EVENT_TYPE) return null;
+  const parsed = PageReadyPayloadSchema.safeParse(event.value);
+  return parsed.success ? { ...parsed.data, inputs: parsed.data.inputs ?? [] } : null;
+}
+
+/** `PAGE_READY`: the card of the folder's build becomes the page; one never announced opens ready. */
+function foldPageReady(session: Session, event: RawEvent): void {
+  const version = livePageVersionOf(event);
+  if (!version) return;
+  let index = openLivePage(session, version.folder);
+  if (index < 0) index = pushLivePageBlock(session, { folder: version.folder, title: version.title }, eventTimestamp(event));
+  const block = blockForWrite<LivePageBlock>(session, index);
+  block.title = version.title;
+  block.toolsUntil = ownToolCalls(session);
+  block.ready = version;
+}
+
 /** `BRIDGE_RUN_EXPIRED`: the run waited on the user too long and was cancelled — the research card says so. */
 function foldRunExpired(session: Session, event: RawEvent): void {
   const parsed = BridgeRunExpiredPayloadSchema.safeParse(event.value);
@@ -653,9 +763,13 @@ function pushChartBlock(
   const fold = session.state.fold;
   closeThinking(session, ts);
   fold.openContentIndex = null;
+  const earlier = replaceEarlier(
+    session,
+    (one) => one.kind === "chart" && data.chart_id !== "" && one.chartId === data.chart_id,
+  );
   const block: ChartBlock = {
     kind: "chart",
-    id: nextBlockId(session),
+    id: earlier ?? nextBlockId(session),
     chartId: data.chart_id,
     chartType: data.type,
     title: data.title,
@@ -1533,7 +1647,7 @@ function applyNestedTask(block: SubagentBlock, fold: TimelineFoldIndexes, key: s
  *   - `RAW_SSE_EVENT` is sub-only: nested envelopes only arrive inside a
  *     sub-agent stream.
  *   - `SUBAGENT_EVENT`, `PRESENT_ARTIFACT`, `RENDER_CHART`, `TOKEN_USAGE` and
- *     the Workflow builder's `WORKFLOW_BUILD` / `WORKFLOW_DRAFT` cards
+ *     the cards' events (`WORKFLOW_*`, `RESEARCH_*`, `PAGE_*`)
  *     are orchestrator-only: they describe the run as a whole, and the
  *     orchestrator is the only emitter (usage is accounted per run).
  *   - `TASK_SUBAGENT` differs on purpose: a sub-agent that delegates in turn
@@ -1880,6 +1994,16 @@ function applyEvent(session: Session, event: RawEvent): void {
 
     if (name === RESEARCH_REPORT_EVENT_TYPE) {
       foldResearchReport(session, event);
+      return;
+    }
+
+    if (name === PAGE_STARTED_EVENT_TYPE) {
+      foldPageStarted(session, event);
+      return;
+    }
+
+    if (name === PAGE_READY_EVENT_TYPE) {
+      foldPageReady(session, event);
       return;
     }
 

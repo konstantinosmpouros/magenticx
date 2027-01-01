@@ -480,9 +480,11 @@ export function AskUserTakeover({ interrupt, agentName, onResolve }: AskUserTake
   return (
     <section
       ref={panelRef}
+      // Focusable from outside: a live page that covers the chat leads here.
+      tabIndex={-1}
       aria-labelledby={titleId}
       aria-busy={busy !== null}
-      className="composer-shell z-20"
+      className="composer-shell z-20 focus:outline-none"
       data-busy={busy !== null}
     >
       <div aria-hidden className="composer-glow" />

@@ -19,6 +19,7 @@ import { useStableHandlers } from "@/shared/hooks/useStableHandlers";
 import { withAgentTalk } from "@/features/chat/lib/agentTalk";
 import { stretchMs, workedMs, workStretches } from "@/features/chat/lib/workedRow";
 import { artifactRuns } from "@/features/chat/lib/artifactRuns";
+import { itemsToldByPages } from "@/features/chat/lib/livePageSteps";
 
 /**
  * How sub-agent cards behave when the timeline is not an answer of its own —
@@ -105,10 +106,12 @@ export function TimelineSequence({
     // steps (searches, reads, writes — they feed the card's Activity tab), and
     // for a presented copy of its own report, which the tile opens.
     const research = timeline.blocks.find((block): block is ResearchBlock => block.kind === "research");
+    // A live page's card tells the reads and writes the page was made with.
+    const toldByPages = itemsToldByPages(timeline, runLive);
     for (const raw of timeline.blocks) {
       let block = raw;
-      if (research && block.kind === "thinking") {
-        const items = block.items.filter((item) => item.kind !== "tool");
+      if ((research || toldByPages.size) && block.kind === "thinking") {
+        const items = block.items.filter((item) => item.kind !== "tool" || !(research || toldByPages.has(item.id)));
         if (!items.length) {
           dropped = true;
           continue;
@@ -147,7 +150,7 @@ export function TimelineSequence({
       merged.push(block);
     }
     return withAgentTalk(merged);
-  }, [timeline, statusOf, tree]);
+  }, [timeline, statusOf, tree, runLive]);
 
   // Stable per-block callbacks (plan 45): an inline `() => onToggleThinking(…)`
   // and a delegation opener rebuilt with every timeline gave each CoTBlock new

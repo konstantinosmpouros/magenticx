@@ -60,6 +60,7 @@ import { useNarrowWidth } from "../../hooks/useNarrowWidth";
 import { useSelectedPassage } from "../../hooks/useSelectedPassage";
 import { caretPassage, passageProblem, selectedPassage } from "../../lib/askAgent";
 import { showAskHighlight } from "../../lib/askHighlight";
+import { ASK_PILL, askButton } from "../../lib/askPill";
 import {
   blockKind,
   blocksById,
@@ -237,13 +238,7 @@ function AskAgentButton({ ask, compact }: { ask: CanvasAskControl; compact: bool
             pressed.current = take();
           }}
           onMouseDown={keepSelection}
-          className={cn(
-            "flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-foreground text-[13px] font-medium text-background shadow-sm transition-[background-color,opacity] duration-150 motion-reduce:transition-none [touch-action:manipulation] hover:bg-foreground/85 focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background aria-disabled:bg-muted aria-disabled:text-muted-foreground aria-disabled:shadow-none aria-disabled:hover:bg-muted data-[state=open]:bg-foreground/85",
-            "h-9 [@media(pointer:coarse)]:h-11 [@media(pointer:fine)]:h-8",
-            compact
-              ? "w-9 [@media(pointer:coarse)]:w-11 [@media(pointer:fine)]:w-8"
-              : "pl-1.5 pr-3 [@media(pointer:coarse)]:pl-2 [@media(pointer:coarse)]:pr-3.5",
-          )}
+          className={askButton(compact)}
         >
           <Orb size={compact ? 20 : 18} />
           {compact ? null : <span className="whitespace-nowrap">{t("ask.askAgent")}</span>}
@@ -321,7 +316,10 @@ export function CanvasToolbar({
         role="toolbar"
         aria-label={t("toolbar.formatting")}
         aria-orientation="horizontal"
-        className="pointer-events-auto flex max-w-full items-center gap-0.5 rounded-2xl border border-border/70 bg-popover/95 p-1 text-popover-foreground shadow-lg shadow-foreground/5 backdrop-blur-md animate-in fade-in-0 slide-in-from-bottom-2 duration-200 motion-reduce:animate-none"
+        className={cn(
+          ASK_PILL,
+          "animate-in fade-in-0 slide-in-from-bottom-2 duration-200 motion-reduce:animate-none",
+        )}
       >
         {suggesting ? null : (
           <div

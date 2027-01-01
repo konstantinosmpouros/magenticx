@@ -3,7 +3,7 @@
 // ------------------------------------------------------
 import type { AttachmentIn, AttachmentOut } from "./attachments";
 import type { CommandRef } from "./commands";
-import type { CanvasEditRef, ContextPart, EffortLevel, TaskNotice } from "../schemas";
+import type { CanvasEditRef, ContextPart, EffortLevel, PageAskRef, TaskNotice } from "../schemas";
 
 // A manual compaction recorded on the answer it follows (plan 34). Token
 // figures are estimates until the next model call reports the real prompt;
@@ -107,6 +107,11 @@ export type MessageOut = {
    * document; null on every other message.
    */
   canvasEdit?: CanvasEditRef | null;
+  /**
+   * The part of a live page this user message is about (the ask bar). Shown as
+   * a quote over its words that opens that version; null on every other message.
+   */
+  pageAsk?: PageAskRef | null;
 };
 
 // Message input for API requests
@@ -126,4 +131,6 @@ export type MessageIn = {
   effort?: EffortLevel;
   /** Ask agent on a canvas selection (plan 44, Phase 4.3); `content` is its instruction. */
   canvasEdit?: CanvasEditRef;
+  /** The part of a live page `content` is about; never with `canvasEdit` or `command`. */
+  pageAsk?: PageAskRef;
 };

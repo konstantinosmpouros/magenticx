@@ -19,6 +19,7 @@ import type {
   UserInterjectionBlock,
   WorkflowBuildBlock,
   ResearchBlock,
+  LivePageBlock,
   RunTimeline,
   StartedConversationBlock,
 } from "@/shared/lib/types";
@@ -35,6 +36,7 @@ import { UserInterjectionBlockView } from "./UserInterjectionBlockView";
 import { LazyChartCard } from "./LazyChartCard";
 import { WorkflowBuildCard } from "./WorkflowBuildCard";
 import { ResearchCard } from "./ResearchCard";
+import { LivePageCard } from "./LivePageCard";
 
 // Cross-block state the sequencer computes and threads to each object. The
 // data model deliberately doesn't carry these — they depend on a block's
@@ -77,7 +79,7 @@ export type BlockRenderContext = {
   /** Fetches an attachment's bytes (a generated image shown inline). */
   onLoadAttachment?: (attachment: AttachmentOut, message: MessageOut) => Promise<Blob>;
   onPreviewAttachment?: (attachment: AttachmentOut, message: MessageOut) => void;
-  /** The whole answer: Deep research's card reads its sources and tool steps from it. */
+  /** The whole answer: the cards of a research and of a live page read their steps from it. */
   timeline?: RunTimeline;
 };
 
@@ -108,6 +110,15 @@ export const BLOCK_REGISTRY: Record<
       run={ctx.runStatus}
       message={ctx.message}
       onDownload={ctx.onDownloadAttachment}
+      timeline={ctx.timeline ?? null}
+    />
+  ),
+  // A live page's card, one per version: built, then the page itself in small.
+  live_page: (block, ctx) => (
+    <LivePageCard
+      block={block as LivePageBlock}
+      run={ctx.runStatus}
+      messageId={ctx.message?.id}
       timeline={ctx.timeline ?? null}
     />
   ),

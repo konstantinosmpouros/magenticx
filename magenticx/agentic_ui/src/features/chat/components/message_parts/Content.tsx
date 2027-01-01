@@ -8,6 +8,7 @@ import { normalizeBulletMarkdown } from "@/shared/lib/utils";
 import { MessageImagesProvider } from "./MessageImagesProvider";
 import { useRunBlockedReason } from "@/features/chat/lib/runBlockContext";
 import { splitQuote, textUnderQuote, withQuote } from "@/shared/lib/quote";
+import { PageAskQuote } from "./PageAskQuote";
 import { QuotedPassage } from "./QuotedPassage";
 
 // ContentBlockView — a timeline content block rendered as markdown. `streaming`
@@ -72,6 +73,8 @@ export function MessageContent({
   onCancelEdit,
   onSubmitEdit,
 }: MessageContentProps) {
+  // The part of a live page the words are about; an edit keeps it.
+  const pageAsk = message.sender === "user" ? message.pageAsk : null;
   const commandName = message.sender === "user" ? (message.command?.name ?? null) : null;
   // Sending an edit starts a run: with the agent blocked by its providers
   // (plan 47) Enter keeps the edit open instead; the Send button says why.
@@ -102,6 +105,7 @@ export function MessageContent({
         animate={{ opacity: 1 }}
         transition={{ duration: 0.2, delay: 0.08, ease: "easeOut" }}
       >
+        {pageAsk ? <PageAskQuote ask={pageAsk} className="mb-1.5 px-1" /> : null}
         {keptQuote ? (
           <QuotedPassage
             text={keptQuote}
@@ -148,13 +152,14 @@ export function MessageContent({
 
   const trimmed = normalizedContent.trim();
 
-  if (!trimmed && !quote) {
+  if (!trimmed && !quote && !pageAsk) {
     return null;
   }
 
   // An agent's stored reply may cite sources; a person's message is shown as typed.
   return (
     <>
+      {pageAsk ? <PageAskQuote ask={pageAsk} className="mb-2.5" /> : null}
       {quote ? <QuotedPassage text={quote} className="mb-2.5" /> : null}
       {trimmed ? <Response citations={message.sender === "ai"}>{normalizedContent}</Response> : null}
     </>

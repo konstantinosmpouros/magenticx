@@ -31,6 +31,7 @@ icon: book-a
 | **Fork** | A new conversation that starts as a copy of another, up to one answer. |
 | **Helper** | Another word for sub-agent. |
 | **Key** | A password for programs, which you get from a provider. |
+| **Live page** | A small website that an agent makes in a conversation. See [Live pages](/docs/guide/live-pages). |
 | **MCP** | Model Context Protocol, a common way to offer tools to AI agents. A service that speaks it can be added as a [connector](/docs/guide/connectors). |
 | **Memory** | Facts about you that an agent keeps between conversations. See [Memory](/docs/guide/memory). |
 | **Model** | The program that writes the answers. It belongs to a provider. |

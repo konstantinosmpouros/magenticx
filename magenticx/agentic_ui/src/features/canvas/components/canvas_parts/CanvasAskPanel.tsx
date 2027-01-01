@@ -18,6 +18,7 @@ import type { CanvasEditPreset } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
 
 import { CANVAS_ASK_PRESETS } from "../../lib/askAgent";
+import { ASK_INPUT, ASK_SEND } from "../../lib/askPill";
 import { CanvasHint } from "./CanvasHint";
 
 /** Keeps the editor's focus and selection when a menu button is pressed. */
@@ -101,14 +102,14 @@ function CanvasAskForm({
         }}
         placeholder={t("ask.placeholder")}
         // A one-line ask box beside a round send button: a pill like the composer, not a form field.
-        className="h-9 min-w-0 flex-1 rounded-full border border-input bg-background px-3.5 text-base text-foreground placeholder:text-muted-foreground focus-ring sm:text-sm [@media(pointer:coarse)]:h-11"
+        className={ASK_INPUT}
       />
       <CanvasHint label={t("ask.send")} keys="Enter" side="top">
         <button
           type="submit"
           aria-label={t("ask.send")}
           aria-disabled={!ready}
-          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-opacity duration-150 hover:bg-primary/90 focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background aria-disabled:opacity-40 [@media(pointer:coarse)]:size-11"
+          className={ASK_SEND}
         >
           <ArrowUp className="size-4" aria-hidden="true" />
         </button>

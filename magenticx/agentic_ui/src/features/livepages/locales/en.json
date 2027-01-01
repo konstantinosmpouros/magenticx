@@ -1,0 +1,145 @@
+{
+  "card": {
+    "kind": "Live page",
+    "untitled": "New page",
+    "stopped": "Stopped before the page was ready",
+    "earlier": "Earlier version",
+    "aria": "Live page: {{title}}",
+    "ariaBuilding": "Live page: {{title}}, being made",
+    "ariaLine": "Live page: {{title}}. {{line}}",
+    "openAria": "Open the page: {{title}}",
+    "openEarlierAria": "Open the earlier version: {{title}}"
+  },
+  "count": {
+    "photos_one": "{{count}} photo",
+    "photos_other": "{{count}} photos",
+    "excel_one": "{{count}} Excel",
+    "excel_other": "{{count}} Excel",
+    "sheets_one": "{{count}} table",
+    "sheets_other": "{{count}} tables",
+    "videos_one": "{{count}} video",
+    "videos_other": "{{count}} videos",
+    "audio_one": "{{count}} audio file",
+    "audio_other": "{{count}} audio files",
+    "documents_one": "{{count}} document",
+    "documents_other": "{{count}} documents"
+  },
+  "steps": {
+    "label": "Steps",
+    "photos_one": "Look at your photo",
+    "photos_other": "Look at your {{count}} photos",
+    "read": "Read {{name}}",
+    "files_one": "Read your file",
+    "files_other": "Read your {{count}} files",
+    "write": "Write the page",
+    "check": "Check the page",
+    "state": {
+      "done": "Done",
+      "active": "Now",
+      "ahead": "Not started"
+    }
+  },
+  "live": {
+    "starting": "Getting started",
+    "reading": "Taking what the page needs",
+    "check": "Making sure everything is in place"
+  },
+  "panel": {
+    "section": "page",
+    "label": "Live page: {{title}}",
+    "view": "What to show",
+    "page": "Page",
+    "files": "Files",
+    "versions": "Versions",
+    "versionsOf": "{{title}}, version {{version}}. Choose a version",
+    "version": "Version {{version}}",
+    "versionLatest": "Version {{version}} (latest)",
+    "fullscreen": "Full screen",
+    "exitFullscreen": "Leave full screen",
+    "close": "Close the page",
+    "loading": "Loading the page",
+    "errorTitle": "The page could not open",
+    "errorBody": "Check your connection and try again.",
+    "goneTitle": "This page is not here",
+    "goneBody": "It may belong to another version of the conversation, or it was deleted."
+  },
+  "files": {
+    "uploads": "Your files",
+    "total_one": "{{count}} file · {{size}}",
+    "total_other": "{{count}} files · {{size}}",
+    "downloadAll": "Download all (ZIP)",
+    "kind": {
+      "page": "the page",
+      "style": "how it looks",
+      "script": "what it does",
+      "data": "its numbers and texts",
+      "image": "image",
+      "video": "video",
+      "audio": "audio",
+      "sheet": "table",
+      "document": "document",
+      "other": "file"
+    }
+  },
+  "download": {
+    "label": "Download {{title}} (ZIP)",
+    "short": "Download",
+    "failed": "The page could not be downloaded"
+  },
+  "send": {
+    "added": "Added to your message",
+    "tooLong": "The text is too long",
+    "tooLongBody": "A page can send up to {{limit}} characters."
+  },
+  "trouble": {
+    "title": "Something on this page isn't working.",
+    "ask": "Ask to fix",
+    "dismiss": "Close this notice",
+    "request": "Something on the page “{{title}}” isn't working. Please find what is wrong and fix it.",
+    "said": "The page said: “{{message}}”",
+    "saidFile": "The page said: “{{message}}” ({{file}})",
+    "saidLine": "The page said: “{{message}}” (line {{line}})",
+    "saidFileLine": "The page said: “{{message}}” ({{file}}, line {{line}})"
+  },
+  "ask": {
+    "bar": "Ask about this page",
+    "askAgent": "Ask agent",
+    "hint": "Ask the agent to change this page",
+    "pick": "Choose something on the page",
+    "picking": "Choose something on the page",
+    "pickStop": "Stop choosing",
+    "menu": "What you pointed at",
+    "about": "Ask about this",
+    "input": "What the agent should change on the page",
+    "placeholder": "Ask the agent to change this…",
+    "send": "Send to the agent",
+    "close": "Close",
+    "wait": "Wait for the current reply",
+    "working": "The agent is changing the page",
+    "waiting": {
+      "approval": "Waiting for your OK",
+      "question": "The agent has a question",
+      "show": "Show it in the chat"
+    },
+    "open": "Open the page “{{title}}”, version {{version}}. The message is about: {{part}}",
+    "quote": {
+      "named": "{{kind}} “{{label}}”",
+      "namedIn": "{{kind}} “{{label}}” in {{section}}",
+      "kindIn": "{{kind}} in {{section}}"
+    },
+    "kind": {
+      "button": "Button",
+      "link": "Link",
+      "image": "Image",
+      "icon": "Icon",
+      "chart": "Chart",
+      "field": "Field",
+      "heading": "Heading",
+      "text": "Text",
+      "table": "Table",
+      "list": "List",
+      "section": "Section",
+      "other": "Part"
+    }
+  }
+}

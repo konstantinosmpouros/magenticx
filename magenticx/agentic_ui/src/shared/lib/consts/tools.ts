@@ -37,6 +37,7 @@ import {
   Sparkles,
   SlidersHorizontal,
   SquareTerminal,
+  PanelsTopLeft,
   Workflow,
   Wrench,
   type LucideIcon,
@@ -85,6 +86,9 @@ export const TOOL_PRESENTATION = {
   write_todos: { icon: ListTodo },
   render_chart: { icon: ChartColumn },
   present_artifact: { icon: Presentation },
+  // A live page: the build begins, then a version of it is shown.
+  start_page: { icon: PanelsTopLeft },
+  present_page: { icon: PanelsTopLeft },
   create_skill: { icon: Sparkles },
   ask_user: { icon: MessageCircleQuestion },
   // Sub-agents (plans 41 and 56). A launch is normally the sub-agent's own

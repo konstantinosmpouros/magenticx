@@ -213,7 +213,7 @@ src/
                    #   a click only previews; a generated `.md`'s canvas (`/c/:id?doc=`) and the chat
                    #   at the file's message (`/c/:id?message=`, chat/hooks/useMessageDeepLink) are in ⋯
     canvas/        # the document canvas (plan 44, Phases 4.1–4.6 + v2): CanvasDock (docks the
-                   #   canvas beside the chat at ~55%, resizable; covers the chat full screen, on a
+                   #   canvas, or a live page, beside the chat at ~55%, resizable; covers the chat full screen, on a
                    #   phone and below a 760px card), DocumentCanvas (the panel, its own chunk —
                    #   documentCanvasModule, warmed while idle, never suspending — so
                    #   Plate and the diff stay out of the main chunk; one session per document,
@@ -298,6 +298,23 @@ src/
                    #   commentAgentContext; shortcuts; queryKeys; editorKit (with Plate's BlockSelection
                    #   and SuggestionPlugin, plus Enter in a heading as a suggested line break),
                    #   canvasView, outline, find, documentTitle, dates, bylineContext, canvasFile)
+    livepages/     # live pages (docs/flows/live-pages.md): the small websites an agent makes. Not
+                   #   "pages/", which are the routes. LivePagePreview (the page in small on its
+                   #   card), LivePagePanel (in the canvas's place, `?page=<versionId>`),
+                   #   page_parts/* (LivePageHeader, LivePageFiles, LivePageTrouble, the bar over a page
+                   #   whose code broke, and under it LivePageAskBar, the ask bar: pick a part of the
+                   #   page or right click it (LivePageAskMenu), write in one line (LivePageAskLine);
+                   #   while its answer waits for the user the pill leads
+                   #   to the card in the chat; its looks are canvas/lib/askPill); hooks: useLivePageAddress (the
+                   #   one address per version, in memory only), useLivePageRoute, usePageMessages
+                   #   ("Send to chat"), useFrameMessage (the one way a frame is heard: its own window
+                   #   and a zod schema), usePageAsk (a request from its send to the end of its answer;
+                   #   its new version opens by itself), usePageWhere (where the user is in the page,
+                   #   300 ms at most), usePreviewSlot, useLivePageDownload, useConversationPages;
+                   #   lib: livePagesContext (from ChatView around the chat body only, so a share and
+                   #   the agent map have no page and no actions), pageVersions, pageFiles, pageError, pageFrame (what is
+                   #   told to a frame), pageAsk (`pageAsk` and its quote, drawn by chat's PageAskQuote),
+                   #   previewSlots (3 small pages at once)
     auth/          # useSessionEffects + auth handler (Login page stays in pages/); LoginSky,
                    #   NightSky, SignInButton + lib/signInOptions (a button per identity provider),
                    #   AccountMenu + useAccountSwitching;
@@ -338,7 +355,8 @@ src/
                              #   kind — `fileTypeOf` mirrors the bridge's rules), canvasDocuments
                              #   (which files are canvas documents: `sourcePath ?? "/conversation/
                              #   output/" + name`, `.md` only; the `?doc=` URL; a document's
-                             #   title), connectors (which servers are connectors), logoLook (how a
+                             #   title), livePages (the `?page=` URL, a page's address and text limit),
+                             #   connectors (which servers are connectors), logoLook (how a
                              #   server's logo sits on its tile), pet-motion/ (the pet's
                              #   scenes engine, see § The pet's scenes)
     stores/                  # workspaceStore (Zustand); welcomeStore (the first-visit welcome's phase, plan 49);
@@ -391,7 +409,7 @@ src/
   feature shows another's surface it imports that component rather than a copy: the
   chat's message renderer on a share and in the agent builder's Try it, its tool step
   views in a workflow run, the attachment preview on Artifacts and Plugins, the
-  canvas beside the chat, the avatar in voice mode.
+  canvas beside the chat, a live page on its card, the avatar in voice mode.
 - **Dedicated**: everything else under a `features/<feature>/` folder is used by exactly
   that feature. This is what makes "what does `/automations` own?" answerable — it's
   `features/automations/`, nothing else.
@@ -448,8 +466,10 @@ src/
   its ticking time `features/chat/hooks/useResearchElapsed.ts`. What a card that shows
   steps and then a result is made of is in `command_card/CommandCardParts.tsx`
   (`CommandCardPreview`, `CommandCardHead`, `CommandCardIcon`, `CommandCardProgress`,
-  `CommandCardSteps`, `CommandCardChip`, `CommandCardIconButton`), with `OpenSurface.tsx`
-  for a card clicked whole; the Workflow card does not use them. The research card reads
+  `CommandCardSteps`, `CommandCardLiveLine`, `CommandCardChip`, `CommandCardIconButton`), with `OpenSurface.tsx`
+  for a card clicked whole; the Workflow card does not use them. A live page's card
+  (`message_parts/LivePageCard.tsx`, its steps in `features/chat/lib/livePageSteps.ts`) is
+  made of the same parts. The research card reads
   its place in the conversation through `ResearchRunsContext`
   (`features/chat/lib/researchContext.ts`, provided by `useChatWorkspace` like
   `WorkflowBuildsContext`). Its plan rows use AI Elements `Task`, adapted in

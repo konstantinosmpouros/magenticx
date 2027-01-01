@@ -6,6 +6,11 @@
  * canvas always covers it. The chat stays mounted under it either way, so
  * closing the canvas finds the conversation exactly as it was.
  *
+ * A live page (`LivePagePanel`) opens in the document's place, with its width,
+ * its drag edge and its full screen: the parent says which of the two it is, a
+ * document first. The page renders itself (`page.render`) from what the dock
+ * gives it, and stays mounted while the dock is resized or covers the chat.
+ *
  * Without a document open this is just the chat column. The canvas itself
  * loads as its own chunk (`documentCanvasModule`: warmed while idle, the
  * skeleton meanwhile, never a suspending lazy) behind an error boundary, so a
@@ -39,6 +44,7 @@ import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { useResizablePanel } from "@/shared/hooks/useResizablePanel";
 import { cn } from "@/shared/lib/utils";
 import { EASE_ENTER, EASE_EXIT } from "@/shared/lib/motion/panels";
+import type { LivePageSlot } from "@/shared/lib/types";
 import { SideDockContext, type SideDock } from "@/shared/lib/sideDock";
 import { SectionBoundary } from "@/shared/ui/SectionBoundary";
 
@@ -66,6 +72,14 @@ export type CanvasDockDocument = Omit<
   DocumentCanvasProps,
   "compact" | "canToggleFullscreen" | "fullscreen" | "onToggleFullscreen"
 >;
+
+/** A live page in the document's place. */
+export type CanvasDockPage = {
+  /** What it is called where it could not be shown ("The … could not be shown"). */
+  label: string;
+  render: (slot: LivePageSlot) => ReactNode;
+  onClose: () => void;
+};
 
 /** The side panel holding the slot instead of a document (owned by the parent, like the document). */
 export type CanvasDockAside = {
@@ -133,11 +147,14 @@ function LoadedCanvas(props: DocumentCanvasProps) {
 
 export function CanvasDock({
   document,
+  page = null,
   aside = null,
   children,
 }: {
   /** The open document, or null for the chat alone. */
   document: CanvasDockDocument | null;
+  /** The open live page, in the same place; a document goes first. */
+  page?: CanvasDockPage | null;
   /** The chat's side panels; null where there are none (a share). */
   aside?: CanvasDockAside | null;
   /** The chat column. */
@@ -155,7 +172,8 @@ export function CanvasDock({
   });
   const [fullscreen, setFullscreen] = useState(false);
   const covers = isPhone || panel.layout === "drawer";
-  const docked = Boolean(document) && !covers && !fullscreen;
+  const filled = Boolean(document || page);
+  const docked = filled && !covers && !fullscreen;
   const chatRef = useRef<HTMLDivElement>(null);
   // Docked beside the chat, the canvas header takes the chat header's height,
   // so the two rows of buttons line up across the split.
@@ -165,12 +183,12 @@ export function CanvasDock({
 
   const close = () => {
     setFullscreen(false);
-    document?.onClose();
+    (document ?? page)?.onClose();
   };
 
   const reduce = useReducedMotion() ?? false;
   const [host, setHost] = useState<HTMLElement | null>(null);
-  const asideOpen = Boolean(aside?.openId) && !document && !covers;
+  const asideOpen = Boolean(aside?.openId) && !filled && !covers;
 
   // Who holds the slot, and the width it had the moment it changes hands.
   // Set during render (React's "adjust state on a prop change"), so the
@@ -201,6 +219,13 @@ export function CanvasDock({
         : null,
     [aside, covers, host],
   );
+  // What either of the two needs to know of its place.
+  const frame: LivePageSlot = {
+    canToggleFullscreen: !covers,
+    fullscreen,
+    onToggleFullscreen: () => setFullscreen((value) => !value),
+    onClose: close,
+  };
   const swap = handoverVariants(reduce);
   const asideWidth =
     held !== null
@@ -249,7 +274,7 @@ export function CanvasDock({
           </motion.aside>
         ) : null}
 
-        {document ? (
+        {filled ? (
           <motion.div
             key="document"
             ref={documentRef}
@@ -297,15 +322,8 @@ export function CanvasDock({
                 />
               </div>
             )}
-            <SectionBoundary label={t("dock.section")}>
-              <LoadedCanvas
-                {...document}
-                onClose={close}
-                compact={isPhone}
-                canToggleFullscreen={!covers}
-                fullscreen={fullscreen}
-                onToggleFullscreen={() => setFullscreen((value) => !value)}
-              />
+            <SectionBoundary label={document ? t("dock.section") : (page?.label ?? "")}>
+              {document ? <LoadedCanvas {...document} compact={isPhone} {...frame} /> : page?.render(frame)}
             </SectionBoundary>
           </motion.div>
         ) : null}
