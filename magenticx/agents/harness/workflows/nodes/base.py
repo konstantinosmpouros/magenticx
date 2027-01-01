@@ -75,9 +75,11 @@ from harness.agui.emitter import send
 from harness.workflows.context import received_input
 from harness.workflows.errors import NodeExecutionError, TemplateError, WorkflowNodeError
 from harness.workflows.events import APPROVAL_INTERRUPT_SOURCE, WorkflowEmitter, WorkflowEnvelope
+from harness.workflows.output_shape import JsonSchema, closed_object
+from harness.workflows.rules import Rule
 from harness.workflows.spec import ERROR_BRANCH, NodeSettings, NodeSpec, WorkflowSpec
 from harness.workflows.state import variable_values, variables_patch
-from harness.workflows.templating import BASE_ROOTS, Reference, find_references, render
+from harness.workflows.templating import BASE_ROOTS, Reference, find_references, parse_path, render
 
 logger = get_logger(__name__)
 
@@ -229,6 +231,19 @@ class WorkflowNode(ABC):
     #: check. ``code``'s script is one: ``{{`` is legitimate Python.
     literal_fields: ClassVar[frozenset[str]] = frozenset()
 
+    # What the step's output looks like: the one declaration the catalogue, the
+    # Workflow builder agent and the strict validator read. Keep it beside the
+    # ``run`` that builds the output.
+    #: Every field the output can have, ``name -> JSON Schema`` (``{}`` plus a
+    #: description = anything). ``None``: the fields depend on the config, and
+    #: :attr:`output_note` says how.
+    output_fields: ClassVar[Mapping[str, JsonSchema] | None] = None
+    #: The field that carries the step's actual result, when the others describe
+    #: it (``fetch``'s ``body``): where a path that skipped it most likely belongs.
+    output_payload: ClassVar[str | None] = None
+    #: One line on reading the output, for what the fields alone do not say.
+    output_note: ClassVar[str] = ""
+
     # Run settings the kind takes (plan 50 §3.5). The validator refuses any
     # other: a trigger, an ``end``, an ``approval`` (an interrupt must never be
     # retried or cut short), a ``loop`` and a ``join`` take none.
@@ -329,15 +344,17 @@ class WorkflowNode(ABC):
         """The :attr:`literal_fields` the config sets, as written (never rendered)."""
         return {key: value for key, value in self.node.config.items() if key in self.literal_fields}
 
-    def rule_paths(self) -> list[str]:
-        """Bare paths the kind reads besides its templates (rule ``path`` fields)."""
+    def rules(self) -> list[Rule]:
+        """The rules the kind evaluates; each reads a bare path besides the templates."""
         return []
+
+    def template_references(self) -> list[Reference]:
+        """Every path the node's templates read. Raises on a malformed one."""
+        return find_references(self.config_template(), roots=BASE_ROOTS) if self.templated else []
 
     def references(self) -> list[Reference]:
         """Every path this node reads before it runs. Raises on a malformed one."""
-        refs = find_references(self.config_template(), roots=BASE_ROOTS) if self.templated else []
-        refs += [find_references("{{" + path + "}}", roots=BASE_ROOTS)[0] for path in self.rule_paths()]
-        return refs
+        return [*self.template_references(), *(parse_path(rule.path, roots=BASE_ROOTS) for rule in self.rules())]
 
     def extra_reads(self) -> list[str]:
         """Paths the kind reads outside its templates (``llm`` / ``code`` context steps)."""
@@ -350,6 +367,23 @@ class WorkflowNode(ABC):
     def writes(self) -> list[str]:
         """Declared writes: its own output (``set`` adds the variables it writes)."""
         return [f"nodes.{self.id}.output"]
+
+    def output_schema(self) -> JsonSchema:
+        """The shape of this step's output when it runs; ``{}`` when nobody can say.
+
+        A kind whose fields depend on its config (``llm``, ``set``, ``join``)
+        overrides this. A turned-off step does not run and passes its input on,
+        so the caller must not apply this to one.
+        """
+        return closed_object(self.output_fields) if self.output_fields is not None else {}
+
+    def history_schema(self) -> JsonSchema:
+        """The shape of one entry of ``nodes.<id>.outputs`` (see :meth:`history_entry`)."""
+        return self.output_schema()
+
+    def context_schema(self) -> JsonSchema:
+        """The shape of what a ``join`` passes on of this output (see :meth:`context_value`)."""
+        return self.output_schema()
 
     def validate_semantics(self) -> list[tuple[str, str]]:
         """Kind-specific checks beyond the config schema: ``(config path, message)``."""
@@ -399,9 +433,21 @@ class WorkflowNode(ABC):
             "available": available,
             "unavailableReason": None if available else reason,
             "configSchema": cls.config_schema(),
+            "output": cls.output_entry(),
             "settings": cls.settings_support(),
             "errorBranch": ERROR_BRANCH,
             "pinnable": cls.pinnable(),
+        }
+
+    @classmethod
+    def output_entry(cls) -> dict[str, Any]:
+        """The output's shape as whoever writes a template reads it: its fields
+        (``None`` when they depend on the config), the one that carries the
+        result, and a note."""
+        return {
+            "fields": dict(cls.output_fields) if cls.output_fields is not None else None,
+            "resultField": cls.output_payload,
+            "note": cls.output_note,
         }
 
     @classmethod

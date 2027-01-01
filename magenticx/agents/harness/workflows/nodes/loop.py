@@ -18,11 +18,12 @@ does not restart its count on the outer loop's next iteration (v1 limit).
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, ClassVar
 
 from pydantic import ConfigDict, Field
 
 from harness.workflows.nodes.base import NodeConfig, NodeContext, NodeResult, WorkflowNode
+from harness.workflows.output_shape import JsonSchema
 from harness.workflows.rules import MAX_RULES, MatchMode, Rule, evaluate_rules
 
 DEFAULT_MAX_ITERATIONS = 5
@@ -53,9 +54,13 @@ class LoopNode(WorkflowNode):
     description = "Repeats its 'continue' branch up to max_iterations times while its rules hold, then takes 'done'."
     Config = LoopConfig
     branches = ("continue", "done")
+    output_fields: ClassVar[dict[str, JsonSchema]] = {
+        "iteration": {"type": "integer", "description": "Which pass this is, from 1."},
+        "continue": {"type": "boolean", "description": "Whether the loop goes on."},
+    }
 
-    def rule_paths(self) -> list[str]:
-        return [rule.path for rule in self.config.while_]
+    def rules(self) -> list[Rule]:
+        return list(self.config.while_)
 
     def next_loops(self, loops: list[str], result: NodeResult, execution_id: str) -> list[str]:
         # Drop this loop's previous iteration — and any inner loop frames still

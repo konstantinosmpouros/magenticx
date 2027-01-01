@@ -5,9 +5,11 @@ are registered with ``auto_attach=False`` and their builders need the run's
 build session, which only that agent creates):
 
 ====================  =====================================================
-``workflow_catalog``  the step kinds this deployment can run, and how data
-                      moves between steps (templates, rule paths)
-``workflow_node_schema``  one kind's config schema, a filled example, wiring
+``workflow_catalog``  the step kinds this deployment can run, what each one's
+                      output holds, and how data moves between steps
+                      (templates, rule paths)
+``workflow_node_schema``  one kind's config schema, its output, a filled
+                      example, wiring
 ``workflow_tools``    the tools a ``tool`` step may call: the native
                       allowlist plus the owner's MCP tools (R9's listing;
                       server descriptions are untrusted data, capped)
@@ -126,7 +128,9 @@ _NOT_ALLOWED = ("The user has not allowed changes to this workflow in this conve
 DATA_FLOW_GUIDE = (
     "Data moves only through placeholders in string config values: {{input.<name>}} (run inputs), "
     "{{state.<name>}} (variables a 'set' step wrote), {{nodes.<id>.output}} or {{nodes.<id>.output.<path>}} "
-    "(a step's latest output), {{nodes.<id>.outputs}} (every output of a step inside a loop), "
+    "(a step's latest output; its fields are the kind's `output.fields` in this catalogue, and a path that "
+    "starts with any other name does not exist: what an HTTP request returned is at "
+    "{{nodes.<id>.output.body.<path>}}), {{nodes.<id>.outputs}} (every output of a step inside a loop), "
     "{{nodes.<id>.error.message}} (a handled failure). A string that is exactly one placeholder keeps the "
     "value's type. Condition, router and loop rules use the same paths without braces, e.g. "
     "{'path': 'nodes.fetch.output.status', 'op': 'eq', 'value': 200}. A workflow starts with exactly one "
@@ -272,7 +276,7 @@ def build_workflow_builder_tools(session: WorkflowBuildSession) -> list[Structur
         session.emit_build("planning", "Looking at the available steps.")
         available = _available_kinds()
         kinds = [
-            {k: entry[k] for k in ("kind", "label", "group", "description", "branches", "dynamicBranches", "isTrigger")}
+            {k: entry[k] for k in ("kind", "label", "group", "description", "branches", "dynamicBranches", "isTrigger", "output")}
             for entry in node_catalog() if entry["kind"] in available
         ]
         return _dump({"kinds": kinds, "dataFlow": DATA_FLOW_GUIDE})
@@ -286,6 +290,7 @@ def build_workflow_builder_tools(session: WorkflowBuildSession) -> list[Structur
             "kind": kind,
             "configSchema": entry["configSchema"],
             "settings": entry["settings"],
+            "output": entry["output"],
             "example": NODE_EXAMPLES.get(kind, {}),
             "wiring": NODE_WIRING.get(kind, "One outgoing connection to the next step."),
         })
@@ -549,9 +554,9 @@ def build_workflow_builder_tools(session: WorkflowBuildSession) -> list[Structur
 
     return [
         tool(workflow_catalog, CATALOG_TOOL_NAME,
-             "List the step kinds you can use and how data moves between steps. Call it first.", _NoArgs),
+             "List the step kinds you can use, the fields of each one's output and how data moves between steps. Call it first.", _NoArgs),
         tool(workflow_node_schema, NODE_SCHEMA_TOOL_NAME,
-             "Get one step kind's config schema, a filled-in example and how it connects.", _NodeSchemaArgs),
+             "Get one step kind's config schema, the fields of its output, a filled-in example and how it connects.", _NodeSchemaArgs),
         tool(workflow_tools, TOOLS_TOOL_NAME,
              "Search the tools a 'tool' step can call (built-in and the user's connected MCP servers).", _ToolsArgs),
         tool(workflow_agents, AGENTS_TOOL_NAME,

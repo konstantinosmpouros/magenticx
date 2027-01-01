@@ -48,7 +48,7 @@ import asyncio
 import json
 import time
 from collections.abc import Mapping
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
@@ -86,6 +86,7 @@ from harness.workflows.nodes.base import (
     NodeResult,
     WorkflowNode,
 )
+from harness.workflows.output_shape import JsonSchema, closed_object
 from harness.workflows.state import MAX_CONVERSATION_MESSAGES
 
 logger = get_logger(__name__)
@@ -234,6 +235,17 @@ class LlmNode(WorkflowNode):
     #: The schema is data, not a template: its descriptions may contain braces.
     #: ``context`` / ``memory`` / ``thread`` are settings, never templated.
     literal_fields = frozenset({"json_schema", "context", "memory", "thread"})
+    output_fields: ClassVar[dict[str, JsonSchema]] = {
+        "text": {"type": "string", "description": "The reply. Only when `output` is text."},
+        "data": {"type": "object", "description": "The reply, matching `json_schema`. Only when `output` is json."},
+        "model": {"type": "string", "description": "The model that answered."},
+        "messages": {"type": "array", "description": "The step's whole conversation so far. Not in `outputs`."},
+    }
+    output_payload = "data"
+    output_note = (
+        "Text output: nodes.<id>.output.text. JSON output: nodes.<id>.output.data.<field of json_schema>. "
+        "The bare nodes.<id>.output also carries the whole conversation: to hand the answer on, read text or data."
+    )
 
     @classmethod
     def availability(cls) -> tuple[bool, str | None]:
@@ -263,6 +275,24 @@ class LlmNode(WorkflowNode):
 
     def extra_reads(self) -> list[str]:
         return context_reads(self.config.context)
+
+    def output_schema(self) -> JsonSchema:
+        """``data`` as the step's own ``json_schema`` declares it, or ``text``: never both."""
+        fields = dict(self.output_fields)
+        if self.config.output == "json":
+            del fields["text"]
+            fields["data"] = self.config.json_schema or {}
+        else:
+            del fields["data"]
+        return closed_object(fields)
+
+    def history_schema(self) -> JsonSchema:
+        fields = self.output_schema()["properties"]
+        return closed_object({name: field for name, field in fields.items() if name != "messages"})
+
+    def context_schema(self) -> JsonSchema:
+        fields = self.output_schema()["properties"]
+        return fields["data"] if "data" in fields else fields["text"]
 
     @classmethod
     def history_entry(cls, output: Any) -> Any:

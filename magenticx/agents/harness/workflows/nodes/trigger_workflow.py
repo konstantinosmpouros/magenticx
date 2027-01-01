@@ -22,11 +22,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
 from pydantic import Field
 
 from harness.workflows.nodes.base import NodeConfig, NodeContext, NodeResult, WorkflowNode
+from harness.workflows.output_shape import JsonSchema, closed_object
 
 KIND = "trigger.workflow"
 WORKFLOW_ID_PATTERN = r"^[A-Za-z0-9_-]{1,128}$"
@@ -59,6 +60,25 @@ class WorkflowTriggerNode(WorkflowNode):
     is_trigger = True
     templated = False
     Config = WorkflowTriggerConfig
+    output_fields: ClassVar[dict[str, JsonSchema]] = {
+        "trigger": {"type": "string", "description": "workflow, or manual when run by hand."},
+        "firedAt": {"type": "string", "description": "When the run started (ISO 8601, UTC)."},
+        "inputs": {"type": "object", "description": "The run's inputs, the same as input.<name>."},
+        "source": {
+            **closed_object({
+                "workflowId": {"type": "string"},
+                "runId": {"type": "string"},
+                "status": {"type": "string"},
+                "output": {"description": "The source run's result, or null when it is too large."},
+            }),
+            "description": "The run that started this one; null when run by hand.",
+        },
+    }
+    output_payload = "inputs"
+    output_note = "The other workflow's result is nodes.<id>.output.source.output."
+
+    def output_schema(self) -> JsonSchema:
+        return closed_object({**self.output_fields, "inputs": self.spec.inputs_schema()})
 
     def validate_semantics(self) -> list[tuple[str, str]]:
         """A fired run sends no inputs, so every required one needs a default (while enabled)."""

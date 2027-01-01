@@ -17,6 +17,7 @@ from typing import Annotated, Any
 from pydantic import Field, StringConstraints
 
 from harness.workflows.nodes.base import ALL_ON_ERROR, NodeConfig, NodeContext, NodeResult, WorkflowNode
+from harness.workflows.output_shape import JsonSchema, closed_object
 from harness.workflows.spec import NAME_PATTERN, SET_KIND
 
 #: The most variables one ``set`` step writes.
@@ -47,10 +48,15 @@ class SetNode(WorkflowNode):
     Config = SetConfig
     on_error_modes = ALL_ON_ERROR
     supports_disabled = True
+    output_note = "The values it saved, by variable name: nodes.<id>.output.<name>. Any step can also read state.<name>."
 
     def writes(self) -> list[str]:
         """Its output plus every variable it sets."""
         return [*super().writes(), *(f"state.{name}" for name in self.config.values)]
+
+    def output_schema(self) -> JsonSchema:
+        """The names it saves; what each value holds is known only once rendered."""
+        return closed_object({name: {} for name in self.config.values})
 
     async def run(self, state: Mapping[str, Any], ctx: NodeContext) -> NodeResult:
         cfg: SetConfig = ctx.config

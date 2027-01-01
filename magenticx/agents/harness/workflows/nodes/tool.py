@@ -30,7 +30,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Mapping
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -44,6 +44,7 @@ from harness.workflows.nodes.base import (
     NodeResult,
     WorkflowNode,
 )
+from harness.workflows.output_shape import JsonSchema
 from utils.mcp_access import fetch_background_mcp_access
 from utils.mcp_sessions import is_guarded, open_mcp_sessions
 
@@ -108,6 +109,9 @@ class ToolNode(WorkflowNode):
     supports_disabled = True
     default_timeout_seconds = DEFAULT_TIMEOUT_SECONDS
     max_timeout_seconds = MAX_TIMEOUT_SECONDS
+    output_fields: ClassVar[dict[str, JsonSchema]] = {"result": {"description": "What the tool returned: parsed JSON, or text."}}
+    output_payload = "result"
+    output_note = "What the tool returned is under `result`: nodes.<id>.output.result, or nodes.<id>.output.result.<field>."
 
     def validate_semantics(self) -> list[tuple[str, str]]:
         ref = self.config.tool

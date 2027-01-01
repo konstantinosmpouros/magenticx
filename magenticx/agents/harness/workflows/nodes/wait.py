@@ -14,11 +14,12 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, ClassVar
 
 from pydantic import Field
 
 from harness.workflows.nodes.base import ALL_ON_ERROR, NodeConfig, NodeContext, NodeResult, WorkflowNode
+from harness.workflows.output_shape import JsonSchema
 
 #: Must stay well below the bridge's 900 s idle watchdog (see the docstring).
 MAX_WAIT_SECONDS = 600
@@ -40,6 +41,7 @@ class WaitNode(WorkflowNode):
     Config = WaitConfig
     on_error_modes = ALL_ON_ERROR
     supports_disabled = True
+    output_fields: ClassVar[dict[str, JsonSchema]] = {"waitedSeconds": {"type": "integer", "description": "How long it paused."}}
 
     async def run(self, state: Mapping[str, Any], ctx: NodeContext) -> NodeResult:
         cfg: WaitConfig = ctx.config

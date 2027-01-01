@@ -12,13 +12,14 @@ Branches ``approved`` / ``rejected``. Output: ``{"decision", "comment"}``.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, ClassVar
 
 from langgraph.types import interrupt
 from pydantic import Field
 
 from harness.workflows.errors import NodeExecutionError
 from harness.workflows.nodes.base import NodeConfig, NodeContext, NodeResult, WorkflowNode
+from harness.workflows.output_shape import JsonSchema
 
 #: ``value.type`` of the interrupt, so a resume can check what it answers.
 APPROVAL_INTERRUPT_TYPE = "workflow.approval"
@@ -42,6 +43,10 @@ class ApprovalNode(WorkflowNode):
     description = "Pauses until someone approves or rejects; branches 'approved' / 'rejected'."
     Config = ApprovalConfig
     branches = ("approved", "rejected")
+    output_fields: ClassVar[dict[str, JsonSchema]] = {
+        "decision": {"type": "string", "description": "approve or reject."},
+        "comment": {"type": ["string", "null"], "description": "What the approver wrote, if anything."},
+    }
 
     async def run(self, state: Mapping[str, Any], ctx: NodeContext) -> NodeResult:
         answer = interrupt(

@@ -43,7 +43,7 @@ import json
 import math
 import re
 from collections.abc import Mapping
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -62,6 +62,7 @@ from harness.workflows.nodes.base import (
     NodeResult,
     WorkflowNode,
 )
+from harness.workflows.output_shape import JsonSchema
 
 logger = get_logger(__name__)
 
@@ -210,6 +211,15 @@ class CodeNode(WorkflowNode):
     timeout_grace_seconds = READ_TIMEOUT_MARGIN_SECONDS + 1.0
     #: ``context`` is a setting, never templated.
     literal_fields = frozenset({"code", "context"})
+    output_fields: ClassVar[dict[str, JsonSchema]] = {
+        "result": {"description": "The JSON the script printed or wrote to result.json, else null."},
+        "stdout": {"type": "string", "description": "What the script printed."},
+        "stderr": {"type": "string", "description": "What the script wrote to stderr."},
+        "exitCode": {"type": "integer", "description": "The script's exit code (0)."},
+        "durationMs": {"type": "integer", "description": "How long it ran."},
+    }
+    output_payload = "result"
+    output_note = "What the script returned is under `result`: nodes.<id>.output.result.<field>."
 
     def validate_semantics(self) -> list[tuple[str, str]]:
         issues = context_issues(self.config.context, self.spec, self.id)

@@ -25,6 +25,7 @@ from typing import Any
 
 from harness.workflows import nodes as node_catalog
 from harness.workflows.nodes.base import NodeConfig, NodeContext, NodeResult, WorkflowNode
+from harness.workflows.output_shape import JsonSchema, closed_object
 
 
 class JoinNode(WorkflowNode):
@@ -35,10 +36,24 @@ class JoinNode(WorkflowNode):
     group = "flow"
     description = "Waits until every parallel path has finished, then continues once with all their results."
     Config = NodeConfig
+    output_note = (
+        "One entry per path, by the id of the path's last step: nodes.<id>.output.<step id>. For an llm or agent step "
+        "that is its answer itself (the text, or the JSON object); for any other kind it is that step's output."
+    )
 
     def sources(self) -> list[str]:
         """The steps that lead into this one (each path's last step), in spec order."""
         return [edge.source for edge in self.spec.edges if edge.target == self.id]
+
+    def output_schema(self) -> JsonSchema:
+        """What each path's last step passes on (a turned-off one passes on anything)."""
+        fields: dict[str, JsonSchema] = {}
+        for source in self.sources():
+            node = self.spec.node(source)
+            cls = node_catalog.node_class(node.kind) if node is not None else None
+            known = cls is not None and not node.settings.disabled
+            fields[source] = cls(node, self.spec).context_schema() if known else {}
+        return closed_object(fields)
 
     async def run(self, state: Mapping[str, Any], ctx: NodeContext) -> NodeResult:
         records = state.get("nodes") or {}

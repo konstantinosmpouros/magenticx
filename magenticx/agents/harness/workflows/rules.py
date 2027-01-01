@@ -9,7 +9,7 @@ language, so a condition can never execute anything.
 Semantics, kept strict on purpose so a mistyped rule fails loudly instead of
 quietly taking the wrong branch:
 
-* ``exists`` / ``empty`` treat a missing path as "does not exist" / "empty";
+* ``exists`` / ``empty`` (:data:`MISSING_OK_OPS`) treat a missing path as "does not exist" / "empty";
   every other operator raises when its path is missing.
 * ``gt``/``gte``/``lt``/``lte`` compare numbers with numbers or strings with
   strings; any other pairing is ``False``.
@@ -29,6 +29,8 @@ from harness.workflows.templating import BASE_ROOTS, resolve_path
 RuleOp = Literal["eq", "ne", "gt", "gte", "lt", "lte", "contains", "exists", "empty"]
 MatchMode = Literal["all", "any"]
 MAX_RULES = 20
+#: Operators that answer for a path that is not there; every other one fails the step.
+MISSING_OK_OPS = frozenset({"exists", "empty"})
 
 #: A bare dotted path — braces are refused so a rule path is never templated.
 RULE_PATH_PATTERN = r"^[A-Za-z0-9_.-]{1,512}$"
@@ -71,7 +73,7 @@ def evaluate_rule(rule: Rule, scope: Mapping[str, Any]) -> bool:
     try:
         actual: Any = resolve_path(rule.path, scope, roots=BASE_ROOTS)
     except TemplateError:
-        if rule.op in ("exists", "empty"):
+        if rule.op in MISSING_OK_OPS:
             actual = _MISSING
         else:
             raise
@@ -113,6 +115,7 @@ def evaluate_rules(rules: list[Rule], mode: MatchMode, scope: Mapping[str, Any])
 
 __all__ = [
     "MAX_RULES",
+    "MISSING_OK_OPS",
     "RULE_PATH_PATTERN",
     "MatchMode",
     "Rule",

@@ -21,6 +21,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
+from harness.workflows.output_shape import JsonSchema, closed_object
+
 #: Hard caps. Checked before the nodes are parsed, so an oversized document is
 #: refused without paying for its validation.
 MAX_NODES = 50
@@ -237,6 +239,11 @@ class WorkflowSpec(_Strict):
     def node(self, node_id: str) -> NodeSpec | None:
         """The node with this id, or ``None``."""
         return next((n for n in self.nodes if n.id == node_id), None)
+
+    def inputs_schema(self) -> JsonSchema:
+        """The run inputs as JSON Schema: exactly the declared names
+        (``coerce_inputs`` fills every one and refuses any other)."""
+        return closed_object({item.name: {"type": item.type} for item in self.inputs})
 
     def variables(self) -> list[str]:
         """The workflow's variable names: every key of every ``set`` step's

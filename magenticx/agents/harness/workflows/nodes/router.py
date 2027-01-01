@@ -8,11 +8,12 @@ Output: ``{"case": <name>}``.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, ClassVar
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from harness.workflows.nodes.base import BRANCHING_ON_ERROR, NodeConfig, NodeContext, NodeResult, WorkflowNode
+from harness.workflows.output_shape import JsonSchema
 from harness.workflows.rules import MAX_RULES, MatchMode, Rule, evaluate_rules
 from harness.workflows.spec import BRANCH_PATTERN
 
@@ -47,12 +48,13 @@ class RouterNode(WorkflowNode):
     on_error_modes = BRANCHING_ON_ERROR
     branches = (DEFAULT_BRANCH,)
     dynamic_branches = True
+    output_fields: ClassVar[dict[str, JsonSchema]] = {"case": {"type": "string", "description": "The name of the branch taken."}}
 
     def branch_names(self) -> tuple[str, ...]:
         return (*(case.name for case in self.config.cases), DEFAULT_BRANCH)
 
-    def rule_paths(self) -> list[str]:
-        return [rule.path for case in self.config.cases for rule in case.rules]
+    def rules(self) -> list[Rule]:
+        return [rule for case in self.config.cases for rule in case.rules]
 
     def validate_semantics(self) -> list[tuple[str, str]]:
         issues: list[tuple[str, str]] = []

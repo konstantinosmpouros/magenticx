@@ -3,15 +3,15 @@
 ``validate_spec`` decides whether a spec can be stored and compiled. A draft
 may fail it (a draft is work in progress), and a draft that passes it may still
 be unfinished: an empty required field, a ``TODO`` left in a URL, a template
-that reads a step which never runs before it. Publish (plan 50 §3.4) — and the
-builder agent later (§3.8.4) — hold the draft to these rules too, so what goes
-live is fully parametrised.
+that reads a step which never runs before it, or a field that step's output
+never has. Publish (plan 50 §3.4) — and the builder agent later (§3.8.4) — hold
+the draft to these rules too, so what goes live is fully parametrised.
 
 Each rule reports node-addressed :class:`ValidationIssue` rows like the base
 validator, so the builder pins them to the same nodes. Most are errors (they
-block Publish); a side-effecting step with no Approval before it, and a
-turned-off step, are ``warning`` rows — the owner is told, the publish goes
-through.
+block Publish). A side-effecting step with no Approval before it, a turned-off
+step, and an output path that is suspect but not sure to fail are ``warning``
+rows — the owner is told, the publish goes through.
 
 The rules run only on a spec that already passed ``validate_spec`` (the node
 instances exist and the graph is well formed); see :func:`strict_issues`.
@@ -33,8 +33,10 @@ from harness.workflows.nodes.approval import ApprovalNode
 from harness.workflows.nodes.fetch import FetchNode
 from harness.workflows.nodes.llm import LlmNode
 from harness.workflows.nodes.tool import ToolNode
+from harness.workflows.output_shape import find_miss
+from harness.workflows.rules import MISSING_OK_OPS
 from harness.workflows.spec import WorkflowSpec, type_matches
-from harness.workflows.templating import PLACEHOLDER
+from harness.workflows.templating import BASE_ROOTS, PLACEHOLDER, Reference, parse_path
 from harness.workflows.validator import ValidationIssue, validate_spec
 
 #: Text that marks an unfinished value. Kept narrow on purpose: a rule that
@@ -70,6 +72,7 @@ def strict_issues(spec: WorkflowSpec) -> list[ValidationIssue]:
         issues += _required_issues(node_id, base, name, instance.config)
         issues += _placeholder_issues(node_id, base, name, instance)
         issues += _upstream_issues(node_id, base, instance, ancestors.get(node_id, set()))
+        issues += _output_path_issues(node_id, base, instance, instances)
         issues += _branch_issues(spec, node_id, index_of[node_id], instance)
         if isinstance(instance, LlmNode):
             issues += _llm_issues(node_id, base, name, instance)
@@ -197,6 +200,72 @@ def _upstream_issues(
             node_id, base, f"'{ref.text}' reads '{target}', which does not run before this step.",
         ))
     return issues
+
+
+def _output_path_issues(
+    node_id: str, base: str, instance: WorkflowNode, instances: dict[str, WorkflowNode]
+) -> list[ValidationIssue]:
+    """Every path into a step's output must be one that output can have.
+
+    An error when the step is sure to fail on it. A warning when it is not: a
+    rule whose operator answers for a missing path (it can only ever say "not
+    there"), or a field an ``llm`` step's schema does not name but allows. Only
+    the strict rules say so, so a version that is already live keeps running: the
+    bad path may sit on a branch it rarely takes. A turned-off step reads nothing.
+    """
+    if instance.settings.disabled:
+        return []
+    reads = [(ref, False) for ref in instance.template_references()]
+    reads += [(parse_path(rule.path, roots=BASE_ROOTS), rule.op in MISSING_OK_OPS) for rule in instance.rules()]
+    issues: dict[tuple[str, bool], ValidationIssue] = {}
+    for ref, missing_ok in reads:
+        source = instances.get(ref.node_id) if ref.node_id is not None else None
+        problem = _output_path_problem(ref, source) if source is not None else None
+        if problem is None:
+            continue
+        message, certain = problem
+        if missing_ok and not certain:
+            continue
+        severity = "error" if certain and not missing_ok else "warning"
+        issues.setdefault((ref.text, missing_ok), ValidationIssue(node_id, base, message, severity=severity))
+    return list(issues.values())
+
+
+def _output_path_problem(ref: Reference, source: WorkflowNode) -> tuple[str, bool] | None:
+    """What is wrong with a ``nodes.<id>.output(s)…`` path, and whether that is
+    certain; ``None`` when the path may resolve."""
+    _, key, *path = ref.segments
+    at = f"nodes.{source.id}.{key}"
+    if key == "error" or not path:
+        return None
+    # A turned-off step passes on whatever it received.
+    off = source.settings.disabled
+    schema = {} if off else source.output_schema()
+    if key == "outputs":
+        index, *path = path
+        if not index.isdigit():
+            return f"'{ref.text}' does not exist: '{at}' is the list of every run's output. Read one as {at}.0, {at}.1 …", True
+        at = f"{at}.{index}"
+        schema = {} if off else source.history_schema()
+    miss = find_miss(schema, path)
+    if miss is None:
+        return None
+    parent = ".".join((at, *path[:miss.depth]))
+    if miss.reason == "index":
+        return f"'{ref.text}' does not exist: '{parent}' is a list. Read one item as {parent}.0, {parent}.1 …", True
+    if miss.reason == "value":
+        return f"'{ref.text}' does not exist: '{parent}' is a single value with no fields.", True
+    fields = f"Its fields are: {', '.join(miss.fields)}." if miss.fields else "It has no fields."
+    field = path[miss.depth]
+    if not miss.certain:
+        return f"'{ref.text}' may be missing: the schema of '{parent}' does not name '{field}'. {fields}", False
+    message = f"'{ref.text}' does not exist: '{parent}' ({source.label}) has no field '{field}'. {fields}"
+    # The path skipped the field that carries the result (a fetch's ``body``):
+    # say where it most likely belongs, when it can be there.
+    result = source.output_payload
+    if miss.depth == 0 and result in miss.fields and find_miss(schema, [result, *path]) is None:
+        message += f" Did you mean '{'.'.join((at, result, *path))}'?"
+    return message, True
 
 
 def _branch_issues(spec: WorkflowSpec, node_id: str, index: int, instance: WorkflowNode) -> list[ValidationIssue]:

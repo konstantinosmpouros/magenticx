@@ -43,7 +43,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -53,6 +53,7 @@ from harness.workflows.nodes.base import (
     NodeResult,
     WorkflowNode,
 )
+from harness.workflows.output_shape import JsonSchema, closed_object
 
 # Optional at import, as in the bridge's schedule schema: validation degrades
 # leniently where croniter or a tz database is missing (a bare dev host); the
@@ -174,6 +175,15 @@ class ScheduleTriggerNode(WorkflowNode):
     is_trigger = True
     templated = False
     Config = ScheduleTriggerConfig
+    output_fields: ClassVar[dict[str, JsonSchema]] = {
+        "trigger": {"type": "string", "description": "schedule, or manual when run by hand."},
+        "firedAt": {"type": "string", "description": "When the run started (ISO 8601, UTC)."},
+        "inputs": {"type": "object", "description": "The run's inputs, the same as input.<name>."},
+    }
+    output_payload = "inputs"
+
+    def output_schema(self) -> JsonSchema:
+        return closed_object({**self.output_fields, "inputs": self.spec.inputs_schema()})
 
     def validate_semantics(self) -> list[tuple[str, str]]:
         """A scheduled run sends no inputs, so every required one needs a default.

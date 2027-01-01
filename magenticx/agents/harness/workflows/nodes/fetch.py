@@ -36,7 +36,7 @@ import asyncio
 import json
 import re
 from collections.abc import Mapping
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 from urllib.parse import unquote_plus, urljoin
 
 import httpx
@@ -46,6 +46,7 @@ from harness.workflows import header_secrets, ssrf
 from harness.workflows.errors import NodeExecutionError
 from harness.workflows.header_secrets import SECRET_REF, is_secret_name
 from harness.workflows.nodes.base import ALL_ON_ERROR, NodeConfig, NodeContext, NodeResult, WorkflowNode
+from harness.workflows.output_shape import JsonSchema, closed_object
 
 MAX_REDIRECTS = 3
 DEFAULT_TIMEOUT_SECONDS = 15.0
@@ -209,6 +210,24 @@ class FetchNode(WorkflowNode):
     supports_disabled = True
     default_timeout_seconds = DEFAULT_TIMEOUT_SECONDS
     max_timeout_seconds = MAX_TIMEOUT_SECONDS
+    output_fields: ClassVar[dict[str, JsonSchema]] = {
+        "status": {"type": "integer", "description": "HTTP status code."},
+        "ok": {"type": "boolean", "description": "Whether the status is 2xx."},
+        "url": {"type": "string", "description": "The final URL, after redirects."},
+        "contentType": {"type": "string", "description": "The response's Content-Type."},
+        "body": {"description": "The response itself: parsed JSON, or text."},
+    }
+    output_payload = "body"
+    output_note = (
+        "What the server answered is under `body`, never at the top: a JSON answer {\"price\": 5} is read as "
+        "nodes.<id>.output.body.price."
+    )
+
+    def output_schema(self) -> JsonSchema:
+        """With ``response_type: text`` the body is never parsed, so it has no fields."""
+        if self.config.response_type != "text":
+            return super().output_schema()
+        return closed_object({**self.output_fields, "body": {"type": "string"}})
 
     def input_view(self, rendered: dict[str, Any]) -> dict[str, Any]:
         """Credentials masked: header and query values with a secret-looking

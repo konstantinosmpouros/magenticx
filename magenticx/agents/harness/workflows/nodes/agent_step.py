@@ -61,7 +61,7 @@ import time
 from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
 from langgraph.errors import GraphBubbleUp
 from langgraph.types import Command, interrupt
@@ -91,6 +91,7 @@ from harness.workflows.nodes.base import (
     RunInfo,
     WorkflowNode,
 )
+from harness.workflows.output_shape import JsonSchema
 from utils.checkpointer import release_checkpoint_unless_paused
 from utils.hitl_resume import resume_value
 from utils.mcp_access import fetch_background_mcp_access
@@ -279,12 +280,21 @@ class AgentNode(WorkflowNode):
     max_timeout_seconds = MAX_TIMEOUT_SECONDS
     #: ``context`` and the approval mode are settings, never templated.
     literal_fields = frozenset({"context", "approval_mode", "agent_id"})
+    output_fields: ClassVar[dict[str, JsonSchema]] = {
+        "text": {"type": "string", "description": "The agent's final answer."},
+        "agentId": {"type": "string", "description": "The agent's id."},
+        "agent": {"type": "string", "description": "The agent's name."},
+    }
+    output_note = "The answer is plain text: nodes.<id>.output.text."
 
     def validate_semantics(self) -> list[tuple[str, str]]:
         return context_issues(self.config.context, self.spec, self.id)
 
     def extra_reads(self) -> list[str]:
         return context_reads(self.config.context)
+
+    def context_schema(self) -> JsonSchema:
+        return self.output_fields["text"]
 
     @classmethod
     def context_value(cls, output: Any) -> Any:

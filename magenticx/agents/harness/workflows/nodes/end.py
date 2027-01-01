@@ -56,6 +56,7 @@ class EndNode(WorkflowNode):
     Config = EndConfig
     #: Variable names, not templates.
     literal_fields = frozenset({"keep"})
+    output_note = "The run's result: the names in `outputs`. No step runs after an end step, so none reads it."
 
     def validate_semantics(self) -> list[tuple[str, str]]:
         """``keep`` names each variable once, and only names some ``set`` step writes."""

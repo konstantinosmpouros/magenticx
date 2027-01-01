@@ -510,6 +510,29 @@ async def test_the_lookups_read_the_run_context_never_the_model(m, fake_store):
     assert (await _call(_tools(m, broken), "workflow_agents"))["agents"] == []
 
 
+async def test_the_builder_reads_what_a_step_returns_and_hears_of_a_path_that_skips_it(m, fake_store):
+    """The live failure: a fetch's answer read without ``body`` was called clean, then failed the run."""
+    session, _ = _session(m, fake_store)
+    tools = _tools(m, session)
+    declared = m.nodes.NODE_KINDS["fetch"].output_entry()
+    catalog = {k["kind"]: k for k in (await _call(tools, "workflow_catalog"))["kinds"]}
+    assert catalog["fetch"]["output"] == declared and declared["resultField"] == "body"
+    assert (await _call(tools, "workflow_node_schema", kind="fetch"))["output"] == declared
+
+    patched = await _call(tools, "draft_patch", ops=[
+        {"op": "add_node", "id": "start", "kind": "trigger.manual"},
+        {"op": "add_node", "id": "weather", "kind": "fetch", "config": {"url": "https://api.acme.test/now"}, "after": "start"},
+        {"op": "add_node", "id": "done", "kind": "end", "after": "weather",
+         "config": {"outputs": {"temperature": "{{nodes.weather.output.current.temperature_2m}}"}}},
+    ])
+    assert patched["ok"] is True and patched["errorCount"] == 1
+    assert "Did you mean 'nodes.weather.output.body.current.temperature_2m'?" in json.dumps(patched["issues"])
+    assert (await _call(tools, "draft_finish", summary="Gets it."))["finished"] is False
+    fixed = await _call(tools, "draft_patch", ops=[{"op": "update_node", "id": "done", "config_patch": {
+        "outputs": {"temperature": "{{nodes.weather.output.body.current.temperature_2m}}"}}}])
+    assert fixed["errorCount"] == 0
+
+
 async def test_finish_is_refused_while_errors_remain_until_the_fix_rounds_are_spent(m, fake_store):
     session, events = _session(m, fake_store)
     tools = _tools(m, session)
