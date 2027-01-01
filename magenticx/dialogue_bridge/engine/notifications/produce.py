@@ -1,8 +1,11 @@
 """Noting that a person should be told, in the transaction that made it true.
 
-Each fact writes one ``notifications`` row, sent at once or, for a chat, a few
-seconds later (``engine.notifications.sender``). Nothing is written for a person who would not
+Each fact writes one ``notifications`` row, sent a few seconds later or, when it has
+no page to be read on, at once (``engine.notifications.sender``). Nothing is written for a person who would not
 be told anyway: no phone, its switch off, an account waiting for its deletion.
+
+A question is also taken back: one not sent yet is dropped, one that stands on
+the phones gets a ``withdraw`` row, which takes it off them.
 
 Telling is an extra: a failure here is logged and never stops what it tells of.
 The caller commits.
@@ -10,9 +13,9 @@ The caller commits.
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from typing import Literal
+from typing import Any, Literal
 
-from sqlalchemy import exists, or_, select, update
+from sqlalchemy import ColumnElement, and_, exists, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import SQLAlchemyError
@@ -42,14 +45,23 @@ TargetKind = Literal["run", "task", "workflow", "schedule"]
 #: account that is never told of, or the database failed.
 NotTold = Literal["no_phone", "off", "never", "failed"]
 
-#: How long a chat's notification waits first: answered or seen meanwhile, it is not sent.
+#: How long a notification waits first: answered or seen meanwhile, it is not sent. Not one of a
+#: schedule that could not start, which goes at once: it has no page that its person could have in front.
 DELAY = timedelta(seconds=10)
-#: What goes at once: it has no chat that its person could have in front.
-_AT_ONCE: tuple[TargetKind, ...] = ("workflow", "schedule")
 
 
 def _now() -> datetime:
     return datetime.now(UTC).replace(tzinfo=None)
+
+
+async def _queue(db: AsyncSession, **values: Any) -> None:
+    """Write one row to be sent, unless its ``dedup_key`` was there before."""
+    insert = sqlite_insert if db.get_bind().dialect.name == "sqlite" else postgres_insert
+    await db.execute(
+        insert(NotificationTable)
+        .values(id=gen_uuid(), status="pending", attempts=0, **values)
+        .on_conflict_do_nothing(index_elements=["dedup_key"])
+    )
 
 
 async def _why_not(
@@ -110,7 +122,6 @@ async def notify(
     """
     if not settings.push.enabled:
         return "no_phone"
-    insert = sqlite_insert if db.get_bind().dialect.name == "sqlite" else postgres_insert
     try:
         # A savepoint: a failure here must not spoil the caller's own transaction.
         async with db.begin_nested():
@@ -120,15 +131,10 @@ async def notify(
             if refused:
                 return refused
             now = _now()
-            await db.execute(
-                insert(NotificationTable)
-                .values(
-                    id=gen_uuid(), user_id=user_id, kind=kind, failed=failed, target_kind=target_kind,
-                    target_id=target_id, conversation_id=conversation_id, dedup_key=dedup_key,
-                    status="pending", attempts=0, send_after=now if target_kind in _AT_ONCE else now + DELAY,
-                    created_at=now, message=message,
-                )
-                .on_conflict_do_nothing(index_elements=["dedup_key"])
+            await _queue(
+                db, user_id=user_id, kind=kind, failed=failed, target_kind=target_kind, target_id=target_id,
+                conversation_id=conversation_id, dedup_key=dedup_key,
+                send_after=now if target_kind == "schedule" else now + DELAY, created_at=now, message=message,
             )
     except SQLAlchemyError:
         # Without the statement's values: the agent's text would be among them.
@@ -152,40 +158,87 @@ async def seen(db: AsyncSession, user_id: str, conversation_id: str) -> None:
     of_its_schedule = select(ConversationTable.id).where(
         ConversationTable.user_id == user_id, ConversationTable.scheduled_task_id == schedule.scalar_subquery()
     )
+    await _drop_seen(db, user_id, or_(
+        NotificationTable.conversation_id == conversation_id,
+        NotificationTable.conversation_id.in_(of_its_schedule),
+    ))
+
+
+async def seen_workflow(db: AsyncSession, user_id: str, workflow_id: str) -> None:
+    """The same for a workflow whose page is in front: what was not sent yet of any of its runs.
+
+    The page shows one run and how the others stand. The caller commits.
+    """
+    runs = select(WorkflowRunTable.id).where(
+        WorkflowRunTable.user_id == user_id, WorkflowRunTable.workflow_id == workflow_id
+    )
+    await _drop_seen(db, user_id, and_(
+        NotificationTable.target_kind == "workflow", NotificationTable.target_id.in_(runs)
+    ))
+
+
+async def _drop_seen(db: AsyncSession, user_id: str, about: ColumnElement[bool]) -> None:
     await db.execute(
         update(NotificationTable)
         .where(
             NotificationTable.user_id == user_id,
-            or_(
-                NotificationTable.conversation_id == conversation_id,
-                NotificationTable.conversation_id.in_(of_its_schedule),
-            ),
+            about,
             NotificationTable.status == "pending",
+            # Seeing the page does not take an answered question off the other phones.
+            NotificationTable.kind != "withdraw",
         )
         .values(status="dropped", error_code="SEEN", message=None)
         .execution_options(synchronize_session=False)
     )
 
 
-async def no_longer_waiting(db: AsyncSession, target_kind: TargetKind, target_id: str) -> None:
-    """Take back a "waiting for you" that was not sent yet: it was answered, or it ended."""
+async def no_longer_waiting(db: AsyncSession, target_kind: TargetKind, *target_ids: str) -> None:
+    """Take back a "waiting for you": it was answered, or what asked it ended or was deleted."""
+    await _take_back(db, NotificationTable.target_kind == target_kind, NotificationTable.target_id.in_(target_ids))
+
+
+async def conversation_deleted(db: AsyncSession, conversation_id: str) -> None:
+    """The same for all that waits in a conversation that is being deleted."""
+    await _take_back(db, NotificationTable.conversation_id == conversation_id)
+
+
+async def _take_back(db: AsyncSession, *which: ColumnElement[bool]) -> None:
+    """Drop these questions when they were not sent yet; take those off the phones that were."""
     if not settings.push.enabled:
         return
     try:
         async with db.begin_nested():
             await db.execute(
                 update(NotificationTable)
-                .where(
-                    NotificationTable.target_kind == target_kind,
-                    NotificationTable.target_id == target_id,
-                    NotificationTable.kind == "needs_you",
-                    NotificationTable.status == "pending",
-                )
+                .where(*which, NotificationTable.kind == "needs_you", NotificationTable.status == "pending")
                 .values(status="dropped", error_code="ANSWERED")
+                .execution_options(synchronize_session=False)
             )
+            await withdraw(db, *which)
     except SQLAlchemyError:
-        logger.error("notification_drop_failed", "Could not take back a notification", target_id=target_id,
-                     exc_info=True)
+        logger.error("notification_drop_failed", "Could not take back a notification", exc_info=True)
+
+
+async def withdraw(db: AsyncSession, *which: ColumnElement[bool]) -> None:
+    """Queue taking these questions off the phones they stand on, each once, ever.
+
+    Whatever the switches say by now: it stands there. Only a question that was sent, and only
+    from the phones that got it and can take it off (``shown``). Each has a tag of its own, so
+    however late this reaches a phone, it cannot take off a newer one.
+    """
+    sent = await db.execute(
+        select(NotificationTable.id, NotificationTable.user_id, NotificationTable.target_kind,
+               NotificationTable.target_id, NotificationTable.conversation_id, NotificationTable.shown)
+        .where(*which, NotificationTable.kind == "needs_you", NotificationTable.status == "sent",
+               NotificationTable.shown.is_not(None))
+    )
+    now = _now()
+    for row in sent.all():
+        await _queue(
+            db, user_id=row.user_id, kind="withdraw", target_kind=row.target_kind, target_id=row.target_id,
+            conversation_id=row.conversation_id, dedup_key=f"withdraw:{row.id}", send_after=now, created_at=now,
+            shown=row.shown, failed=False,
+        )
 
 
 async def notify_run_ended(db: AsyncSession, run: MessageTable, conversation: ConversationTable | None) -> None:

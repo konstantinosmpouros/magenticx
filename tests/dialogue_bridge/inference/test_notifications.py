@@ -12,6 +12,7 @@ import pytest_asyncio
 from sqlalchemy import delete, select, text, update
 
 import engine.automation.scheduled_tasks as scheduled_tasks
+import engine.automation.workflow_runs.starts as workflow_starts
 import engine.automation.workflow_runs.transitions as transitions
 import engine.automation.workflow_runs.watchdog as watchdog
 import engine.inference.runs.finish as finish
@@ -35,12 +36,13 @@ from core.database import (
     WorkflowRunTable,
 )
 from core.settings import settings
-from core.vendors.push.base import PushAddressGone, PushRejected, PushUnavailable
+from core.vendors.push.base import PushAddressGone, PushRejected, PushUnavailable, PushWithdrawal
 from engine.account.session_revocations import revoke_session
 from engine.conversations.conversations import mark_conversation_seen
+from engine.conversations.runtime_reaps import remove_conversation
 from engine.inference.runs.runtime import InferenceRunRuntime
 from engine.inference.tasks.tasks import apply_status_entry
-from engine.notifications.produce import DELAY, _now, no_longer_waiting, notify_run_waiting, seen
+from engine.notifications.produce import DELAY, _now, no_longer_waiting, notify_run_waiting, seen, seen_workflow
 from engine.notifications.sender import prune, send_due
 from engine.notifications.from_agent import MAX_PER_ANSWER
 from engine.notifications.texts import (
@@ -65,8 +67,12 @@ class Phones:
     def __init__(self) -> None:
         self.got: list[tuple[str, object]] = []
         self.answers: dict[str, Exception] = {}
+        #: What happens elsewhere while a message is on its way.
+        self.meanwhile = None
 
     async def send(self, token, message):
+        if self.meanwhile:
+            await self.meanwhile()
         if token in self.answers:
             raise self.answers[token]
         self.got.append((token, message))
@@ -89,7 +95,8 @@ def _push_on(monkeypatch, session_factory):
 
 @pytest.fixture
 def add_phone(session_factory, seeded_user):
-    async def add(token: str = TOKEN, *, sid: str = "phone-sid", language: str | None = None, user_id: str | None = None):
+    async def add(token: str = TOKEN, *, sid: str = "phone-sid", language: str | None = None, user_id: str | None = None,
+                  withdraws: bool = False):
         async with session_factory() as db:
             owner = user_id or seeded_user.id
             session = UserSessionTable(sid=sid, user_id=owner, kind="app", device="Pixel 8",
@@ -97,7 +104,7 @@ def add_phone(session_factory, seeded_user):
             db.add(session)
             await db.flush()
             db.add(PushDeviceTable(session_id=session.id, user_id=owner, token=token, language=language,
-                                   updated_at=_now()))
+                                   withdraws=withdraws, updated_at=_now()))
             await db.commit()
 
     return add
@@ -341,18 +348,38 @@ async def test_a_test_run_is_not_told(add_phone, workflow_run, rows):
     assert await rows() == []
 
 
-async def test_a_workflow_is_told_at_once_and_a_schedules_chat_after_a_moment(
+async def test_a_workflow_and_a_schedules_chat_are_told_after_a_moment(
     session_factory, add_phone, scheduled, workflow_run, due, phones
 ):
     await add_phone()
     await finish._mark_run_completed(scheduled, InferenceRunRuntime())
     await _move(await workflow_run(), "waiting")
-    await send_due(phones)
-    assert [message.data["targetKind"] for _token, message in phones.got] == ["workflow"]
+    assert await send_due(phones) == 0
     await due()
     await send_due(phones)
-    data = phones.got[1][1].data
-    assert data["conversationId"] == await _chat_of(session_factory, scheduled) and data["scheduleId"]
+    data = {message.data["targetKind"]: message.data for _token, message in phones.got}
+    assert data["workflow"]["workflowId"] == "wf-1" and data["run"]["scheduleId"]
+    assert data["run"]["conversationId"] == await _chat_of(session_factory, scheduled)
+
+
+@pytest.mark.parametrize("status", ["waiting", "succeeded"])
+async def test_a_workflow_in_front_is_not_told(client, seeded_user, session_factory, add_phone, workflow_run, rows, status):
+    """Whichever of its runs the page shows; another workflow's page and another person change nothing."""
+    await add_phone()
+    await _move(await workflow_run(), status)
+    path = f"/v1/notifications/{seeded_user.id}/seen"
+    assert (await client.post(path, json={"workflow_id": "wf-2"})).status_code == 204
+    async with session_factory() as db:
+        await seen_workflow(db, "somebody-else", "wf-1")
+        await db.commit()
+    assert [row.status for row in await rows()] == ["pending"]
+    assert (await client.post(path, json={"workflow_id": "wf-1"})).status_code == 204
+    assert [row.error_code for row in await rows()] == ["SEEN"]
+
+
+@pytest.mark.parametrize("body", [{}, {"conversation_id": "c", "workflow_id": "w"}, {"workflow_id": ""}, {"run_id": "r"}])
+async def test_seen_names_one_thing(client, seeded_user, body):
+    assert (await client.post(f"/v1/notifications/{seeded_user.id}/seen", json=body)).status_code == 422
 
 
 async def test_in_any_chat_of_a_schedule_none_of_them_is_told(
@@ -870,6 +897,159 @@ async def test_a_deleted_chat_is_not_told(session_factory, add_phone, run, rows,
     assert not phones.got and (await rows())[0].error_code == "DELETED"
 
 
+# --- taken off the phones again ------------------------------------------------
+@pytest.fixture
+def tell(due, phones):
+    """Send all there is; what went out just now."""
+    async def send() -> list:
+        before = len(phones.got)
+        await due()
+        await send_due(phones)
+        return phones.got[before:]
+
+    return send
+
+
+async def _answered(session_factory, run_id: str, kind: str = "run") -> None:
+    async with session_factory() as db:
+        await no_longer_waiting(db, kind, run_id)
+        await db.commit()
+
+
+@pytest.mark.parametrize("how", ["answered", "stopped", "failed", "chat deleted"])
+async def test_a_question_leaves_the_phones_once_it_is_over(session_factory, add_phone, run, rows, tell, how):
+    await add_phone(withdraws=True)
+    await _waits(session_factory, run)
+    [(_token, question)] = await tell()
+    chat = await _chat_of(session_factory, run)
+    assert question.tag == f"{chat}:{(await rows())[0].id}"
+    if how == "answered":
+        await _answered(session_factory, run)
+    elif how == "stopped":
+        await finish._mark_run_cancelled(run, InferenceRunRuntime())
+    elif how == "failed":
+        await finish._mark_run_failed(run, InferenceRunRuntime(), "no")
+    else:
+        async with session_factory() as db:
+            conversation = await db.get(ConversationTable, chat)
+            await remove_conversation(db, conversation.user_id, conversation)
+            await db.commit()
+    gone = [message for _token, message in await tell() if isinstance(message, PushWithdrawal)]
+    assert [message.tag for message in gone] == [question.tag]
+    await _answered(session_factory, run)
+    assert await tell() == [], "once"
+
+
+async def test_a_background_tasks_question_leaves_too(session_factory, seeded_user, add_phone, run, tell):
+    await add_phone(withdraws=True)
+    chat = await _chat_of(session_factory, run)
+    sent = []
+    for status in ("waiting", "running"):
+        task = TaskOut(task_id="task-1", conversation_id=chat, user_id=seeded_user.id, name="t", status=status)
+        await apply_status_entry(TaskStatusEntry(event="TASK_STATUS", task=task), session_factory=session_factory)
+        sent += await tell()
+    assert isinstance(sent[1][1], PushWithdrawal) and sent[1][1].tag == sent[0][1].tag
+
+
+@pytest.mark.parametrize("how", ["approved", "cancelled", "deleted"])
+async def test_a_workflows_question_leaves_too(
+    session_factory, seeded_user, add_phone, workflow_run, tell, monkeypatch, how
+):
+    await add_phone(withdraws=True)
+    run_id = await workflow_run()
+    await _move(run_id, "waiting")
+    [(_token, question)] = await tell()
+    assert question.tag.startswith("wf-1:")
+    if how == "deleted":
+        monkeypatch.setattr(workflow_starts.run_manager.workflow_run_manager, "request_cancel", lambda _run: None)
+        async with session_factory() as db:
+            await workflow_starts.delete_runs_for_workflow(db, seeded_user.id, "wf-1")
+    else:
+        status = {"approved": "running", "cancelled": "cancelled"}[how]
+        assert await transitions._set_status(run_id, expected=("waiting",), new_status=status)
+    assert [message.tag for _token, message in await tell()] == [question.tag]
+
+
+async def test_a_late_withdrawal_leaves_the_next_question_alone(session_factory, add_phone, run, due, phones, rows, tell):
+    """Google is away for the first try, and the run has stopped again before the second."""
+    await add_phone(withdraws=True)
+    await _waits(session_factory, run)
+    [(_token, first)] = await tell()
+    await _answered(session_factory, run)
+    phones.answers[TOKEN] = PushUnavailable("HTTP_503")
+    assert await tell() == []
+    await _waits(session_factory, run, pause=2)
+    phones.answers.clear()
+    sent = [message for _token, message in await tell()]
+    [second] = [message for message in sent if not isinstance(message, PushWithdrawal)]
+    assert [message.tag for message in sent if isinstance(message, PushWithdrawal)] == [first.tag] != [second.tag]
+    assert [row.status for row in await rows() if row.kind == "needs_you"] == ["sent", "sent"]
+
+
+async def test_answered_while_it_is_being_sent(session_factory, add_phone, run, phones, tell):
+    await add_phone(withdraws=True)
+    await _waits(session_factory, run)
+
+    async def answer():
+        phones.meanwhile = None
+        await _answered(session_factory, run)
+
+    phones.meanwhile = answer
+    [(_token, question)] = await tell()
+    assert [message.tag for _token, message in await tell()] == [question.tag]
+
+
+async def test_only_the_phones_that_got_it_and_know_how_are_asked(session_factory, add_phone, run, phones, tell):
+    await add_phone(withdraws=True)
+    await add_phone("old-app-token-0123456789", sid="old")
+    await add_phone("no-luck-token-0123456789", sid="no-luck", withdraws=True)
+    phones.answers["no-luck-token-0123456789"] = PushRejected("INVALID_ARGUMENT")
+    await _waits(session_factory, run)
+    sent = dict(await tell())
+    chat = await _chat_of(session_factory, run)
+    assert sent["old-app-token-0123456789"].tag == chat, "an app from before is told as it always was"
+    phones.answers.clear()
+    await add_phone("new-phone-token-0123456789", sid="new", withdraws=True)
+    await _answered(session_factory, run)
+    assert [token for token, _message in await tell()] == [TOKEN]
+
+
+@pytest.mark.parametrize("withdraws", [True, False])
+async def test_what_no_phone_shows_is_not_taken_off(session_factory, add_phone, run, rows, tell, withdraws):
+    """Never sent, or sent only to an app from before."""
+    await add_phone(withdraws=withdraws)
+    await _waits(session_factory, run)
+    if not withdraws:
+        await tell()
+    await _answered(session_factory, run)
+    assert await tell() == [] and [row.kind for row in await rows()] == ["needs_you"]
+
+
+async def test_looking_at_the_chat_does_not_keep_the_question_on_the_other_phones(
+    client, seeded_user, session_factory, add_phone, run, tell
+):
+    await add_phone(withdraws=True)
+    await _waits(session_factory, run)
+    await tell()
+    await _answered(session_factory, run)
+    await _seen(client, seeded_user, await _chat_of(session_factory, run))
+    assert len(await tell()) == 1
+
+
+async def test_every_phone_gets_its_chance(session_factory, add_phone, run, phones, rows, tell):
+    """Unlike a notification, which would ring twice."""
+    await add_phone(withdraws=True)
+    await add_phone("second-token-0123456789", sid="second", withdraws=True)
+    await _waits(session_factory, run)
+    await tell()
+    await _answered(session_factory, run)
+    phones.answers["second-token-0123456789"] = PushUnavailable("HTTP_503")
+    assert len(await tell()) == 1
+    phones.answers.clear()
+    assert "second-token-0123456789" in dict(await tell())
+    assert {row.status for row in await rows()} == {"sent"}
+
+
 # --- the texts ----------------------------------------------------------------
 def test_every_sentence_is_in_every_language_of_the_interface():
     for sentences in (*TEXTS.values(), *WORKFLOW_TEXTS.values(), *SCHEDULE_TEXTS.values()):
@@ -906,6 +1086,18 @@ async def test_the_app_gives_and_takes_back_its_phones_address(client, seeded_us
 
     assert (await client.delete(f"{base}/device", headers=headers)).status_code == 204
     assert (await client.get(base, headers=headers)).json()["phones"] == []
+
+
+async def test_the_app_says_what_it_can_take_off(client, seeded_user, session_factory):
+    """Each time it gives its address: an older app on the same phone cannot any more."""
+    headers = await _app(seeded_user.id)
+    for body, can in (({"withdraws": True}, True), ({}, False)):
+        answer = await client.put(
+            f"/v1/notifications/{seeded_user.id}/device", json={"token": TOKEN, **body}, headers=headers
+        )
+        assert answer.status_code == 204, answer.text
+        async with session_factory() as db:
+            assert await db.scalar(select(PushDeviceTable.withdraws)) is can
 
 
 async def test_signing_the_phone_out_forgets_its_address(client, seeded_user, session_factory):

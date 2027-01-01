@@ -353,6 +353,7 @@ The `conversations ↔ messages` cross-FK cycle is resolved via `use_alter` in t
 | `0107_chat_allowed_tools` | `conversations.allowed_tools`: "Allow for this chat" |
 | `0108_schedule_chats` | `scheduled_task_runs` and `conversations.scheduled_task_id`, both filled from the tagged answers: a schedule's history, and which conversations it made ([scheduled-tasks](../flows/scheduled-tasks.md)). Downgrade drops both |
 | `0109_page_ask` | `messages.page_ask` (`JSONB`, nullable): which live page, and what of it, a user message is about ([live-pages](../flows/live-pages.md)). Additive, no backfill. |
+| `0110_withdraw_notifications` | Taking an answered question off the phones: `notifications.kind` may be `withdraw`, `notifications.shown` (`JSONB`, nullable), `push_devices.withdraws` (off) ([notifications](../flows/notifications.md#taking-a-question-back)). Additive, no backfill. |
 
 Partial/`postgresql_where` and pgvector-opclass indexes are always hand-written (autogenerate blind spots). **No inference-run table exists** — the run is the `messages.streaming_*` columns, present since the baseline.
 
@@ -386,7 +387,7 @@ Partial/`postgresql_where` and pgvector-opclass indexes are always hand-written 
 
 **Logout** (`POST /v1/auth/logout`, CSRF-gated): reads access-then-refresh token, denylists its `sid` in Redis for the full refresh TTL (so a token stolen before logout is rejected on the next request) and records it in `revoked_sessions` (what refresh and account switch read, copied back into Redis every 60 s by `run_revocation_sync`), clears cookies. No per-user session cap (stateless tokens carry no server-side roster).
 
-**Notifications** `/v1/notifications` ([flow](../flows/notifications.md)): `GET|PUT /{uid}` the switches for answers, questions, schedules, workflows and agents' own messages, and the phones told; `PUT|DELETE /{uid}/device` (app sessions only) the phone's FCM address; `POST /{uid}/seen` the chat its person is reading, which is then not told. Limits `NOTIFICATIONS_READ_` and `NOTIFICATIONS_SEEN_` 120/min, `NOTIFICATIONS_WRITE_` 30/min.
+**Notifications** `/v1/notifications` ([flow](../flows/notifications.md)): `GET|PUT /{uid}` the switches for answers, questions, schedules, workflows and agents' own messages, and the phones told; `PUT|DELETE /{uid}/device` (app sessions only) the phone's FCM address, and whether its app can take a notification off again (`withdraws`); `POST /{uid}/seen` the chat or the workflow its person has in front (`conversation_id` or `workflow_id`, one of them), which is then not told. Limits `NOTIFICATIONS_READ_` and `NOTIFICATIONS_SEEN_` 120/min, `NOTIFICATIONS_WRITE_` 30/min.
 
 **Your devices** (`engine/account/devices.py`): `GET /v1/auth/sessions` lists the caller's sessions (this one first), `DELETE /v1/auth/sessions/{id}` (CSRF, sign-in rate limit) signs one other out through `revoke_session`: 404 for one that is gone or somebody else's, 409 for the caller's own. The names come from the browser's User-Agent, or from the app's own (`magenticX/<version> (<system>; <model>)`); only the names are stored. A browser that signs in again ends the session it held (`finalize_login`), and an account holds at most `MAX_DEVICES_PER_ACCOUNT` sessions: one more sign-in ends the longest unused (`end_surplus_devices`).
 

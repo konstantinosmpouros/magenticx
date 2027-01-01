@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
 from schema.account.preferences import normalize_ui_language
 
@@ -19,6 +19,8 @@ class PushAddressIn(BaseModel):
     # What Firebase hands out: letters, digits and a few signs, about 160 characters today.
     token: str = Field(min_length=20, max_length=1024, pattern=r"^[A-Za-z0-9_:.\-]+$")
     language: Optional[str] = Field(default=None, max_length=35)
+    # This app takes a notification off when a ``withdraw`` message names its tag.
+    withdraws: StrictBool = False
 
     @field_validator("language", mode="after")
     @classmethod
@@ -28,11 +30,18 @@ class PushAddressIn(BaseModel):
 
 
 class SeenIn(BaseModel):
-    """``POST /v1/notifications/{user_id}/seen``: the chat the person is reading."""
+    """``POST /v1/notifications/{user_id}/seen``: the chat or the workflow in front of the person."""
 
     model_config = ConfigDict(extra="forbid")
 
-    conversation_id: str = Field(min_length=1, max_length=64)
+    conversation_id: Optional[str] = Field(default=None, min_length=1, max_length=64)
+    workflow_id: Optional[str] = Field(default=None, min_length=1, max_length=64)
+
+    @model_validator(mode="after")
+    def _one_of_them(self) -> SeenIn:
+        if (self.conversation_id is None) == (self.workflow_id is None):
+            raise ValueError("Name a conversation or a workflow, one of them.")
+        return self
 
 
 class NotificationSettingsIn(BaseModel):

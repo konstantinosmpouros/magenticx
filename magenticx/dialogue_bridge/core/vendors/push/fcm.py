@@ -5,7 +5,8 @@ prove we are it, we sign a short request (RS256) and get an access token for an
 hour, which every message in that hour carries. The signature comes from a
 ``Signer``: on Dennis a key inside the HSM, locally the key of ``.env``.
 
-Google draws the notification itself, so it shows with the app closed. Neither
+Google draws the notification itself, so it shows with the app closed; a
+withdrawal has nothing to draw and goes to the app alone. Neither
 the phone's address nor Google's answer text is ever logged.
 """
 from __future__ import annotations
@@ -19,7 +20,7 @@ from typing import Any
 import httpx
 
 from core.logging import get_logger
-from core.vendors.push.base import PushAddressGone, PushMessage, PushRejected, PushUnavailable
+from core.vendors.push.base import PushAddressGone, PushMessage, PushRejected, PushUnavailable, PushWithdrawal
 from core.vendors.signing.base import Signer, SigningError
 
 logger = get_logger(__name__)
@@ -63,6 +64,29 @@ def _retry_after(response: httpx.Response) -> float | None:
     return float(value) if value.isdigit() else None
 
 
+def _body(token: str, message: PushMessage | PushWithdrawal) -> dict[str, Any]:
+    """The message as Google wants it."""
+    ttl = f"{message.ttl_seconds}s"
+    if isinstance(message, PushWithdrawal):
+        # Data only. NORMAL: Google wants HIGH kept for what shows, and a phone that sleeps can wait.
+        data = {"type": "withdraw", "tag": message.tag}
+        return {"message": {"token": token, "data": data, "android": {"priority": "NORMAL", "ttl": ttl}}}
+    return {
+        "message": {
+            "token": token,
+            "notification": {"title": message.title, "body": message.text},
+            # The tag twice: with the app open, the app draws the message and reads it here.
+            "data": {**message.data, "tag": message.tag},
+            "android": {
+                # HIGH also reaches a phone that sleeps.
+                "priority": "HIGH",
+                "ttl": ttl,
+                "notification": {"tag": message.tag, "channel_id": _CHANNEL},
+            },
+        }
+    }
+
+
 class FcmSender:
     """Sends to Android phones through Google."""
 
@@ -104,24 +128,12 @@ class FcmSender:
             self._renew_at = time.monotonic() + int(body.get("expires_in", _TOKEN_SECONDS)) - _RENEW_BEFORE_SECONDS
             return self._token
 
-    async def send(self, token: str, message: PushMessage) -> None:
+    async def send(self, token: str, message: PushMessage | PushWithdrawal) -> None:
         access = await self._access_token()
-        body = {
-            "message": {
-                "token": token,
-                "notification": {"title": message.title, "body": message.text},
-                # The tag twice: with the app open, the app draws the message and reads it here.
-                "data": {**message.data, "tag": message.tag},
-                "android": {
-                    # HIGH also reaches a phone that sleeps.
-                    "priority": "HIGH",
-                    "ttl": f"{message.ttl_seconds}s",
-                    "notification": {"tag": message.tag, "channel_id": _CHANNEL},
-                },
-            }
-        }
         try:
-            response = await self._client.post(self._url, json=body, headers={"Authorization": f"Bearer {access}"})
+            response = await self._client.post(
+                self._url, json=_body(token, message), headers={"Authorization": f"Bearer {access}"}
+            )
         except httpx.HTTPError as exc:
             raise PushUnavailable("GOOGLE_UNREACHABLE") from exc
         if response.status_code == httpx.codes.OK:

@@ -767,6 +767,7 @@ Where Google reaches a phone (migration `0092`, [notifications](../flows/notific
 | `user_id` | `String` | No | FK → `users.id` CASCADE, INDEXED |
 | `token` | `String(1024)` | No | The FCM address, UNIQUE. Never returned, never logged |
 | `language` | `String(16)` | Yes | The language of the sentence; `NULL` = English |
+| `withdraws` | `Boolean` | No | Default `false`. The app on it can take a notification off when asked. Migration `0110` |
 | `updated_at` | `DateTime` | No | |
 
 ### `notifications`
@@ -777,7 +778,7 @@ What is to be told and what was (migration `0092`): an outbox, written in the tr
 | --- | --- | --- | --- |
 | `id` | `String` | No | PK |
 | `user_id` | `String` | No | FK → `users.id` CASCADE, INDEXED |
-| `kind` | `String` | No | CHECK `needs_you` / `automation` / `answer` / `from_agent` (`automation`: a workflow's run ended; `from_agent`: an agent's own message, migration `0105`) |
+| `kind` | `String` | No | CHECK `needs_you` / `automation` / `answer` / `from_agent` (`automation`: a workflow's run ended; `from_agent`: an agent's own message, migration `0105`) / `withdraw` (takes an answered question off the phones, migration `0110`) |
 | `failed` | `Boolean` | No | It ended badly: another sentence |
 | `target_kind`, `target_id` | `String` | No | What it is about: `run`, `task`, `workflow` or `schedule` (one that could not start), and its id |
 | `conversation_id` | `String` | Yes | Where the tap leads; `NULL` for a workflow or a schedule that could not start |
@@ -788,6 +789,7 @@ What is to be told and what was (migration `0092`): an outbox, written in the tr
 | `error_code` | `String` | Yes | Google's code, or why it was dropped (`ANSWERED`, `SEEN`, `TOO_LATE`, `NO_PHONE`, `DELETED`) |
 | `created_at` | `DateTime` | No | |
 | `message` | `String(200)` | Yes | What the agent wrote (`from_agent` only), while the row is `pending`; cleared when it is sent, dropped or failed. Migration `0105` |
+| `shown` | `JSONB` | Yes | A sent `needs_you`: `{"tag", "phones"}`, the tag it stands under and the sessions of the phones that can take it off. Copied to its `withdraw` row. Migration `0110` |
 
 ### `pending_runtime_reaps`
 

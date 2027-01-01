@@ -267,6 +267,9 @@ class PushDeviceTable(Base):
     token = Column(String(1024), nullable=False)
     # The phone's language, for an account that follows its device's.
     language = Column(String(16), nullable=True)
+    # The app says it can take a notification off this phone when we ask (0110). An
+    # app that cannot would show our asking as an empty notification.
+    withdraws = Column(Boolean, nullable=False, default=False, server_default="false")
     updated_at = Column(DateTime, nullable=False)
 
 
@@ -276,12 +279,15 @@ class NotificationTable(Base):
     Written in the transaction that made the fact true. Ids only: what a
     notification says is one of a few fixed sentences. An agent's own words
     (``from_agent``, 0105) are the exception, kept only while the row is pending.
+    A ``withdraw`` row (0110) says nothing: it takes an answered question off the phones.
     """
 
     __tablename__ = "notifications"
     __table_args__ = (
         UniqueConstraint("dedup_key", name="uq_notifications_dedup_key"),
-        CheckConstraint("kind IN ('needs_you', 'automation', 'answer', 'from_agent')", name="ck_notifications_kind"),
+        CheckConstraint(
+            "kind IN ('needs_you', 'automation', 'answer', 'from_agent', 'withdraw')", name="ck_notifications_kind"
+        ),
         CheckConstraint("status IN ('pending', 'sent', 'dropped', 'failed')", name="ck_notifications_status"),
         Index(
             "ix_notifications_due",
@@ -307,6 +313,9 @@ class NotificationTable(Base):
     created_at = Column(DateTime, nullable=False, index=True)
     # What the agent wrote (``from_agent``): cleared once the row is sent, dropped or failed.
     message = Column(String(200), nullable=True)
+    # A sent question: ``{"tag", "phones"}``, the tag it stands under and the sessions of the
+    # phones that can take it off. Its ``withdraw`` row has the same.
+    shown = Column(_nullable_jsonb(), nullable=True)
 
 
 class UserIdentityTable(Base):

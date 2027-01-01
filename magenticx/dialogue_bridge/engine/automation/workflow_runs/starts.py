@@ -298,6 +298,8 @@ async def delete_runs_for_workflow(db: AsyncSession, user_id: str, workflow_id: 
     )
     for run_id in ids:
         run_manager.workflow_run_manager.request_cancel(run_id)
+    # One that waits for an approval has no leg that would end it.
+    await no_longer_waiting(db, "workflow", *ids)
     removed = await _delete_runs(db, ids)
     await db.commit()
     return removed

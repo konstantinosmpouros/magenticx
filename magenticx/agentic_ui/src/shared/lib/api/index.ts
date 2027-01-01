@@ -125,7 +125,12 @@ export { listAgentMemories, getAgentMemory, deleteAgentMemory } from "./memories
 
 export { searchWorkspace } from "./search";
 
-export { getNotificationSettings, markConversationSeen, saveNotificationSettings } from "./notifications";
+export {
+  getNotificationSettings,
+  markConversationSeen,
+  markWorkflowSeen,
+  saveNotificationSettings,
+} from "./notifications";
 export {
   getAutoArchive,
   getUserPreferences,

@@ -16,7 +16,7 @@ from pydantic import SecretStr, ValidationError
 
 from core.settings import PushSettings, SigningSettings, settings
 from core.vendors.push import factory
-from core.vendors.push.base import PushAddressGone, PushMessage, PushRejected, PushUnavailable
+from core.vendors.push.base import PushAddressGone, PushMessage, PushRejected, PushUnavailable, PushWithdrawal
 from core.vendors.push.fcm import SCOPE, TOKEN_URL, FcmSender
 from core.vendors.signing.base import SigningConfigError, SigningError
 from core.vendors.signing.file import FileSigner
@@ -72,6 +72,18 @@ async def test_a_message_goes_to_the_accounts_project(google, sender):
             "notification": {"title": "Trip to Rome", "body": "Your answer is ready"},
             "data": {"kind": "answer", "tag": "c1"},
             "android": {"priority": "HIGH", "ttl": "60s", "notification": {"tag": "c1", "channel_id": "conversations"}},
+        }
+    }
+
+
+async def test_taking_one_off_has_nothing_to_show(google, sender):
+    """Nothing Android or the app could draw: no notification, no title, no text."""
+    await sender.send("phone-1", PushWithdrawal(tag="c1:n1", ttl_seconds=60))
+    assert json.loads(google.messages[0].content) == {
+        "message": {
+            "token": "phone-1",
+            "data": {"type": "withdraw", "tag": "c1:n1"},
+            "android": {"priority": "NORMAL", "ttl": "60s"},
         }
     }
 

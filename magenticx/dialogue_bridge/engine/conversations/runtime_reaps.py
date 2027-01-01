@@ -33,6 +33,7 @@ from core.security.internal_trust import internal_service_headers
 from core.http.peers import peer_client
 from core.settings import settings
 from engine.agents.service_urls import build_conversation_reap_url, build_conversation_sources_url
+from engine.notifications.produce import conversation_deleted
 
 logger = get_logger(__name__)
 
@@ -75,6 +76,7 @@ async def remove_conversation(db: AsyncSession, user_id: str, conversation: Conv
     ))
     for row in [*nested, conversation]:
         await enqueue_runtime_reap(db, user_id, row.id)
+        await conversation_deleted(db, row.id)
         await db.execute(delete(ConversationTaskTable).where(ConversationTaskTable.conversation_id == row.id))
         await db.delete(row)
         # Each on its own: the parent's delete would cascade to the others.

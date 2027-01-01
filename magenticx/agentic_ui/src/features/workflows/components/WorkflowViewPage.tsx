@@ -23,6 +23,7 @@ import type {
 } from "@/shared/lib/types";
 import { useWorkflow } from "@/features/workflows/hooks/useWorkflow";
 import { useWorkflowRun } from "@/features/workflows/hooks/useWorkflowRun";
+import { useWorkflowOnScreen } from "@/features/workflows/hooks/useWorkflowOnScreen";
 import { useWorkflowRuns } from "@/features/workflows/hooks/useWorkflowRuns";
 import { useWorkflowSchedulePause } from "@/features/workflows/hooks/useWorkflowSchedulePause";
 import { useWorkflowMutations } from "@/features/workflows/hooks/useWorkflowMutations";
@@ -128,6 +129,7 @@ export function WorkflowViewPage({
   const shownRunId = runId ?? runs[0]?.id ?? null;
   const { run, view, error: runError, resume, cancel } = useWorkflowRun(shownRunId);
   const runSpec = useRunSpec(workflowId, run);
+  useWorkflowOnScreen(workflowId, run, runs[0]);
 
   const [runDialogOpen, setRunDialogOpen] = React.useState(false);
   const [cancelling, setCancelling] = React.useState(false);

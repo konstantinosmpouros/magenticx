@@ -4,11 +4,15 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 /** The phone stays quiet only about a chat somebody is really reading. */
 
-const { markConversationSeen } = vi.hoisted(() => ({ markConversationSeen: vi.fn() }));
-vi.mock("@/shared/lib/api", () => ({ markConversationSeen }));
+const { markConversationSeen, markWorkflowSeen } = vi.hoisted(() => ({
+  markConversationSeen: vi.fn(),
+  markWorkflowSeen: vi.fn(),
+}));
+vi.mock("@/shared/lib/api", () => ({ markConversationSeen, markWorkflowSeen }));
 
 import { scheduleNews, useSeenOnScreen } from "@/features/chat/hooks/useSeenOnScreen";
-import type { ConversationSummary } from "@/shared/lib/types";
+import { useWorkflowOnScreen } from "@/features/workflows/hooks/useWorkflowOnScreen";
+import type { ConversationSummary, WorkflowRun } from "@/shared/lib/types";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 
 const tab = (state: DocumentVisibilityState) => {
@@ -23,6 +27,7 @@ const read = (chat: string | null = "c1") =>
 beforeEach(() => {
   vi.useFakeTimers();
   markConversationSeen.mockReset().mockResolvedValue(undefined);
+  markWorkflowSeen.mockReset().mockResolvedValue(undefined);
   tab("visible");
 });
 afterEach(() => {
@@ -95,4 +100,32 @@ it("takes the unread mark off the row of the chat that is read, and no other", (
   useWorkspaceStore.getState().setConversations([row("c1"), row("c2")]);
   read("c1");
   expect(useWorkspaceStore.getState().conversations.map((one) => one.isUnread)).toEqual([false, true]);
+});
+
+it("says a workflow's page is in front, and again when a run of it waits or ends", () => {
+  useWorkspaceStore.setState({ userId: "u", pendingDeletion: null });
+  const run = (id: string, status: WorkflowRun["status"], updatedAt = "1") => ({ id, status, updatedAt }) as WorkflowRun;
+  const { rerender } = renderHook(
+    ({ shown, newest }: { shown: WorkflowRun | null; newest?: WorkflowRun }) => useWorkflowOnScreen("wf1", shown, newest),
+    { initialProps: { shown: null } as { shown: WorkflowRun | null; newest?: WorkflowRun } },
+  );
+  expect(markWorkflowSeen.mock.calls).toEqual([["u", "wf1"]]);
+
+  const said = (shown: WorkflowRun, newest: WorkflowRun) => {
+    markWorkflowSeen.mockClear();
+    rerender({ shown, newest });
+    return markWorkflowSeen.mock.calls.length;
+  };
+  expect(said(run("r1", "running"), run("r1", "running"))).toBe(0);
+  expect(said(run("r1", "running", "2"), run("r1", "running", "2"))).toBe(0);
+  expect(said(run("r1", "waiting"), run("r1", "waiting"))).toBe(1);
+  expect(said(run("r1", "waiting", "2"), run("r1", "waiting", "2"))).toBe(1);
+  // An older run is on the page while the newest one ends.
+  expect(said(run("r1", "waiting", "2"), run("r2", "succeeded"))).toBe(1);
+
+  tab("hidden");
+  vi.advanceTimersByTime(180_000);
+  expect(said(run("r1", "waiting", "2"), run("r2", "failed"))).toBe(0);
+  tab("visible");
+  expect(markWorkflowSeen).toHaveBeenCalledTimes(1);
 });

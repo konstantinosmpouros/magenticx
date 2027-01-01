@@ -18,6 +18,16 @@ class PushMessage:
     ttl_seconds: int = 3600
 
 
+@dataclass(frozen=True, slots=True)
+class PushWithdrawal:
+    """Takes a shown notification off the phone again. The phone shows nothing of it: the app does
+    the work, so it goes only to an app that knows how."""
+
+    #: The tag the notification was sent with.
+    tag: str
+    ttl_seconds: int
+
+
 class PushError(Exception):
     """A message was not taken. ``code`` is short and safe to log and store."""
 
@@ -45,7 +55,7 @@ class PushAddressGone(PushError):
 class PushSender(Protocol):
     """Delivers one message to one phone."""
 
-    async def send(self, token: str, message: PushMessage) -> None:
+    async def send(self, token: str, message: PushMessage | PushWithdrawal) -> None:
         """Hand the message over; raises a ``PushError`` when it is not taken."""
         ...
 

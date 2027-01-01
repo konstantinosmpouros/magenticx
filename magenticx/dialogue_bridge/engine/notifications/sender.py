@@ -4,12 +4,17 @@ A row is taken by moving its ``send_after`` a minute ahead and committing, so a
 second replica leaves it alone and a crash sends it again. It ends ``sent`` when
 at least one phone took it: trying again for the others would ring that phone
 twice. Only when no phone could be reached is it tried again, later each time.
+
+A question stands under a tag of its own on a phone whose app can take it off
+again (``push_devices.withdraws``), and the row remembers which phones those
+are. Once it is answered, a ``withdraw`` row goes to them the same way.
 """
 from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Any
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.exc import SQLAlchemyError
@@ -25,9 +30,16 @@ from core.database import (
     WorkflowRunTable,
 )
 from core.logging import get_logger
-from core.vendors.push.base import PushAddressGone, PushError, PushMessage, PushSender, PushUnavailable
+from core.vendors.push.base import (
+    PushAddressGone,
+    PushError,
+    PushMessage,
+    PushSender,
+    PushUnavailable,
+    PushWithdrawal,
+)
 from engine.conversations.conversations import _preview
-from engine.notifications.produce import _now
+from engine.notifications.produce import _now, withdraw
 from engine.notifications.texts import text_of, title_of
 
 logger = get_logger(__name__)
@@ -78,6 +90,24 @@ async def _close(row: NotificationTable, status: str, code: str | None = None) -
             .where(NotificationTable.id == row.id, NotificationTable.status == "pending")
             .values(status=status, error_code=code, message=None)
         )
+        await db.commit()
+
+
+async def _told(row: NotificationTable, shown: dict[str, Any] | None) -> None:
+    """End a row that a phone took, whatever became of it while it was on its way.
+
+    Answered in that moment, it was dropped as not sent, and yet it stands on the phones:
+    it is taken off them now.
+    """
+    async with SessionLocal() as db:
+        now = await db.get(NotificationTable, row.id, with_for_update=True)
+        if now is None:
+            return
+        answered = now.error_code == "ANSWERED"
+        now.status, now.error_code, now.message, now.shown = "sent", None, None, shown
+        if answered:
+            await db.flush()
+            await withdraw(db, NotificationTable.id == row.id)
         await db.commit()
 
 
@@ -145,27 +175,47 @@ async def _subject(row: NotificationTable) -> _Subject | None:
     return _Subject(title_of(None if hidden else chat.title), chat.id, ids)
 
 
-def _message(row: NotificationTable, subject: _Subject, language: str | None) -> PushMessage:
+@dataclass(frozen=True, slots=True)
+class _Phone:
+    """One phone of the person: where it is reached, what it speaks, and what its app can do."""
+
+    session_id: str
+    token: str
+    language: str | None
+    withdraws: bool
+
+
+def _own_tag(row: NotificationTable, subject: _Subject) -> str:
+    """A tag no other notification has. The chat's or workflow's id comes first, so the app can
+    clear all that is about it when it is opened."""
+    return f"{subject.tag}:{row.id}"
+
+
+def _message(row: NotificationTable, subject: _Subject, phone: _Phone) -> PushMessage:
+    # What an agent says stays on the phone: "Your answer is ready", a moment later, must not take
+    # its place. A question stays until it is taken off, where the app can do that; elsewhere the
+    # next news of the chat is what replaces it.
+    alone = row.kind == "from_agent" or (row.kind == "needs_you" and phone.withdraws)
     return PushMessage(
         title=subject.title,
-        text=row.message or text_of(row.kind, row.failed, language, target_kind=row.target_kind),
+        text=row.message or text_of(row.kind, row.failed, phone.language, target_kind=row.target_kind),
         data={"kind": row.kind, "targetKind": row.target_kind, "targetId": row.target_id, **subject.ids},
-        # What an agent says stays on the phone: "Your answer is ready", a moment later, must not take its place.
-        # The chat's id comes first, so the app can clear the chat's notifications when it is opened.
-        tag=f"{subject.tag}:{row.id}" if row.kind == "from_agent" else subject.tag,
+        tag=_own_tag(row, subject) if alone else subject.tag,
         ttl_seconds=int(_WORTH_TELLING.total_seconds()),
     )
 
 
-async def _phones(user_id: str) -> list[tuple[str, str, str | None]]:
-    """This person's phones: session, address, and the language to speak."""
+async def _phones(user_id: str) -> list[_Phone]:
+    """This person's phones."""
     async with SessionLocal() as db:
         chosen = await db.scalar(select(UserPreferencesTable.ui_language).where(UserPreferencesTable.user_id == user_id))
         rows = await db.execute(
-            select(PushDeviceTable.session_id, PushDeviceTable.token, PushDeviceTable.language)
+            select(PushDeviceTable.session_id, PushDeviceTable.token, PushDeviceTable.language,
+                   PushDeviceTable.withdraws)
             .where(PushDeviceTable.user_id == user_id)
         )
-        return [(session_id, token, chosen or language) for session_id, token, language in rows]
+        return [_Phone(session_id, token, chosen or language, withdraws)
+                for session_id, token, language, withdraws in rows]
 
 
 async def _forget(session_id: str, token: str) -> None:
@@ -185,32 +235,46 @@ async def _send(sender: PushSender, row: NotificationTable) -> None:
     if row.attempts > _MAX_ATTEMPTS:
         await _close(row, "failed", "GAVE_UP")
         return
-    subject = await _subject(row)
-    if subject is None:
-        await _close(row, "dropped", "DELETED")
-        return
     phones = await _phones(row.user_id)
+    taking_off = row.kind == "withdraw"
+    own_tag = ""
+    messages: list[PushMessage | PushWithdrawal]
+    if taking_off:
+        # Nothing of the chat is read: it may be deleted, and its question still stands there.
+        phones = [phone for phone in phones if phone.session_id in row.shown["phones"]]
+        # Kept as long as the question itself: a phone that is off may get both only in the morning.
+        messages = [PushWithdrawal(row.shown["tag"], int(_WORTH_TELLING.total_seconds()))] * len(phones)
+    else:
+        subject = await _subject(row)
+        if subject is None:
+            await _close(row, "dropped", "DELETED")
+            return
+        own_tag = _own_tag(row, subject)
+        messages = [_message(row, subject, phone) for phone in phones]
     results = await asyncio.gather(
-        *(sender.send(token, _message(row, subject, language)) for _session, token, language in phones),
+        *(sender.send(phone.token, message) for phone, message in zip(phones, messages, strict=True)),
         return_exceptions=True,
     )
-    for (session_id, token, _language), result in zip(phones, results, strict=True):
+    for phone, result in zip(phones, results, strict=True):
         if isinstance(result, PushAddressGone):
-            await _forget(session_id, token)
+            await _forget(phone.session_id, phone.token)
         elif isinstance(result, BaseException) and not isinstance(result, PushError):
             raise result
     errors = [result for result in results if isinstance(result, PushError) and not isinstance(result, PushAddressGone)]
     delivered = sum(result is None for result in results)
+    waits = next((error for error in errors if isinstance(error, PushUnavailable)), None)
+    # Told again, a phone would ring twice; taking off twice does nothing, so every phone gets its chance.
+    if waits is not None and row.attempts < _MAX_ATTEMPTS and (taking_off or not delivered):
+        await _again(row, waits)
+        return
     if delivered:
-        await _close(row, "sent")
+        can = [phone.session_id for phone, result in zip(phones, results, strict=True)
+               if result is None and phone.withdraws]
+        await _told(row, {"tag": own_tag, "phones": can} if row.kind == "needs_you" and can else None)
     elif not errors:
         await _close(row, "dropped", "NO_PHONE")
         return
     else:
-        waits = next((error for error in errors if isinstance(error, PushUnavailable)), None)
-        if waits is not None and row.attempts < _MAX_ATTEMPTS:
-            await _again(row, waits)
-            return
         await _close(row, "failed", errors[0].code)
     log = logger.info if delivered else logger.error
     log("notification_sent" if delivered else "notification_failed",

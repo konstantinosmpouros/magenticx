@@ -20,7 +20,7 @@ from engine.account.devices import device_of, remember_device
 from engine.conversations.conversations import get_conversation_with_agent, mark_conversation_seen
 from engine.conversations.live_rows import tell_screens
 from engine.notifications.phones import forget_address, keep_address, load_settings, save_settings
-from engine.notifications.produce import seen
+from engine.notifications.produce import seen, seen_workflow
 from schema import NotificationSettingsIn, NotificationSettingsOut, PushAddressIn, SeenIn
 from utils.validators import validate_userId
 
@@ -78,9 +78,13 @@ async def post_seen(
     _rl0: None = Depends(notifications_seen_rate_limit),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
-    """The person is reading this chat, on the web or in the app: their phones need not tell them of it,
-    and it is not unread any more on any of their screens."""
+    """The person has this chat or this workflow in front, on the web or in the app: their phones need
+    not tell them of it, and a chat is not unread any more on any of their screens."""
     set_context(user_id=user_id)
+    if payload.workflow_id is not None:
+        await seen_workflow(db, user_id, payload.workflow_id)
+        await db.commit()
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
     await seen(db, user_id, payload.conversation_id)
     was_unread = await mark_conversation_seen(db, user_id, payload.conversation_id)
     await db.commit()

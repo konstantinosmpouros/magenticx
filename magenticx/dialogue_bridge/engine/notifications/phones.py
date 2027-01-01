@@ -41,7 +41,8 @@ async def keep_address(db: AsyncSession, ctx: AuthContext, address: PushAddressI
         delete(PushDeviceTable).where(PushDeviceTable.token == address.token, PushDeviceTable.session_id != session_id)
     )
     insert = sqlite_insert if db.get_bind().dialect.name == "sqlite" else postgres_insert
-    values = {"token": address.token, "language": address.language, "updated_at": _now()}
+    values = {"token": address.token, "language": address.language, "withdraws": address.withdraws,
+              "updated_at": _now()}
     await db.execute(
         insert(PushDeviceTable)
         .values(session_id=session_id, user_id=ctx.user_id, **values)

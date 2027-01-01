@@ -23,6 +23,15 @@ export async function markConversationSeen(userId: string, conversationId: strin
   });
 }
 
+/** The same for a workflow whose page the person has in front, whichever of its runs it shows. */
+export async function markWorkflowSeen(userId: string, workflowId: string): Promise<void> {
+  await requestVoid(`${NOTIFICATIONS_BASE_PATH}/${userId}/seen`, {
+    method: "POST",
+    csrf: true,
+    body: { workflow_id: workflowId },
+  });
+}
+
 /** Change what every phone is told: only what is given; returns what was stored. */
 export async function saveNotificationSettings(
   userId: string,
