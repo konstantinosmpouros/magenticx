@@ -986,7 +986,7 @@
   },
   "start": {
     "agent": "Construirlo con el agente",
-    "agentBody": "Cuéntale a tu agente qué debe pasar. Te pregunta lo que necesita y te entrega un borrador para revisar.",
+    "agentBody": "Cuéntale a tu agente qué debe pasar. Crea el flujo de trabajo, lo prueba y te pregunta una vez. Después se ejecuta.",
     "artPrompt": "cada mañana…",
     "back": "Automatizaciones",
     "blank": "Flujo de trabajo en blanco",

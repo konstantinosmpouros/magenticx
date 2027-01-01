@@ -418,7 +418,7 @@
       "write": "Modifica, secondo la modalità di approvazione",
       "guarded": "Chiede sempre prima"
     },
-    "asksReviewed": "La lettura non chiede. Le modifiche seguono la modalità di approvazione. Inviare, condividere ed eliminare chiedono sempre, anche con il Pilota automatico.",
+    "asksReviewed": "La lettura non chiede. Le modifiche seguono la modalità di approvazione. Un agente chiede sempre prima di inviare, condividere o eliminare, anche con il Pilota automatico. Un passaggio «Tool» di un flusso di lavoro viene eseguito senza chiedere.",
     "scopeLevels": "Sola lettura o anche modifiche. Puoi cambiare quando vuoi.",
     "readOnlyNow": "Sola lettura: gli agenti non possono modificare nulla.",
     "signedInAs": "Accesso come",
@@ -662,7 +662,7 @@
       "read": "Possono guardare, non toccare.",
       "write": "Possono anche fare modifiche per te."
     },
-    "asksReviewed": "Leggere non chiede mai. Inviare, condividere ed eliminare chiedono sempre.",
+    "asksReviewed": "Leggere non chiede mai. Un agente chiede sempre prima di inviare, condividere o eliminare. Un passaggio «Tool» di un flusso di lavoro non chiede.",
     "readByService": "«Sola lettura» mantiene solo gli strumenti che {{name}} segnala come di lettura."
   },
   "activity": {

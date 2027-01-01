@@ -411,7 +411,7 @@
       "write": "Changes, by your approval mode",
       "guarded": "Always asks first"
     },
-    "asksReviewed": "Reading runs on its own. Changes follow your approval mode. Sending, sharing and deleting always ask, even on Autopilot.",
+    "asksReviewed": "Reading runs on its own. Changes follow your approval mode. An agent always asks before it sends, shares or deletes, even on Autopilot. A Tool step in a workflow runs without asking.",
     "scopeLevels": "Read only, or changes too. You can switch at any time.",
     "readOnlyNow": "Read only: agents can't change anything.",
     "signedInAs": "Signed in as",
@@ -648,7 +648,7 @@
       "read": "They can look, not touch.",
       "write": "They can also make changes for you."
     },
-    "asksReviewed": "Reading never asks. Sending, sharing and deleting always do.",
+    "asksReviewed": "Reading never asks. An agent always asks before it sends, shares or deletes. A Tool step in a workflow does not.",
     "readByService": "Read only keeps just the tools {{name}} itself marks as reading."
   },
   "activity": {

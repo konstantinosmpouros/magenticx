@@ -411,7 +411,7 @@
       "write": "Ändert, je nach Freigabemodus",
       "guarded": "Fragt immer zuerst"
     },
-    "asksReviewed": "Lesen läuft ohne Rückfrage. Änderungen folgen deinem Freigabemodus. Senden, Teilen und Löschen fragen immer, auch im Autopilot.",
+    "asksReviewed": "Lesen läuft ohne Rückfrage. Änderungen folgen deinem Freigabemodus. Vor dem Senden, Teilen und Löschen fragt ein Agent immer, auch im Autopilot. Ein Schritt „Tool“ in einem Workflow läuft ohne Rückfrage.",
     "scopeLevels": "Nur lesen oder auch ändern. Du kannst jederzeit wechseln.",
     "readOnlyNow": "Nur lesen: Agents können nichts ändern.",
     "signedInAs": "Angemeldet als",
@@ -648,7 +648,7 @@
       "read": "Sie sehen nach und ändern nichts.",
       "write": "Sie nehmen auch Änderungen für dich vor."
     },
-    "asksReviewed": "Lesen fragt nie. Senden, Teilen und Löschen fragen immer.",
+    "asksReviewed": "Lesen fragt nie. Vor dem Senden, Teilen und Löschen fragt ein Agent immer. Ein Schritt „Tool“ in einem Workflow fragt nicht.",
     "readByService": "„Nur lesen“ behält nur die Tools, die {{name}} selbst als lesend kennzeichnet."
   },
   "activity": {

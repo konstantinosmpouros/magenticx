@@ -418,7 +418,7 @@
       "write": "Altera, conforme seu modo de aprovação",
       "guarded": "Sempre pergunta antes"
     },
-    "asksReviewed": "A leitura não pergunta. As alterações seguem seu modo de aprovação. Enviar, compartilhar e excluir sempre perguntam, mesmo no Piloto automático.",
+    "asksReviewed": "A leitura não pergunta. As alterações seguem seu modo de aprovação. Um agente sempre pergunta antes de enviar, compartilhar ou excluir, mesmo no Piloto automático. Uma etapa “Tool” de um fluxo de trabalho é executada sem perguntar.",
     "scopeLevels": "Só leitura ou também alterações. Você pode mudar quando quiser.",
     "readOnlyNow": "Só leitura: os agentes não podem alterar nada.",
     "signedInAs": "Conectado como",
@@ -662,7 +662,7 @@
       "read": "Podem ver, não mexer.",
       "write": "Também podem fazer alterações por você."
     },
-    "asksReviewed": "Ler nunca pergunta. Enviar, compartilhar e excluir sempre perguntam.",
+    "asksReviewed": "Ler nunca pergunta. Um agente sempre pergunta antes de enviar, compartilhar ou excluir. Uma etapa “Tool” de um fluxo de trabalho não pergunta.",
     "readByService": "“Só leitura” mantém apenas as ferramentas que o {{name}} marca como de leitura."
   },
   "activity": {

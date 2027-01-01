@@ -1803,6 +1803,8 @@
     "agentActs": "L’agent peut agir seul",
     "callsServer": "Appelle {{server}}",
     "callsAny": "Appelle une adresse web",
+    "to": "à {{who}}",
+    "fromData": "toute personne que le workflow trouve",
     "alsoLive": "Aussi mis en ligne",
     "ownChanges": "Les modifications que vous n’aviez pas publiées",
     "needs": "Attendu de vous avant qu’il fonctionne"

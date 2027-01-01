@@ -956,7 +956,7 @@
   },
   "start": {
     "agent": "Mit dem Agent erstellen",
-    "agentBody": "Sag deinem Agent, was passieren soll. Er fragt, was er braucht, und gibt dir einen Entwurf zum Prüfen.",
+    "agentBody": "Sag deinem Agent, was passieren soll. Er baut den Workflow, testet ihn und fragt dich einmal. Danach läuft er.",
     "artPrompt": "jeden Morgen…",
     "back": "Automatisierungen",
     "blank": "Leerer Workflow",

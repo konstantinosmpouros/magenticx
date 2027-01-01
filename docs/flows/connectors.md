@@ -88,7 +88,7 @@ Approvals follow the chat's mode: every connector's tool asks first by default, 
 | `guarded` | asks | **asks** | send, reply, forward, trash, spam |
 | `blocked` | never offered | never offered | `create_filter`: it would forward or hide mail long after the chat ended |
 
-Guarded tools ask even on Autopilot because what they do reaches other people or throws something away, and the text that asks for it may come from an email the agent just read. Creating or changing a calendar event counts: it writes to the guests. The bridge sends the two lists in the bundle (`read_tools`, `guarded_tools`), `utils.mcp_sessions` stamps the rule on the tool and `ApprovalPolicy.decide` applies it. A workflow's Tool step cannot ask, so it neither lists nor calls a guarded tool (`tool_needs_approval`); an Agent step can.
+Guarded tools ask even on Autopilot because what they do reaches other people or throws something away, and the text that asks for it may come from an email the agent just read. Creating or changing a calendar event counts: it writes to the guests. The bridge sends the two lists in the bundle (`read_tools`, `guarded_tools`), `utils.mcp_sessions` stamps the rule on the tool and `ApprovalPolicy.decide` applies it. These rules are about agents. A workflow's **Tool step never asks**, for a guarded tool too: its user chose the tool and approved the workflow when it went live. Only the service's own question, below, still stops one: nobody answers it for the user, and the step fails with `service_asks`. An Agent step asks by its own approval mode, and its guarded tools in every mode.
 
 **What the call is about.** A delete, a reply or a move names its email, event or file only by an opaque id. Before the approval card opens, `utils/mcp_items.py` reads the item with the connector's own reading tool (Outlook, Gmail, Google Calendar, Google Drive) and the card shows its subject and people, its title and time, or its name in place of the id. It comes from the service, never from the model's words, and the model never sees it. It is read after the model's reply (`ApprovalModeMiddleware.awrap_model_call`), only for calls that will ask, and travels as an `Item: {json}` line at the end of the request's `description`. If the reading tool is switched off, fails or takes over 4 seconds, the card shows the id as before.
 
@@ -186,7 +186,7 @@ Disconnect (Remove, for one with no account) is the registry's `DELETE`: the tok
 
 ## Known sharp edges
 
-- **Connecting switches a service on for every agent at once,** one added by its URL too. That is why the default "Ask first" matters: only Autopilot, or a user who cleared a gate, lets a connector act without asking.
+- **Connecting switches a service on for every agent at once,** one added by its URL too. That is why the default "Ask first" matters: only Autopilot, a user who cleared a gate, or a workflow's Tool step lets a connector act without asking.
 - **A sign-in left half-way adds the connector.** Its page then says "Connect needed" and lists what it will do, from the catalogue; trying again asks for the access chosen the first time.
 - **The account's name is known only with a profile.** Other providers do not say who signed in, so those connectors show "Connected", not an address.
 - **Before the sign-in, the tools shown are not the server's answer.** Google's servers list theirs without a sign-in (read into `0088`); for the rest the page shows what the vendor's documentation names, uncounted, or says the list comes with the sign-in.

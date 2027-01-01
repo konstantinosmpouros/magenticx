@@ -54,6 +54,8 @@ Gmail, Google Drive, Google Calendar, GitHub and Outlook have rules of their own
 - Sending, sharing and deleting always ask, even on Autopilot.
 - Google may add a question of its own before a sensitive action.
 
+This is about agents. A **Tool** step of a [workflow](/docs/reference/workflow-steps#tool) runs without asking.
+
 :::caution
 A page, an email or a message that an agent reads can contain text written to mislead it. Read what it wants to do before you allow it, above all when it sends something to someone.
 :::

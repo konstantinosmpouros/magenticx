@@ -1803,6 +1803,8 @@
     "agentActs": "L’agente può agire da solo",
     "callsServer": "Chiama {{server}}",
     "callsAny": "Chiama un indirizzo web",
+    "to": "a {{who}}",
+    "fromData": "chiunque il flusso di lavoro trovi",
     "alsoLive": "Vengono attivate anche",
     "ownChanges": "Le modifiche che non avevi pubblicato",
     "needs": "Serve da te prima che funzioni"

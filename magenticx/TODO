@@ -30,6 +30,7 @@
 
 - Commands that run in the background: the agent starts a command or script (a build, a long job, a watcher), gets an id at once and goes on working or ends its turn, as Claude Code and Codex do. It can read the new output, wait for a line or for the end, send input, stop it, and be woken when the command ends or prints what it waits for (a monitor). The user sees it as an open terminal in the conversation panel and can stop it. Today `execute` blocks the step, each call is a fresh sandbox box and 300 s is the limit, so it needs a box that lives on for the conversation in `../sandbox`, with limits on time, number and memory, and a clean end when the conversation is deleted.
 - Workflows from any agent: the separate, hidden Workflow builder agent goes, and the agent of the conversation builds the workflow itself, asked in plain words or with `/workflow`. Its tools become an "Automations" group of the built-in tools, found through discovery, and the building rules come as the result of the first call, as with live pages. Stays as it is: the card, the draft that never runs before Publish, the approval before a saved workflow is changed. Its limits on time and questions move into the tools. Deep research stays an agent of its own.
+- Review the approval modes: what each of the four does (Always ask, Ask before changes, Ask for selected, Auto), and whether Auto should ask for anything at all. Today it still asks before sending or deleting mail, saving a workflow and making or changing a schedule.
 - Better voice mode, in the agentic UI and the mobile app together:
   - Faster listening: today a turn ends after a 0.7 s silence measured by loudness, and only then is the whole recording sent to `gpt-transcribe`. Stream the microphone to `gpt-live-transcribe` on the user's own OpenAI key, so the text is ready when the person stops. OpenAI only: no other voice provider (decided 2026-12-28).
   - Cutting the agent in by talking: the web does it today by loudness alone (2.5 times louder than usual while an answer plays), so a quiet voice is missed and noise can cut an answer. Make it react to speech and not to noise, and bring it to the app the same way.
@@ -57,4 +58,5 @@
 - Agents:
   - Workflows from any agent
   - Commands that run in the background
+  - Review the approval modes
   - Better voice mode, in the agentic UI and the mobile app

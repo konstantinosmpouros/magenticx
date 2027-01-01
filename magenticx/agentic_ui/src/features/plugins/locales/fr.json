@@ -418,7 +418,7 @@
       "write": "Modifie, selon votre mode d’approbation",
       "guarded": "Demande toujours d’abord"
     },
-    "asksReviewed": "La lecture se fait sans demander. Les modifications suivent votre mode d’approbation. Envoyer, partager et supprimer demandent toujours, même en Pilote automatique.",
+    "asksReviewed": "La lecture se fait sans demander. Les modifications suivent votre mode d’approbation. Un agent demande toujours avant d’envoyer, de partager ou de supprimer, même en Pilote automatique. Une étape « Tool » d’un workflow s’exécute sans demander.",
     "scopeLevels": "Lecture seule, ou modifications aussi. Vous pouvez changer à tout moment.",
     "readOnlyNow": "Lecture seule : les agents ne peuvent rien modifier.",
     "signedInAs": "Connecté en tant que",
@@ -662,7 +662,7 @@
       "read": "Ils consultent, sans rien modifier.",
       "write": "Ils peuvent aussi modifier pour vous."
     },
-    "asksReviewed": "La lecture ne demande jamais. Envoyer, partager et supprimer demandent toujours.",
+    "asksReviewed": "La lecture ne demande jamais. Un agent demande toujours avant d’envoyer, de partager ou de supprimer. Une étape « Tool » d’un workflow ne demande pas.",
     "readByService": "« Lecture seule » ne garde que les outils que {{name}} signale comme de lecture."
   },
   "activity": {

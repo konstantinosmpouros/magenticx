@@ -986,7 +986,7 @@
   },
   "start": {
     "agent": "Crealo con l'agente",
-    "agentBody": "Spiega al tuo agente cosa deve succedere. Chiede ciò che gli serve e ti consegna una bozza da rivedere.",
+    "agentBody": "Spiega al tuo agente cosa deve succedere. Crea il flusso di lavoro, lo prova e ti chiede conferma una volta sola. Poi viene eseguito.",
     "artPrompt": "ogni mattina…",
     "back": "Automazioni",
     "blank": "Workflow vuoto",

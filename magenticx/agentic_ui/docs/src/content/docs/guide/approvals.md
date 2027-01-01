@@ -82,7 +82,7 @@ When an agent runs code, it runs in a closed box made for that moment, apart fro
 
 ## Schedules and workflows
 
-When you make a [schedule](/docs/guide/schedules), you choose what its agent may do while you are away. When an agent makes, changes or deletes a schedule for you, it asks first in every mode, Autopilot too. In a [workflow](/docs/guide/workflows) you can add an approval as a step of its own, and the workflow waits there for your answer.
+When you make a [schedule](/docs/guide/schedules), you choose what its agent may do while you are away. When an agent makes, changes or deletes a schedule for you, it asks first in every mode, Autopilot too. In a [workflow](/docs/guide/workflows), a **Tool** step runs without asking, also when it sends something, and an **Agent** step asks as its approval mode says. You can also add an approval as a step of its own, and the workflow waits there for your answer.
 
 ## On your phone
 

@@ -60,7 +60,9 @@ You choose the agent, write the prompt, and set its **Approvals**. The normal mo
 
 One tool of a connector you added, or the search in your past conversations. You fill in what the tool asks for. Each tool is marked **Reads**, **Changes** or **Can delete**.
 
-A connector's tools that always ask, such as sending an email in Gmail, cannot be used here. Use an **Agent** step for those.
+A Tool step runs without asking, also when it sends an email or deletes something: you decided that when you published the workflow. To be asked each time, put an **Approval** before it. An **Agent** step asks as its approval mode says.
+
+Google can ask a question of its own before a sensitive action, such as sending an email. Nobody can answer it in a Tool step, so the step fails and says so.
 
 **Gives** `result`. It has 60 seconds, 5 minutes at most.
 

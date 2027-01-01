@@ -986,7 +986,7 @@
   },
   "start": {
     "agent": "Criar com o agente",
-    "agentBody": "Diga ao seu agente o que deve acontecer. Ele pergunta o que precisa e entrega um rascunho para você revisar.",
+    "agentBody": "Diga ao seu agente o que deve acontecer. Ele cria o fluxo de trabalho, testa e pergunta a você uma vez. Depois ele é executado.",
     "artPrompt": "toda manhã…",
     "back": "Automações",
     "blank": "Fluxo de trabalho em branco",

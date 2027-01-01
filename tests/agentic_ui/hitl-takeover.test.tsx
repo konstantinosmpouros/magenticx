@@ -422,6 +422,20 @@ describe("approval card presenter", () => {
     expect(JSON.stringify(action)).not.toMatch(/\* \*|f00d|send_email|\{\\/);
   });
 
+  it("workflow_finish: says everyone a step sends to, and that the run's data decides it", () => {
+    const sends = (change: Record<string, unknown>) => {
+      const action = view("workflow_finish", {}, asked("workflow_finish", "Workflow", {
+        name: "Digest", changes: [{ step: "Send me an email", tool: "gmail__send_email", server: "gmail", ...change }],
+      }));
+      return action.detail?.kind === "fields" ? action.detail.fields[0].value : "";
+    };
+    expect(sends({ to: ["me@example.com"] })).toBe("Send me an email: Gmail · Send email · to me@example.com");
+    expect(sends({ to: ["a@acme.test", "b@acme.test"] })).toMatch(/ · to a@acme\.test, b@acme\.test$/);
+    expect(sends({ toFromData: true })).toMatch(/ · to whoever the workflow finds$/);
+    expect(sends({ to: ["a@acme.test"], toFromData: true })).toMatch(/ · to a@acme\.test, whoever the workflow finds$/);
+    expect(sends({ to: [] })).toBe("Send me an email: Gmail · Send email");
+  });
+
   it("workflow_finish: a new one says so, and when it starts", () => {
     const meta = (facts: Record<string, unknown>) => {
       const action = view("workflow_finish", {}, asked("workflow_finish", "Workflow", { name: "Digest", existing: false, ...facts }));

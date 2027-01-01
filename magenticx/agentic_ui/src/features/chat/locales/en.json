@@ -1713,6 +1713,8 @@
     "agentActs": "The agent can act by itself",
     "callsServer": "Calls {{server}}",
     "callsAny": "Calls a web address",
+    "to": "to {{who}}",
+    "fromData": "whoever the workflow finds",
     "alsoLive": "Also goes live",
     "ownChanges": "The changes you had not published",
     "needs": "Needed from you before it runs"

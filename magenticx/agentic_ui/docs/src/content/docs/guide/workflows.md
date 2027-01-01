@@ -50,7 +50,7 @@ If it says that something is down, write me two lines about it.
 
 A card shows the steps as they are added, and which one is being tested. If you did not say what it should do or where the result goes, it asks you. While it builds, it can test single steps, to see that they bring back what it expects. If a test would send or change something, it asks you first and shows you everything it will send.
 
-At the end it asks you once, in every approval mode. The card says when the workflow runs, its steps, and what it sends or changes.
+At the end it asks you once, in every approval mode. The card says when the workflow runs, its steps, and what it sends or changes and to whom. After that, its **Tool** steps run without asking.
 
 - **Allow** saves the workflow and turns it on. There is nothing more to publish.
 - **Deny** saves nothing. Say what you want different, and it asks you again.

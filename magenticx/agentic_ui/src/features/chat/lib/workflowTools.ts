@@ -42,6 +42,15 @@ function doesWhat(tool: string, server: string): string {
   return server ? `${mcpServerTitle(server)} · ${humaniseName(tool)}` : (knownToolTitle(tool, null) ?? humaniseName(tool));
 }
 
+/** Who a step's message goes to: everyone it names, and whoever the run's own data gives; "" when to nobody. */
+function goesTo(change: Args): string {
+  const who = [
+    ...texts(change.to),
+    ...(change.toFromData === true ? [i18n.t("chat:workflowAsk.fromData")] : []),
+  ].join(", ");
+  return who ? i18n.t("chat:workflowAsk.to", { who }) : "";
+}
+
 /** When the workflow runs, from its own start step. */
 function whenItRuns(facts: Args): string {
   const schedule = facts.schedule && typeof facts.schedule === "object" ? (facts.schedule as Args) : null;
@@ -74,7 +83,7 @@ function finishAsk(args: Args | null, facts: Args | null): WorkflowAsk {
   if (!facts) return { ...ask, rows: [] };
   const changes = records(facts.changes).map((item) => {
     const step = word(item, "step");
-    const what = doesWhat(word(item, "tool"), word(item, "server"));
+    const what = [doesWhat(word(item, "tool"), word(item, "server")), goesTo(item)].filter(Boolean).join(" · ");
     return step ? `${step}: ${what}` : what;
   });
   return {
