@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useId, useRef, useState, type RefObject } from "react";
-import { motion, useIsPresent, usePresenceData } from "framer-motion";
+import { useCallback, useId, useRef, useState, type RefObject } from "react";
+import { motion } from "framer-motion";
 
 import { PersonaBody, PersonaFace, PersonaUnder } from "@/features/chat/components/private_pet_parts/PersonaOverlay";
 import { PersonaPuff } from "@/features/chat/components/private_pet_parts/PersonaPuff";
@@ -8,7 +8,7 @@ import { usePersonaActing } from "@/features/chat/hooks/usePersonaActing";
 import { usePetHello } from "@/shared/hooks/usePetHello";
 import { usePetStage } from "@/shared/hooks/usePetStage";
 import { PET_NAME } from "@/shared/lib/consts";
-import { GREETING_SCENES, lookAround, sendJump } from "@/shared/lib/pet-motion";
+import { GREETING_SCENES, lookAround } from "@/shared/lib/pet-motion";
 import type { PetScene, PrivatePersonaId } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
 import { useWelcomeStore } from "@/shared/stores/welcomeStore";
@@ -57,10 +57,6 @@ type GreetingPetProps = {
  * Switching private off plays the disguise's exit back to the plain pet.
  * Outside a private chat nothing of this renders.
  *
- * When the greeting leaves because the user sent a message, the greeting's
- * AnimatePresence says so (`custom`): the pet does its send jump while the
- * greeting holds on for it, then fades out thinking.
- *
  * It is the first-visit welcome's landing spot (plan 49): `data-tour=
  * "greeting-pet"` marks its box, and while the story's pet flies in it stays
  * hidden (its layout box kept, so the flight can aim at it), then shows on
@@ -71,13 +67,6 @@ export function GreetingPet({ busy, typing, headlineRef, composerRef, chipsRef, 
   const targets = useCallback(() => ({ headline: headlineRef.current, composer: composerRef.current, chips: chipsRef?.current ?? null }), [headlineRef, composerRef, chipsRef]);
   const pet = usePetStage({ stageRef, scenes: persona ? NO_SCENES : GREETING_SCENES, filler: lookAround, targets, busy, typing, aware: !persona });
   const acting = usePersonaActing({ persona, quiet: busy || typing });
-
-  const present = useIsPresent();
-  const sent = usePresenceData() === true;
-  const { react } = pet;
-  useEffect(() => {
-    if (!present && sent) react(sendJump);
-  }, [present, sent, react]);
 
   // The overlay slots mount with the first persona and stay (empty) after it
   // leaves, so its exit can play; a pet that never went private has none.

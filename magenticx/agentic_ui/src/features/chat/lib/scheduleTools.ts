@@ -9,7 +9,15 @@ import { foreignTimezone } from "@/features/automations/lib/schedule";
 import { formatRunDay } from "@/features/automations/lib/timing";
 import { APPROVAL_MODE_HINTS, APPROVAL_MODE_SHORT_LABELS, APPROVAL_MODES } from "@/shared/lib/consts";
 import { i18n } from "@/shared/lib/i18n";
-import { browserTimezone, describeSchedule, formatRunTime, humanizeCron, nextCronRuns } from "@/shared/lib/schedule";
+import {
+  browserTimezone,
+  describeSchedule,
+  formatRunTime,
+  humanizeCron,
+  isValidTimeZone,
+  nextCronRuns,
+  zonedToUtc,
+} from "@/shared/lib/schedule";
 import type { ScheduleShape } from "@/shared/lib/types";
 
 import { quotedTitle, records, resultRecord, word } from "./conversationTools";
@@ -180,11 +188,37 @@ export function scheduleToolTitle(tool: string, args: Args | null): string | nul
   return tool === LIST_SCHEDULES_TOOL || namedSchedules(args).length ? verb : null;
 }
 
-/** The schedule a call created or changed; null for anything else. */
-export function parseMadeSchedule(result: string | undefined): { id: string; title: string } | null {
+/** A moment as the tools say it ("Monday 2027-01-04 08:00"), in the zone they name beside it. */
+function saidMoment(text: unknown, timezone: string): Date | null {
+  const match = typeof text === "string" ? /(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(text) : null;
+  if (!match || !isValidTimeZone(timezone)) return null;
+  const [year, month, day, hour, minute] = match.slice(1).map(Number);
+  return zonedToUtc(year, month, day, hour, minute, timezone);
+}
+
+export type MadeSchedule = {
+  id: string;
+  title: string;
+  /** An existing one was changed. */
+  changed: boolean;
+  paused: boolean;
+  /** When it ran next, as the call left it. */
+  nextRunAt: Date | null;
+};
+
+/** The schedule a call created or changed, as the call left it; null for anything else. */
+export function parseMadeSchedule(result: string | undefined): MadeSchedule | null {
   const record = resultRecord(result);
   const id = word(record, "id");
-  return (record?.status === "created" || record?.status === "updated") && id ? { id, title: word(record, "title") } : null;
+  if ((record?.status !== "created" && record?.status !== "updated") || !id) return null;
+  const runs = Array.isArray(record.next_runs) ? record.next_runs : [];
+  return {
+    id,
+    title: word(record, "title"),
+    changed: record.status === "updated",
+    paused: record.state === "paused",
+    nextRunAt: saidMoment(runs[0], word(record, "time_zone")),
+  };
 }
 
 /** What a delete did, and what it left alone and why; null for anything else. */

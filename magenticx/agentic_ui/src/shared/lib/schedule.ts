@@ -391,7 +391,7 @@ function tzParts(date: Date, timeZone: string) {
 }
 
 /** The UTC instant of a wall-clock time in `timeZone`. */
-function zonedToUtc(
+export function zonedToUtc(
   y: number,
   mo: number,
   d: number,

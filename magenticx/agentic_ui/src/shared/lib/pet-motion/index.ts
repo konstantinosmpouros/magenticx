@@ -18,7 +18,7 @@ export { PetRig } from "./rig";
 export { PetAwareness } from "./awareness";
 export { PetScheduler } from "./scheduler";
 export { trackPointer } from "./pointer";
-export { giggle, hoverLeave, lookAround, nodOff, perk, sendJump, wake } from "./acts";
+export { giggle, hoverLeave, lookAround, nodOff, perk, wake } from "./acts";
 export { PET_SEEDS } from "./scenes-objects";
 export { PET_SPARKS } from "./scenes-play";
 export { hoverLean } from "./math";

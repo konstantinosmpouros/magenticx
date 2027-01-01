@@ -13,11 +13,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/shared/ui/ai-elements/response", () => ({
   Response: ({ children }: { children?: unknown }) => <div>{String(children ?? "")}</div>,
 }));
-const api = vi.hoisted(() => ({ update: vi.fn(), run: vi.fn() }));
+const api = vi.hoisted(() => ({ update: vi.fn(), run: vi.fn(), list: vi.fn() }));
 vi.mock("@/shared/lib/api", async (original) => ({
   ...(await original<object>()),
   updateScheduledTask: api.update,
   runScheduledTask: api.run,
+  listScheduledTasks: api.list,
 }));
 
 import { ScheduleDialogs } from "@/features/automations/components/ScheduleDialogs";
@@ -170,17 +171,24 @@ describe("the step", () => {
 });
 
 describe("the card of a schedule it made", () => {
-  const timeline = foldTimeline(
-    [
-      { type: "TOOL_CALL_START", toolCallId: "s1", toolCallName: "create_schedule" },
-      { type: "TOOL_CALL_ARGS", toolCallId: "s1", delta: JSON.stringify(news) },
-      { type: "TOOL_CALL_RESULT", toolCallId: "s1", content: JSON.stringify({ status: "created", id: "t1", title: "News", when: "weekdays at 08:00" }) },
-      { type: "TEXT_MESSAGE_CONTENT", messageId: "m", delta: "It is set." },
-    ],
-    { status: "completed" },
-  );
+  // A call of its own per test: the card asks for the list once per call.
+  let calls = 0;
+  const ENDED = Date.parse("2027-01-02T08:00:00Z");
+  const told = { status: "created", id: "t1", title: "News", time_zone: HERE, state: "active", next_runs: ["Monday 2031-01-06 08:00"] };
+  const answerOf = (name: string, args: unknown, result: unknown) => {
+    const toolCallId = `call-${++calls}`;
+    return foldTimeline(
+      [
+        { type: "TOOL_CALL_START", toolCallId, toolCallName: name, timestamp: ENDED - 1_000 },
+        { type: "TOOL_CALL_ARGS", toolCallId, delta: JSON.stringify(args) },
+        { type: "TOOL_CALL_RESULT", toolCallId, content: JSON.stringify(result), timestamp: ENDED },
+        { type: "TEXT_MESSAGE_CONTENT", messageId: "m", delta: "It is set." },
+      ],
+      { status: "completed" },
+    );
+  };
   const Page = () => <p>schedule {useParams().id}</p>;
-  const show = (own: boolean) => {
+  const show = (own: boolean, timeline = answerOf("create_schedule", news, told)) => {
     const tasks = { tree: createTaskTree("c") } as unknown as BackgroundTasksContextValue;
     const answer = <AgentRunTimeline timeline={timeline} runId="m" isStreaming={false} expandedThinking={{}} onToggleThinking={() => {}} />;
     return render(
@@ -213,11 +221,83 @@ describe("the card of a schedule it made", () => {
     expect(screen.getByText("schedule t1")).toBeTruthy();
   });
 
-  it("says it was deleted, with nothing left to press", () => {
+  it("says what was made until the list knows it, and asks for the list once", async () => {
+    let arrive = (_: unknown[]) => {};
+    api.list.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+    hold();
+    const made = answerOf("create_schedule", news, told);
+    const first = show(true, made);
+    expect(screen.queryByText("Deleted")).toBeNull();
+    expect(screen.getByText("Every weekday at 08:00")).toBeTruthy();
+    expect(screen.getByText(/^Next run .*08:00/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Run now" })).toBeDisabled();
+    // Shown again meanwhile (another chat and back): the same read answers both.
+    first.unmount();
+    show(true, made);
+    expect(api.list).toHaveBeenCalledTimes(1);
+    await act(async () => arrive([scheduleTask({ title: "News now" })]));
+    expect(screen.getByText("News now")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Run now" })).toBeEnabled();
+    expect(api.list).toHaveBeenCalledTimes(1);
+  });
+
+  it("says it was deleted once a later read does not have it, with nothing left to press", async () => {
+    api.list.mockResolvedValue([]);
     hold();
     show(true);
-    expect(screen.getByText("Deleted")).toBeTruthy();
+    expect(await screen.findByText("Deleted")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Run now" })).toBeNull();
+    // Nor when it leaves the list afterwards is anything read again.
+    expect(api.list).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps what was made on the card when the list could not be read", async () => {
+    api.list.mockRejectedValue(new Error("503"));
+    hold();
+    show(true);
+    await act(async () => {});
+    expect(screen.queryByText("Deleted")).toBeNull();
+    expect(screen.getByText("Every weekday at 08:00")).toBeTruthy();
+    expect(api.list).toHaveBeenCalledTimes(1);
+  });
+
+  describe("after a change", () => {
+    const at = (hour: number, savedAt: number) =>
+      scheduleTask({ title: "News", scheduleSpec: { cron_expr: `0 ${hour} * * 1-5` }, timezone: HERE, updatedAt: new Date(savedAt) });
+    const change = { id: "t1", title: "News", when: { cron: "0 9 * * 1-5", timezone: HERE } };
+    const changed = () => answerOf("update_schedule", change, { ...told, status: "updated", next_runs: ["Monday 2031-01-06 09:00"] });
+
+    it("never shows the old times, and takes the new ones from the list", async () => {
+      let arrive = (_: unknown[]) => {};
+      api.list.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+      hold(at(8, ENDED - 60_000));
+      show(true, changed());
+      expect(screen.queryByText("Every weekday at 08:00")).toBeNull();
+      expect(screen.getByText("Every weekday at 09:00")).toBeTruthy();
+      expect(api.list).toHaveBeenCalledTimes(1);
+      await act(async () => arrive([at(9, ENDED - 100)]));
+      expect(screen.getByText("Every weekday at 09:00")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Run now" })).toBeEnabled();
+    });
+
+    it("takes the live frame's word without a read", () => {
+      hold(at(9, ENDED - 100));
+      show(true, changed());
+      expect(screen.getByText("Every weekday at 09:00")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Run now" })).toBeEnabled();
+      expect(api.list).not.toHaveBeenCalled();
+    });
+
+    it("says the times of a change that came after it", async () => {
+      const now = at(10, ENDED + 60_000);
+      api.list.mockResolvedValue([{ ...now }]);
+      hold(now);
+      show(true, changed());
+      expect(screen.getByText("Every weekday at 10:00")).toBeTruthy();
+      await act(async () => {});
+      expect(screen.getByText("Every weekday at 10:00")).toBeTruthy();
+      expect(api.list).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("only tells what was asked where the chat is shared", () => {

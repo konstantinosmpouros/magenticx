@@ -571,7 +571,10 @@ function foldWorkflowBuild(session: Session, event: RawEvent): void {
   if (!parsed.success) return;
   const data = parsed.data;
   const block = workflowBuildBlockForWrite(session, data.buildId, eventTimestamp(event));
-  block.stage = data.stage;
+  // Trying a step is part of the check, and the card stays there: only steps that
+  // are added or changed after it (a graph) make it a build again, not a log line.
+  const checks = data.test !== undefined || (block.stage === "checking" && !data.graph);
+  block.stage = data.stage === "building" && checks ? "checking" : data.stage;
   block.progress = data.progress;
   if (data.workflowId) block.workflowId = data.workflowId;
   if (data.existing) block.existing = true;

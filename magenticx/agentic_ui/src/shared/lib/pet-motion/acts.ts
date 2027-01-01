@@ -1,39 +1,12 @@
 /**
- * The pet's short acts: reactions to the user (the send jump, a giggle when
- * clicked, the wobble when the pointer leaves), dozing off and waking, and a
+ * The pet's short acts: reactions to the user (a giggle when clicked,
+ * the wobble when the pointer leaves), dozing off and waking, and a
  * calm look-around. Each is a timed pose with cues, built the same way as a
  * scene, so any pet the engine drives plays them.
  */
 import type { PetScene } from "@/shared/lib/types/petMotion";
 
 import { addPose, ease, jelly, keys, osc } from "./math";
-
-/** The send: a crouch, a big jump with a flip, a squashy landing, sparkles; then it thinks. */
-export const sendJump: PetScene = {
-  id: "send-jump",
-  label: "Send jump",
-  make: () => ({
-    ms: 1650,
-    pivot: 0.38,
-    body: keys([
-      [0, {}],
-      [170, { sx: 1.16, sy: 0.83 }, ease.out],
-      [300, { y: -26, sx: 0.84, sy: 1.18 }, ease.out3],
-      [470, { y: -38, sx: 0.98, sy: 1.02, r: 160 }, ease.out],
-      [640, { y: -36, sx: 1, sy: 1, r: 360 }, ease.lin],
-      [840, { y: 0, sx: 0.9, sy: 1.1, r: 360 }, ease.in],
-      [920, { y: 0, sx: 1.18, sy: 0.82, r: 360 }, ease.out],
-      [1650, { sx: 1, sy: 1, r: 360 }, ease.settle],
-    ]),
-    cues: [
-      { at: 0, face: "wide" },
-      { at: 280, face: "closed", gaze: [0, 0] },
-      { at: 640, face: "smile blush" },
-      { at: 900, fx: "sparkle" },
-      { at: 1450, fx: "base", face: "base", state: "thinking" },
-    ],
-  }),
-};
 
 /** A little hop of interest: something caught its eye. */
 export const perk: PetScene = {

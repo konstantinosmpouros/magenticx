@@ -74,6 +74,8 @@ type WorkspaceState = {
   conversationGroups: ConversationGroup[] | null;
   /** The user's schedules, the one list every screen shows; null until they are read. */
   scheduledTasks: ScheduledTask[] | null;
+  /** The newest read of that list that came in, by the order the reads began; 0 before the first (`scheduleList.ts`). */
+  schedulesRead: number;
   /** How far back Recent is loaded, in ms (0: all of it); null before a page has said (`recentRows.ts`). */
   convLoadedTo: number | null;
   convIsLoadingMore: boolean;
@@ -154,6 +156,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   conversationsLoading: false,
   conversationGroups: null,
   scheduledTasks: null,
+  schedulesRead: 0,
   convLoadedTo: null,
   convIsLoadingMore: false,
 
@@ -194,6 +197,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
       conversationsLoading: false,
       conversationGroups: null,
       scheduledTasks: null,
+      schedulesRead: 0,
       convLoadedTo: null,
       convIsLoadingMore: false,
       starterSuggestions: [],

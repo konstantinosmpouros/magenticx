@@ -317,15 +317,11 @@ export function ChatInputBar(props: ChatInputBarProps) {
   // Space afterwards never presses the now-Stop button.
   const submittedAtRef = React.useRef(0);
   const STOP_GRACE_MS = 800;
-  // A send from the new chat: the greeting holds on while its pet jumps
-  // (GreetingPet reads it through the greeting's AnimatePresence).
-  const [greetingSent, setGreetingSent] = React.useState(false);
   const submitDraft = () => {
     if (slash?.submitAction()) return;
     // A blocked agent keeps the draft: nothing is sent, the banner says why.
     if (sendBlockedReason) return;
     submittedAtRef.current = Date.now();
-    if (isMessagesEmpty) setGreetingSent(true);
     handleSendMessage();
   };
   // The greeting's headline and the composer's card: the pet plays with them.
@@ -826,7 +822,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                     greeting (the description is md+), so the pet stays down to
                     520px of height (an iPhone SE with its bars still fits); only
                     shorter windows (a phone held sideways) drop it. */}
-                <AnimatePresence custom={greetingSent && !rm} onExitComplete={() => setGreetingSent(false)}>
+                <AnimatePresence>
                   {isMessagesEmpty && (
                     <motion.div
                       key="greeting"
@@ -835,11 +831,8 @@ export function ChatInputBar(props: ChatInputBarProps) {
                       // Rides the card's top edge as the card grows upwards.
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1, transition: { duration: 0.3, delay: rm ? 0 : 0.2 } }}
-                      // After a send it waits for the pet's jump before fading.
-                      variants={{
-                        exit: (sent: boolean) => ({ opacity: 0, transition: { duration: 0.15, delay: sent ? 0.75 : 0 } }),
-                      }}
-                      exit="exit"
+                      // Gone at once: the first message and its waiting pet take this place.
+                      exit={{ opacity: 0, transition: { duration: rm ? 0 : 0.15 } }}
                     >
                       <GreetingPet
                         busy={isStreaming || Boolean(thinkingActive)}
