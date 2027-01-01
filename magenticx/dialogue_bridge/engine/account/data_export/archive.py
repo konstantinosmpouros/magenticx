@@ -68,6 +68,7 @@ moment it was created. All times are UTC.
 | `agents/` | Your custom agents: `agents.ndjson` plus each agent's files |
 | `skills/` | Your skills: `skills.ndjson`, custom skills' files, and `assignments.ndjson` |
 | `workflows/definitions/` | Your workflows, when the workflow service includes them |
+| `pages/pages.ndjson` | The live pages your agents made, one version per line: its title, the files it is made of and your uploads it uses, by name (the files themselves are not included) |
 | `manifest.json` | What this archive contains, written last |
 
 `.ndjson` files hold one JSON object per line. Skills you added from the

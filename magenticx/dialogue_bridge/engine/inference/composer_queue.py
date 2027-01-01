@@ -143,6 +143,12 @@ async def queue_if_busy(
             status_code=status.HTTP_409_CONFLICT,
             detail="Conversation already has an active inference run. A canvas edit can be sent once it finishes.",
         )
+    if message.pageAsk is not None:
+        # The same: the run may be changing that very page.
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Conversation already has an active inference run. A message about a page can be sent once it finishes.",
+        )
     items = queued_items_from_column(conversation.queued_messages)
     cap = settings.inference.queue_max_messages
     if len(items) >= cap:

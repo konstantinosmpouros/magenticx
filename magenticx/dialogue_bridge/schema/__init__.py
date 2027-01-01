@@ -3,7 +3,7 @@
 One module per concept/router — auth, catalog, conversations, messages,
 attachments, sharing, inference, voice, skills, memories, preferences,
 usage, search, scheduled_tasks, agent_tools, user_agents, workflows, internal_memory,
-internal_conversations, sources, documents —
+internal_conversations, sources, live_pages, documents —
 on the shared building blocks in ``base``. Re-exported so callers keep the
 stable ``from schema import ...`` import surface regardless of which module
 a DTO lives in.
@@ -187,6 +187,8 @@ from schema.documents.documents import (
     DocumentVersionsOut,
     DocumentVersionSummaryOut,
 )
+from schema.conversations.live_pages import PageLinkOut, PageManifest, PageManifestFile, PageManifestInput
+from schema.conversations.page_ask import PageAskIn, PageAskOut, PageElementIn, PageElementOut
 from schema.conversations.sources import (
     ConversationSource,
     ConversationSourcesOut,
@@ -525,6 +527,14 @@ __all__ = [
     "AttachmentOut",
     "REMOTE_IMAGE_URL_MAX",
     "RemoteImageSaveIn",
+    "PageAskIn",
+    "PageAskOut",
+    "PageElementIn",
+    "PageElementOut",
+    "PageLinkOut",
+    "PageManifest",
+    "PageManifestFile",
+    "PageManifestInput",
     "AppSessionResponse",
     "AppTokenRequest",
     "AuthResponse",

@@ -90,3 +90,14 @@ async def test_a_download_keeps_its_headers(client, seeded_user, seeded_agent, d
     assert response.status_code == 200
     assert response.headers["content-disposition"].startswith("attachment")
     assert "content-security-policy" not in response.headers  # a download is saved, never rendered
+
+
+def test_the_edge_leaves_a_live_page_its_own_policy_and_logs_no_token():
+    """The live page's headers are the bridge's; a second CSP at the edge would
+    stop the page from loading its files, and the address is a secret."""
+    nginx = (REPO_ROOT / "magenticx" / "agentic_ui" / "nginx.conf.template").read_text(encoding="utf-8")
+    block = nginx.split("location ^~ /api/v1/pages/live/ {", 1)[1].split("\n  }\n", 1)[0]
+    added = [line.split()[1] for line in block.splitlines() if line.strip().startswith("add_header")]
+    assert added == ["Strict-Transport-Security"] and "include " not in block
+    assert "access_log off;" in block and "error_log /dev/null crit;" in block
+    assert 'proxy_set_header Cookie "";' in block and "proxy_hide_header Set-Cookie;" in block

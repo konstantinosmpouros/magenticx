@@ -25,6 +25,7 @@ from engine.agents.catalog import get_agent_by_id, is_hidden_agent
 from engine.agents.command_agents import chain_command_name, check_build_start, route_turn
 from engine.conversations.sources import insert_conversation_sources
 from engine.conversations.file_branches import resolve_file_branch
+from engine.conversations.live_pages.ask import refuse_page_ask, settle_page_ask
 from engine.documents.canvas_edit import check_canvas_edit, refuse_without_conversation
 from engine.agents.commands import check_invocation
 from engine.conversations.conversations import (
@@ -145,6 +146,7 @@ async def start_inference_flow(
         # A canvas edit (plan 44 4.3) needs the conversation holding its
         # document; these modes create theirs. Refused before any row exists.
         refuse_without_conversation(payload.message)
+        refuse_page_ask(payload.message)
     # A new conversation's generated title, written once the start commits.
     schedule_title: Callable[[], None] | None = None
     # The turn's slash command as the catalog lists it (an agent command
@@ -391,6 +393,7 @@ async def _append_user_message_start(
     parent_id = newest_message_below(conversation.messages, payload.parentMessageId)
     if is_hidden_agent(agent) and _message_by_id(conversation.messages, parent_id).agent_id != agent.id:
         parent_id = payload.parentMessageId
+    message = await settle_page_ask(user_id, conversation.id, message, editing=False)
     created = await init_message(db, conversation, message, parent_message_id=parent_id)
     _touch_conversation_from_user_message(conversation, message)
     await db.flush()
@@ -439,6 +442,7 @@ async def _create_edit_branch_start(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Total attachment payload exceeds the {settings.attachments.max_total_bytes // (1024 * 1024)} MB limit.",
         )
+    message = await settle_page_ask(user_id, conversation.id, message, editing=True)
     created = await init_message(db, conversation, message, parent_message_id=target.parent_message_id)
     copy_uploads(db, created.id, kept)
     _touch_conversation_from_user_message(conversation, message)

@@ -22,6 +22,7 @@ from core.database import (
 )
 from core.settings import settings
 from schema import AttachmentIn, MessageIn
+from engine.conversations.live_pages.ask import refuse_page_ask, shared_page_ask
 from engine.conversations.workspace_names import WorkspaceNames
 from engine.inference.steering import interjections_by_answer
 
@@ -48,6 +49,7 @@ async def init_conv(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="A canvas edit is sent in the conversation that holds the document.",
         )
+    refuse_page_ask(first_message)
     # Pre-populate the conversation shell so we have ids for downstream inserts.
     conv = ConversationTable(
         user_id=user.id,
@@ -92,6 +94,7 @@ async def init_message(
         command=payload.command.model_dump() if payload.command else None,
         effort=payload.effort,
         canvas_edit=payload.canvasEdit.model_dump() if payload.canvasEdit else None,
+        page_ask=payload.pageAsk.model_dump() if payload.pageAsk else None,
     )
     db.add(msg)
     await db.flush()  # Assign msg.id for attachment inserts.
@@ -483,6 +486,8 @@ async def clone_branch_to_conversation(
             command=deepcopy(source_message.command),
             effort=source_message.effort,
             canvas_edit=deepcopy(source_message.canvas_edit),
+            # The fork's copy of the page keeps its version ids.
+            page_ask=deepcopy(source_message.page_ask),
             # A background-task notice row forks as a notice (plan 41).
             kind=source_message.kind,
             task_notice=deepcopy(source_message.task_notice),
@@ -579,6 +584,7 @@ def _message_to_share_snapshot(message: MessageTable) -> dict:
         "completedAt": message.streaming_completed_at.isoformat() if message.streaming_completed_at else None,
         # Just the name — the chip on a shared user message (plan 35).
         "command": deepcopy(message.command),
+        "pageAsk": shared_page_ask(message),
         # A background-task notice (plan 41): the public keys only, never the
         # notification's agent kwargs.
         "kind": message.kind,

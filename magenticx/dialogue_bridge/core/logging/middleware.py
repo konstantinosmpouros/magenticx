@@ -10,6 +10,7 @@ from core.logging.events import get_logger
 from core.logging.operations import elapsed_ms
 from core.logging.redaction import sanitize_for_logging, sanitize_request_id
 import core.security.internal_trust as internal_trust
+import core.security.live_pages as live_pages
 
 
 logger = get_logger("dialogue_bridge.request")
@@ -31,7 +32,7 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
             request_id=request_id,
             client_ip=client_ip,
             http_method=request.method,
-            http_path=request.url.path,
+            http_path=live_pages.loggable_path(request.url.path),
             user_id=path_params.get("user_id") or "anonymous",
             session_id="no-session",
             conversation_id=path_params.get("conversation_id"),

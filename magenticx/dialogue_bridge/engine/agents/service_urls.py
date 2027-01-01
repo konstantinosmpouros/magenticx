@@ -83,6 +83,13 @@ def build_conversation_documents_url(user_id: str, conversation_id: str) -> str:
     return f"{base}/users/{user_id}/conversations/{conversation_id}/documents"
 
 
+def build_conversation_pages_url(user_id: str, conversation_id: str) -> str:
+    """A conversation's live pages in the agents service: a version's manifest
+    and its files, by the version's id."""
+    base = AGENTS_SERVICE_URL.rstrip("/")
+    return f"{base}/users/{user_id}/conversations/{conversation_id}/pages"
+
+
 def build_conversation_office_preview_url(user_id: str, conversation_id: str) -> str:
     """POST endpoint that renders an Office attachment as a PDF in the sandbox
     box (plan 44, Phase 4.5); the conversation is the runner's audit key."""

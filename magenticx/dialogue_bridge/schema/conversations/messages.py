@@ -4,6 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from core.settings import settings
 from schema.conversations.attachments import AttachmentIn, AttachmentOut
 from schema.base import ContextPart, EffortLevel, Senders, UTCDateTime
+from schema.conversations.page_ask import PageAskIn, PageAskOut
 from schema.documents.canvas_edit import CanvasEditIn, CanvasEditOut
 from schema.agents.commands import CommandInvocation
 
@@ -124,6 +125,9 @@ class MessageOut(BaseModel):
     # 4.3), null on every other message. An unreadable stored value is null,
     # never a failed conversation load (``_canvas_edit_or_none``).
     canvasEdit: Optional[CanvasEditOut] = Field(None, validation_alias="canvas_edit")
+    # Which live page, and what of it, this user message is about (the page's
+    # ask bar); null on every other message, and when unreadable.
+    pageAsk: Optional[PageAskOut] = Field(None, validation_alias="page_ask")
     # A background-task notification row (plan 41): ``kind`` is
     # "task_notification" (sender stays "user" — it is the orchestrator's
     # input), rendered as a compact notice, never as the user's words. Both
@@ -161,6 +165,19 @@ class MessageOut(BaseModel):
         except ValidationError:
             return None
 
+    @field_validator("pageAsk", mode="before")
+    @classmethod
+    def _page_ask_or_none(cls, v):
+        # The same stance again.
+        if isinstance(v, PageAskOut):
+            return v
+        if not isinstance(v, dict) or not v:
+            return None
+        try:
+            return PageAskOut.model_validate(v)
+        except ValidationError:
+            return None
+
     @field_validator("rawEvents", mode="before")
     @classmethod
     def _coerce_raw_events(cls, v):
@@ -187,6 +204,10 @@ class MessageIn(BaseModel):
     # as the bubble shows it. Checked against the conversation's documents
     # before anything commits (engine/documents/canvas_edit.py).
     canvasEdit: Optional[CanvasEditIn] = None
+    # The ask bar of a live page: the version on screen and what was picked in
+    # it. User messages only; ``content`` is the user's words alone. Checked
+    # against the stored version (engine/conversations/live_pages/ask.py).
+    pageAsk: Optional[PageAskIn] = None
 
     # Optional metadata (your schema already supports on MessageTable)
     thinking: Optional[List[str]] = None
@@ -206,6 +227,10 @@ class MessageIn(BaseModel):
             raise ValueError("Only a user message can ask for a canvas edit.")
         if self.canvasEdit is not None and self.command is not None:
             raise ValueError("A canvas edit cannot also run a command.")
+        if self.pageAsk is not None and self.sender != "user":
+            raise ValueError("Only a user message can be about a live page.")
+        if self.pageAsk is not None and (self.canvasEdit is not None or self.command is not None):
+            raise ValueError("A message about a live page cannot also run a command or edit a document.")
         if self.sender == "ai" and not self.content and not self.attachments:
             return self
         if not self.content and not self.attachments and self.command is None:

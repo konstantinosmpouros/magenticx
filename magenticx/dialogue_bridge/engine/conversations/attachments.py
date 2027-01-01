@@ -105,6 +105,15 @@ async def _get_attachment_blob_row(
     return row
 
 
+async def read_blob_part(db: AsyncSession, blob_id: str, start: int, length: int) -> bytes:
+    """``length`` bytes of a blob from ``start``, cut by the database, so a
+    large file is never read whole. Empty past its end, or when it is gone."""
+    part = await db.scalar(
+        select(func.substring(BlobTable.data, start + 1, length)).where(BlobTable.id == blob_id)
+    )
+    return bytes(part) if part else b""
+
+
 #: MIME types a browser executes or renders as a document: never served inline.
 ACTIVE_CONTENT_MIMES = frozenset({
     "text/html",
@@ -192,18 +201,9 @@ async def stream_blob_response(
         try:
             while pos <= end:
                 length = min(chunk_size, end - pos + 1)
-                chunk_result = await db.execute(
-                    select(func.substring(BlobTable.data, pos + 1, length))
-                    .select_from(BlobTable)
-                    .where(BlobTable.id == blob_id)
-                )
-                chunk = chunk_result.scalar_one_or_none()
+                chunk = await read_blob_part(db, blob_id, pos, length)
                 if not chunk:
                     break
-                if isinstance(chunk, memoryview):
-                    chunk = chunk.tobytes()
-                else:
-                    chunk = bytes(chunk)
                 yield metrics.track(chunk)
                 pos += len(chunk)
             completed = True

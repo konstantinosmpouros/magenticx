@@ -7,9 +7,10 @@ Two layers, one Redis-counted engine (installed by
    across every endpoint (default 300/min). The identity is the authenticated
    user id taken from the *verified* session JWT, so the bucket cannot be
    forged onto someone else; requests with no valid session fall back to a
-   per-resolved-client-IP bucket. ``/health`` (container probe) and
+   per-resolved-client-IP bucket. ``/health`` (container probe),
    ``/v1/internal/*`` (trust-gated service traffic that legitimately bursts)
-   are exempt. This absorbs the old hand-rolled ``UserRateLimitMiddleware``
+   and ``/v1/pages/live/*`` (an open page loads up to 200 files, without a
+   session; it has a limit of its own) are exempt. This absorbs the old hand-rolled ``UserRateLimitMiddleware``
    with identical semantics.
 2. **Strict per-route limits** — ``rate_limit`` dependencies on the
    expensive/abusable paths: auth (brute-force guard, per-IP), inference and
@@ -29,6 +30,7 @@ from redis_fastapi import rate_limit
 from core.auth.session import access_token_from_request
 from core.auth.tokens import ACCESS_TYPE, TokenError, verify
 from core.security.internal_trust import resolve_client_ip
+from core.security.live_pages import LIVE_PREFIX, read_page_token
 from core.settings import settings
 
 
@@ -39,11 +41,11 @@ USER_BUDGET_RATE: tuple[int, int] = (
 )
 
 _EXEMPT_PATHS = frozenset({"/health"})
-_EXEMPT_PREFIXES = ("/v1/internal",)
+_EXEMPT_PREFIXES = ("/v1/internal", LIVE_PREFIX)
 
 
 def exempt_from_budget(request: Request) -> bool:
-    """Skip predicate for the global budget: probes + internal service routes."""
+    """Skip predicate for the global budget: probes, internal service routes, open live pages."""
     path = request.url.path
     return path in _EXEMPT_PATHS or path.startswith(_EXEMPT_PREFIXES)
 
@@ -74,6 +76,12 @@ async def verified_identity(request: Request) -> str:
 def ip_identity(request: Request) -> str:
     """Trusted-proxy-resolved client IP — the pre-auth identity (login paths)."""
     return resolve_client_ip(request) or "unknown"
+
+
+def live_page_identity(request: Request) -> str:
+    """The user a live page's token was made for; anything else counts against its IP."""
+    grant = read_page_token(request.path_params.get("token") or "")
+    return f"user:{grant.user_id}" if grant else f"ip:{ip_identity(request)}"
 
 
 def user_path_identity(request: Request) -> str:
@@ -549,3 +557,15 @@ notifications_read_rate_limit = _per_user("notifications_read", "notifications-r
 notifications_write_rate_limit = _per_user("notifications_write", "notifications-write")
 # A few requests for each chat that is opened or says something new on the screen.
 notifications_seen_rate_limit = _per_user("notifications_seen", "notifications-seen")
+
+# Live pages: opening one and its ZIP, per user after auth; the files an open
+# page loads have no session, so they key on the token. That one is silent: its
+# responses go to the page, which has no use for the headers.
+page_open_rate_limit = _per_user("page_open", "page-open")
+page_zip_rate_limit = _per_user("page_zip", "page-zip")
+page_live_rate_limit = rate_limit(
+    (settings.rate_limit.page_live_max_attempts, settings.rate_limit.page_live_window_seconds),
+    scope="page-live",
+    identifier=live_page_identity,
+    emit_headers=False,
+)

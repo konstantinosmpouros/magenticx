@@ -14,6 +14,7 @@ from schema import (
 )
 from core.auth.session import require_csrf_protection, AuthUser
 from core.security.rate_limit import message_post_rate_limit
+from engine.conversations.live_pages.ask import refuse_page_ask
 from engine.documents.canvas_edit import refuse_canvas_edit
 from engine.conversations.conversations import _preview, init_message
 from engine.conversations.messages import (
@@ -54,6 +55,7 @@ async def addMessageToConversation(
     set_context(user_id=user_id, conversation_id=conversation_id, message_id=None)
     # A canvas edit (plan 44 4.3) only means something with a run to act on it.
     refuse_canvas_edit(payload)
+    refuse_page_ask(payload)
     parent_message_id = payload.parentMessageId
 
     async with logged_db_operation(

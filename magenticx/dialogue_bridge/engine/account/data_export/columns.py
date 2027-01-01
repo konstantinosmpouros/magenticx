@@ -95,6 +95,8 @@ _MESSAGES = (
     MessageTable.tool_calls, MessageTable.compaction, MessageTable.recap, MessageTable.command, MessageTable.effort,
     # Plan 44 4.3: the canvas passage a user message asked the agent to change.
     MessageTable.canvas_edit,
+    # The live page a user message was about, and what they picked in it.
+    MessageTable.page_ask,
     MessageTable.is_error, MessageTable.error_message, MessageTable.scheduled_task_id,
     MessageTable.created_at,
     # Plan 41: cost, truncation and speed of the answer.

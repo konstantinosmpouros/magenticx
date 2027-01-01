@@ -47,6 +47,7 @@ from core.logging import (
     scrub_url_credentials,
 )
 from core.cache.integration import install_redis_sdk
+from core.security.live_pages import LivePageBoundary
 
 from router import (
     account_router,
@@ -76,6 +77,7 @@ from router import (
     export_router,
     favicons_router,
     remote_images_router,
+    live_pages_router,
     messages_router,
     attachments_router,
     shared_conv_router,
@@ -300,6 +302,8 @@ app.add_middleware(
 # the old UserRateLimitMiddleware occupied.
 install_redis_sdk(app)
 app.add_middleware(RequestLoggingMiddleware)
+# Outermost: whoever answers a live page's request, the response has its sandbox.
+app.add_middleware(LivePageBoundary)
 
 
 # Add pagination
@@ -457,6 +461,13 @@ app.include_router(
     attachments_router,
     prefix="/v1/attachments",
     tags=["Attachments"],
+)
+# An agent's live pages: open one, load its files (the one route here without a
+# session: core/security/live_pages.py), download it.
+app.include_router(
+    live_pages_router,
+    prefix="/v1/pages",
+    tags=["Live pages"],
 )
 app.include_router(
     shared_conv_router,

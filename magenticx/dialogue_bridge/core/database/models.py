@@ -746,6 +746,10 @@ class MessageTable(Base):
     # "instruction", "preset"} as schema.documents.canvas_edit.CanvasEditIn wrote it.
     # NULL on every other message. Retry re-reads it, so the same change is asked.
     canvas_edit = Column(JSON, nullable=True)
+    # Which live page a USER message is about, and where in it (migration 0109):
+    # as schema.conversations.page_ask.PageAskIn wrote it. NULL on every other
+    # message. Retry re-reads it, like canvas_edit.
+    page_ask = Column(_nullable_jsonb(), nullable=True)
     # A background-task notification row (plan 41, migration 0046). ``kind`` is
     # NULL on every ordinary message; ``task_notice`` is set only with it:
     # {"task_id", "name", "status", "duration_ms"} for the UI, plus

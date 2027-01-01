@@ -2085,6 +2085,14 @@ class RateLimitSettings(BaseSettings):
     notifications_seen_window_seconds: int = Field(60, validation_alias="NOTIFICATIONS_SEEN_RATE_LIMIT_WINDOW_SECONDS")
     thumbnail_max_attempts: int = Field(600, validation_alias="THUMBNAIL_RATE_LIMIT_MAX_ATTEMPTS")
     thumbnail_window_seconds: int = Field(60, validation_alias="THUMBNAIL_RATE_LIMIT_WINDOW_SECONDS")
+    # Live pages: opening one (its card's preview does too), the files an open
+    # page loads (up to 200 each time), and the ZIP, which reads every original.
+    page_open_max_attempts: int = Field(120, validation_alias="PAGE_OPEN_RATE_LIMIT_MAX_ATTEMPTS")
+    page_open_window_seconds: int = Field(60, validation_alias="PAGE_OPEN_RATE_LIMIT_WINDOW_SECONDS")
+    page_live_max_attempts: int = Field(1200, validation_alias="PAGE_LIVE_RATE_LIMIT_MAX_ATTEMPTS")
+    page_live_window_seconds: int = Field(60, validation_alias="PAGE_LIVE_RATE_LIMIT_WINDOW_SECONDS")
+    page_zip_max_attempts: int = Field(10, validation_alias="PAGE_ZIP_RATE_LIMIT_MAX_ATTEMPTS")
+    page_zip_window_seconds: int = Field(60, validation_alias="PAGE_ZIP_RATE_LIMIT_WINDOW_SECONDS")
 
 
 class AsyncTaskSettings(BaseSettings):

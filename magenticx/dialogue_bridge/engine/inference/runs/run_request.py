@@ -28,6 +28,7 @@ from engine.agents.trial_drafts import TrialAgent, TrialDraft, overlay_approvals
 # The module, not the name: it loads the run manager, which loads this module.
 import engine.conversations.nested as nested
 from engine.conversations.manage import may_manage_conversations
+from engine.conversations.live_pages.ask import page_ask_context
 from engine.documents.canvas_edit import canvas_edit_context
 from engine.inference.effort import effort_context
 from engine.inference.history import (
@@ -339,6 +340,9 @@ async def build_request_config(
             # user message carries one. Same shared block, so the
             # resume legs and a retry keep it.
             **canvas_edit_context(parent_user_message),
+            # A message from a live page's ask bar: the page and what was
+            # picked in it, in the same way.
+            **page_ask_context(parent_user_message),
             # An agent command's agent (plan 50 R10): the owner's
             # catalogue and the draft a follow-up continues.
             **agent_command,

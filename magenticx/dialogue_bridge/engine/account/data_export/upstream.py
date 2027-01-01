@@ -29,7 +29,7 @@ logger = get_logger(__name__)
 
 _AGENTS_BASE_URL = settings.upstream.agents_service_url.rstrip("/")
 #: Upstream archive paths the agents service may write — nothing else.
-_UPSTREAM_PREFIXES = ("agents/", "skills/", "workflows/definitions/")
+_UPSTREAM_PREFIXES = ("agents/", "skills/", "workflows/definitions/", "pages/")
 
 async def _all_conversation_sources(em: _Emitter, user_id: str) -> AsyncIterator[dict]:
     """Every conversation's citation sources (plan 42), one row per source.
@@ -92,7 +92,7 @@ async def _agents_and_skills(zs: ZipStream, em: _Emitter, user_id: str) -> Async
                         path = str(frame.get("path") or "")
                         check_archive_path(path)
                         if not path.startswith(_UPSTREAM_PREFIXES):
-                            raise ExportAborted("agents service wrote outside agents/ and skills/")
+                            raise ExportAborted("agents service wrote outside its own folders")
                         open_encoding = "base64" if frame.get("encoding") == "base64" else "utf-8"
                         started = True
                         yield await zs.open(path, compress=open_encoding == "utf-8")

@@ -11,9 +11,10 @@ disk — and the cost of an export does not grow with the size of the account.
   pages, and every query walks an index in order (no sort, no temp file).
 * **Attachment bytes** come in ``EXPORT_CHUNK_BYTES`` slices (``substring``),
   the same way attachment downloads already work.
-* **Custom agents, skills and workflow definitions** live in the agents
-  service; it streams its part as framed lines that are copied straight into
-  the archive (under ``agents/``, ``skills/`` and ``workflows/definitions/``).
+* **Custom agents, skills, workflow definitions and live pages** live in the
+  agents service; it streams its part as framed lines that are copied straight
+  into the archive (under ``agents/``, ``skills/``, ``workflows/definitions/``
+  and ``pages/``).
 * **Citation sources** (plan 42) — the web pages a conversation's search tools
   returned, which its answers cite as ``[src:ID]`` — live in the agents
   service too, but per conversation; the bridge asks for them conversation by
