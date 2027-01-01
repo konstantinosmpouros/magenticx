@@ -95,6 +95,15 @@ class StepOptions:
         """Every tool a ``tool`` step may call."""
         return [*tool_catalog()["tools"], *mcp_tool_listing(self._live_tools())]
 
+    def always_ask(self) -> dict[str, list[str]]:
+        """The connectors' tools left out of :meth:`tools`, by server: an agent step can use them, and asks.
+        Named, or the agent takes them for missing and says the service cannot do it."""
+        found: dict[str, list[str]] = {}
+        for tool in self._live_tools():
+            if is_guarded(tool):
+                found.setdefault(str(tool.metadata.get(META_SERVER) or ""), []).append(tool.name)
+        return found
+
     def read_only(self) -> frozenset[str]:
         """The connectors' tools that only read, as the platform reviewed or their server marks
         them. It decides which steps the approval lists and which tests ask first."""

@@ -86,5 +86,5 @@ Read the file with `read_file` (limit=1000). It has a complete list of operation
 | The same work for each item of a list, or all pages of a source | `/platform_skills/workflows/patterns/loop-items.md` |
 | Check again until something is ready or good enough | `/platform_skills/workflows/patterns/wait-until.md` |
 | Show it to me before it is sent | `/platform_skills/workflows/patterns/approve-send.md` |
-| A step that needs judgement and several tools | `/platform_skills/workflows/patterns/agent-step.md` |
+| A step that needs judgement and several tools, or a tool that always asks (sending mail) | `/platform_skills/workflows/patterns/agent-step.md` |
 | Start when another workflow ends | `/platform_skills/workflows/patterns/chain.md` |

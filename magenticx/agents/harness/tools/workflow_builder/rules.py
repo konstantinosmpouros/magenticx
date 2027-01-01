@@ -66,6 +66,15 @@ DATA_FLOW_GUIDE = (
     "paths without braces, e.g. {'path': 'nodes.fetch.output.status', 'op': 'eq', 'value': 200}."
 )
 
+#: With the tools a ``tool`` step cannot call because they always ask (``workflow_options``).
+ALWAYS_ASKS_GUIDE = (
+    "These work in a workflow too, but they ask the user every time, so a tool step cannot call them. Use an agent step: "
+    "its prompt names the tool and gives it everything, such as the address, the subject and the whole text. Each run waits "
+    "there until the user allows it (their phone tells them), so add no approval step, and say in the assumptions that "
+    "each run waits for their OK. If they want no waiting, offer a tool that only writes a draft, when one is listed. "
+    "Never say that the service cannot do it."
+)
+
 
 @lru_cache(maxsize=2)
 def _skill_text(path: Path) -> str:
@@ -80,4 +89,4 @@ def design_guide() -> str:
     return _skill_text(skills.root / _SKILL / "SKILL.md")
 
 
-__all__ = ["BUILD_RULES", "DATA_FLOW_GUIDE", "GOOD_WORKFLOW", "design_guide"]
+__all__ = ["ALWAYS_ASKS_GUIDE", "BUILD_RULES", "DATA_FLOW_GUIDE", "GOOD_WORKFLOW", "design_guide"]

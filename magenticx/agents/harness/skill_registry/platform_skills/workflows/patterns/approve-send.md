@@ -21,7 +21,7 @@ Only when they asked to see or approve it first: otherwise the step that sends c
 - Put long text in `payload`, not in `message`.
 - No `retry` on `send`.
 - A run waits for 24 hours and then fails, and the next times on the clock are skipped while it waits. For a workflow that runs often, tell the user.
-- Mail that always asks (not in `workflow_options`): an `agent` step sends it and pauses by itself. Leave out `ask`.
+- Mail that always asks (under `alwaysAsk` in `workflow_options`): an `agent` step sends it and pauses by itself. Leave out `ask`.
 
 ## A rejection that says what to change
 The comment goes back to the model, up to three times. `write` remembers its earlier versions, because `memory` is `continue` unless you change it.

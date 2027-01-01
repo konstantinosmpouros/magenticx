@@ -434,7 +434,7 @@ def _mcp(name, server, rule=None):
                            metadata={"mcp_server_id": server, **({"mcp_rule": rule} if rule else {})})
 
 
-async def test_the_options_are_the_owners_and_leave_guarded_tools_out(m, fake_store):
+async def test_the_options_are_the_owners_and_name_the_tools_that_always_ask_apart(m, fake_store):
     sessions = importlib.import_module("utils.mcp_sessions")
     guarded = _mcp("gmail__send", "gmail")
     guarded.metadata[sessions.META_RULE] = sessions.RULE_GUARDED
@@ -442,10 +442,17 @@ async def test_the_options_are_the_owners_and_leave_guarded_tools_out(m, fake_st
     assert [a["id"] for a in (await _call(tools, "workflow_options", what="agents"))["agents"]] == ["agent-1"]
     assert {x["spec"] for x in (await _call(tools, "workflow_options", what="models"))["models"]} == {
         "anthropic:claude-x", "openai:gpt-x"}
-    every = (await _call(tools, "workflow_options", what="tools"))["tools"]
-    assert "gh__create_issue" in {t["name"] for t in every} and "gmail__send" not in {t["name"] for t in every}
-    [found] = (await _call(tools, "workflow_options", what="tools", query="issue", server="gh"))["tools"]
-    assert found["server"] == "gh" and len(found["description"]) <= m.tool.MAX_LISTED_DESCRIPTION
+    listed = (await _call(tools, "workflow_options", what="tools"))["tools"]
+    assert "gh__create_issue" in {t["name"] for t in listed}
+    for query in ("", "issue", "nothing has this name"):  # whatever it looked for
+        asks = await _call(tools, "workflow_options", what="tools", query=query)
+        assert "gmail__send" not in {t["name"] for t in asks["tools"]}  # a tool step has nobody to ask
+        assert asks["alwaysAsk"] == {"tools": {"gmail": ["gmail__send"]}, "note": m.rules.ALWAYS_ASKS_GUIDE}
+    as_step = [{"op": "add_node", "kind": "tool", "config": {"tool": {"source": "mcp", "name": "gmail__send"}, "args": {}}}]
+    assert m.rules.ALWAYS_ASKS_GUIDE in (await _call(tools, "draft_patch", ops=as_step))["error"]
+    result = await _call(tools, "workflow_options", what="tools", query="issue", server="gh")
+    [found] = result["tools"]
+    assert "alwaysAsk" not in result and found["server"] == "gh" and len(found["description"]) <= m.tool.MAX_LISTED_DESCRIPTION
 
 
 async def test_the_agent_reads_what_a_step_returns_and_hears_of_a_path_that_skips_it(m, fake_store):
