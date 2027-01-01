@@ -1465,6 +1465,47 @@
       "title": "TokenUsageEvent",
       "type": "object"
     },
+    "ToolDraftEvent": {
+      "description": "A call as far as the model has written it, for the tools that show an event of\ntheir own instead of a tool card (``start_async_task``, ``render_chart``): without\nit, starting three sub-agents is a silence until all three are written.\n\n``text`` is the arguments' JSON **so far, whole** (not a delta; cut at\n``TOOL_DRAFT_MAX_CHARS``, so usually not valid JSON yet): each event\nreplaces the one before of the same ``tool_call_id``. ``done`` is on the last one:\nthe tool's own event follows, or the call will not come. Live only: the\nbridge relays it and never stores it.",
+      "properties": {
+        "toolCallId": {
+          "minLength": 1,
+          "title": "Toolcallid",
+          "type": "string"
+        },
+        "tool": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Tool",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 4000,
+          "title": "Text",
+          "type": "string"
+        },
+        "done": {
+          "anyOf": [
+            {
+              "const": true,
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Done"
+        }
+      },
+      "required": [
+        "toolCallId",
+        "tool",
+        "text"
+      ],
+      "title": "ToolDraftEvent",
+      "type": "object"
+    },
     "ToolOutputDeltaEvent": {
       "description": "A piece of a running tool call's output (today ``execute``'s), for the\nuser to watch it work. The model never reads it — it gets the call's one\nfinal result — and the bridge relays it live but never stores it, since\nthe ``TOOL_CALL_RESULT`` that follows replaces it. ``toolCallId`` matches the\ncard's ``TOOL_CALL_START`` (camelCase like the AG-UI events).",
       "properties": {

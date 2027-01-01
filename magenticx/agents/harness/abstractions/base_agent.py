@@ -529,6 +529,8 @@ class BaseAgent:
                         yield agui_event
                 for frame in self._pending_frames():
                     yield frame
+            for frame in self.agui_normalizer.finish():
+                yield frame
             # Calls that settled after the last chunk (the final answer's usage).
             for frame in self._pending_frames():
                 yield frame
@@ -547,6 +549,8 @@ class BaseAgent:
             )
             return
         except Exception as exc:
+            for frame in self.agui_normalizer.finish():
+                yield frame
             yield self._encode_run_error(exc)
 
 

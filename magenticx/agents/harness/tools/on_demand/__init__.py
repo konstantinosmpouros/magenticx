@@ -10,7 +10,6 @@ from harness.tools.on_demand.names import (
     LOAD_TOOLS_NAME,
     USE_TOOL_NAME,
     real_call,
-    streamed_name,
 )
 
-__all__ = ["DISCOVER_TOOLS_NAME", "LOAD_TOOLS_NAME", "USE_TOOL_NAME", "real_call", "streamed_name"]
+__all__ = ["DISCOVER_TOOLS_NAME", "LOAD_TOOLS_NAME", "USE_TOOL_NAME", "real_call"]

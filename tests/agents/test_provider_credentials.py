@@ -121,7 +121,7 @@ def test_every_model_is_built_per_request_on_its_own_key():
 
 
 @pytest.mark.parametrize("spec, keys, cls", [
-    ("anthropic:claude-sonnet-4-6", {"anthropic": "a"}, "ChatAnthropic"),
+    ("anthropic:claude-sonnet-4-6", {"anthropic": "a"}, "EagerToolsChatAnthropic"),
     ("google:gemini-3.5-flash", {"google": "g"}, "ChatGoogleGenerativeAI"),
     ("xai:grok-4.6", {"xai": "x"}, "ChatXAI"),
 ])

@@ -100,8 +100,9 @@ _TEXT_DELTA_TYPES = {"TEXT_MESSAGE_CHUNK", "TEXT_MESSAGE_CONTENT"}
 
 #: CUSTOM events relayed live but never stored: a running ``execute`` call's
 #: output pieces, which its ``TOOL_CALL_RESULT`` replaces (keeping them would
-#: store the output twice and bloat every replay).
-LIVE_ONLY_EVENTS = {"TOOL_OUTPUT_DELTA"}
+#: store the output twice and bloat every replay), and a sub-agent's start or a
+#: chart while the model writes it, which its own event replaces.
+LIVE_ONLY_EVENTS = {"TOOL_OUTPUT_DELTA", "TOOL_DRAFT"}
 
 #: Card events that name the report their agent writes (plan 06): the run
 #: captures that document at finalize as if it had been presented.

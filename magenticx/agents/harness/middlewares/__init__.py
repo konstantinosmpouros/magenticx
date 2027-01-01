@@ -32,9 +32,11 @@ from harness.middlewares.tool_error import ToolErrorMiddleware
 from harness.middlewares.tool_images import ToolImagesMiddleware
 from harness.middlewares.tool_metrics import ToolMetricsMiddleware
 from harness.middlewares.usage_metrics import UsageMetricsMiddleware
+from harness.middlewares.whole_calls import CUT_CALLS_KEY, WholeCallsMiddleware
 
 __all__ = [
     "COMPACTION_KEY",
+    "CUT_CALLS_KEY",
     "EVENT_KEY",
     "INTERJECTION_DATA_KEY",
     "INTERJECTION_SOURCE",
@@ -54,6 +56,7 @@ __all__ = [
     "ToolImagesMiddleware",
     "ToolMetricsMiddleware",
     "UsageMetricsMiddleware",
+    "WholeCallsMiddleware",
     "build_steering_middleware",
     "build_summarization_middleware",
     "exclude_stock_summarization",

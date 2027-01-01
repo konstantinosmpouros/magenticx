@@ -61,6 +61,7 @@ from deep_agents.workflow_builder.system_prompts import WORKFLOW_BUILDER_INSTRUC
 from deep_agents.workflow_builder.tools import builder_session, builder_tools
 from harness.abstractions import DeepAgent
 from harness.middlewares.build_budget import BuildBudgetMiddleware
+from harness.middlewares.whole_calls import is_cut_call
 from harness.models.errors import ProviderKeyMissing
 from harness.models.slots import ModelSlot
 from harness.models.spec import provider_of
@@ -76,11 +77,14 @@ def open_gate(session: WorkflowBuildSession) -> dict[str, Any]:
     It asks **unless the user already allowed that workflow in this conversation** (an earlier
     approval, kept in memory by ``session.is_granted``). The workflow comes from the call's
     ``workflow_id`` and nothing else; ``workflow_open`` still refuses a name that is not the
-    workflow's, and a malformed call is asked about (fail closed).
+    workflow's, and a malformed call is asked about (fail closed). A call that arrived cut is
+    not: it never runs (``harness.middlewares.whole_calls``).
     """
 
     def needs_approval(request: Any) -> bool:
         try:
+            if is_cut_call(getattr(request, "state", None), request.tool_call.get("id")):
+                return False
             return not session.is_granted((request.tool_call.get("args") or {}).get("workflow_id"))
         except Exception:  # anything unexpected asks the user
             return True

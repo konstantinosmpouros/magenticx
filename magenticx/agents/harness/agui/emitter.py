@@ -44,6 +44,8 @@ from harness.agui.events import (
     TASK_MESSAGE_EVENT_TYPE,
     TASK_SETTLED_INLINE_EVENT_TYPE,
     TOKEN_USAGE_EVENT_TYPE,
+    TOOL_DRAFT_EVENT_TYPE,
+    TOOL_DRAFT_MAX_CHARS,
     TOOL_OUTPUT_DELTA_EVENT_TYPE,
     TOOL_USAGE_EVENT_TYPE,
     USER_INTERJECTION_EVENT_TYPE,
@@ -59,6 +61,7 @@ from harness.agui.events import (
     TaskMessageEvent,
     TaskSettledInlineEvent,
     TokenUsageEvent,
+    ToolDraftEvent,
     ToolOutputDeltaEvent,
     ToolUsageEvent,
     UserInterjectionEvent,
@@ -290,6 +293,13 @@ class AGUIEmitter:
         """A piece of a running call's output (live only; the result replaces it)."""
         payload = ToolOutputDeltaEvent(tool_call_id=tool_call_id, stream=stream, text=text)
         return self.custom(TOOL_OUTPUT_DELTA_EVENT_TYPE, payload, namespace, by_alias=True)
+
+    def tool_draft(self, *, tool_call_id: str, tool: str, text: str, done: bool = False, namespace: str | None = None) -> Event:
+        """A call of a tool without a card, as far as it is written (live only; its own event follows)."""
+        payload = ToolDraftEvent(
+            tool_call_id=tool_call_id, tool=tool, text=text[:TOOL_DRAFT_MAX_CHARS], done=True if done else None,
+        )
+        return self.custom(TOOL_DRAFT_EVENT_TYPE, payload, namespace, by_alias=True, exclude_none=True)
 
     def sources(self, *, tool_call_id: str, sources: Sequence[Any], namespace: str | None = None) -> Event:
         """The citable pages one tool call returned (plan 42). ``sources`` are

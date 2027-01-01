@@ -50,4 +50,57 @@ def streamed_name(text: str) -> str | None:
     return found.group(1) if found else None
 
 
-__all__ = ["DISCOVER_TOOLS_NAME", "LOAD_TOOLS_NAME", "USE_TOOL_NAME", "real_call", "streamed_name"]
+#: What stands between the envelope's opening and the inner arguments, when they are an object.
+_ARGUMENTS_FOLLOW = re.compile(r'\s*,\s*"arguments"\s*:\s*(?=\{)')
+
+
+class StreamedEnvelope:
+    """Reads a ``use_tool`` call while the model writes it: the inner tool's name, and its
+    arguments as their own JSON text, fragment by fragment.
+
+    Only the order every model writes, the name first and the arguments as an
+    object. Anything else yields nothing, and the call is shown whole once it settles.
+    """
+
+    def __init__(self) -> None:
+        self.name: str | None = None
+        self._head = ""  # the envelope's text until the arguments begin
+        self._inside = False  # the arguments have begun
+        self._done = False  # and ended: what is left closes the envelope
+        self._depth = 0
+        self._in_string = False
+        self._escaped = False
+
+    def feed(self, fragment: str) -> str:
+        """The part of ``fragment`` that belongs to the inner arguments."""
+        if not self._inside:
+            self._head += fragment
+            self.name = self.name or streamed_name(self._head)
+            opening = _STREAMED_NAME.match(self._head)
+            start = _ARGUMENTS_FOLLOW.match(self._head, opening.end()) if opening else None
+            if start is None:
+                return ""
+            self._inside, fragment, self._head = True, self._head[start.end():], ""
+        return "" if self._done else fragment[:self._end(fragment)]
+
+    def _end(self, text: str) -> int:
+        """How much of ``text`` is before the brace that closes the arguments, that brace included."""
+        for at, char in enumerate(text):
+            if self._escaped:
+                self._escaped = False
+            elif self._in_string:
+                self._escaped = char == "\\"
+                self._in_string = char != '"'
+            elif char == '"':
+                self._in_string = True
+            elif char in "{[":
+                self._depth += 1
+            elif char in "}]":
+                self._depth -= 1
+                if self._depth == 0:
+                    self._done = True
+                    return at + 1
+        return len(text)
+
+
+__all__ = ["DISCOVER_TOOLS_NAME", "LOAD_TOOLS_NAME", "USE_TOOL_NAME", "StreamedEnvelope", "real_call"]

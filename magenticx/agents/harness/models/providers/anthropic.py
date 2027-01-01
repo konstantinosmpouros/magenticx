@@ -16,18 +16,27 @@ cites them (``web_search_result_location``: ``url``, ``title``,
 ``cited_text``): Deep Research's search when the user has no web search MCP
 server (plan 06).
 
+**Tool input as it is written.** The API holds each argument of a tool back
+until it is complete, so a long file would be a silence and then a burst.
+:class:`EagerToolsChatAnthropic` asks for it as the model writes it
+(``eager_input_streaming``), for every tool of ours and on every call alike:
+the tool list is the beginning of the cached prompt, so the field must never
+come and go. The API then no longer checks the JSON, which may end cut:
+``harness.middlewares.whole_calls`` refuses such a call.
+
 A key scoped to more than one workspace must name one: the user's
 ``workspace_id`` option (``X-Provider-Options``) is sent as the
 ``anthropic-workspace-id`` header on the list call and on every chat call.
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from langchain_anthropic import ChatAnthropic
 from langchain_anthropic.data._profiles import _PROFILES as ANTHROPIC_PROFILES
 from langchain_core.language_models import BaseChatModel
+from langchain_core.runnables import Runnable
 from pydantic import SecretStr
 
 from core.settings import EFFORT_LEVELS, EffortLevel
@@ -60,6 +69,28 @@ def _workspace_headers(options: Mapping[str, str] | None) -> dict[str, str]:
 def _supported(node: Any) -> bool:
     """Whether a ``ModelInfo`` capability node says ``supported: true``."""
     return isinstance(node, Mapping) and node.get("supported") is True
+
+
+def _eager(tool: Mapping[str, Any]) -> dict[str, Any]:
+    """``tool`` with its input streamed as it is written. Only a tool of ours: a server
+    tool (``web_search_…``) has a ``type`` of its own and does not take the field."""
+    if tool.get("type", "custom") != "custom":
+        return dict(tool)
+    return {"eager_input_streaming": True, **tool}
+
+
+class EagerToolsChatAnthropic(ChatAnthropic):
+    """``ChatAnthropic`` whose tools stream their input live (see the module doc).
+
+    Here, where the tools reach the provider, so no agent, sub-agent, MCP tool or
+    ready-made dict can be forgotten.
+    """
+
+    def bind_tools(self, tools: Sequence[Any], **kwargs: Any) -> Runnable:
+        bound = super().bind_tools(tools, **kwargs)
+        if "ls_structured_output_format" in kwargs:  # an answer's schema, not a tool anyone watches
+            return bound
+        return bound.bind(tools=[_eager(tool) for tool in bound.kwargs["tools"]])
 
 
 def model_layer(item: Mapping[str, Any]) -> dict[str, Any]:
@@ -101,7 +132,7 @@ class AnthropicProvider(ProviderAdapter):
         return {"type": "web_search_20250305", "name": "web_search", "max_uses": 1}
 
     def build(self, model: str, api_key: SecretStr | None, facts: ModelFacts | None, **kwargs: Any) -> BaseChatModel:
-        return ChatAnthropic(model=model, api_key=api_key, **self.common_kwargs(facts), **kwargs)
+        return EagerToolsChatAnthropic(model=model, api_key=api_key, **self.common_kwargs(facts), **kwargs)
 
     def build_with_options(
         self, model: str, api_key: SecretStr | None, facts: ModelFacts | None,

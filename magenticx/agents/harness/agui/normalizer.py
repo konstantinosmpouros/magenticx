@@ -3,7 +3,9 @@
 A deep agent streams ``["messages", "updates", "custom"]``:
 
 * ``messages`` - token chunks: the reply text, the reasoning summary, and the
-  tool calls' arguments as the model writes them (``tool_call_chunks``).
+  tool calls' arguments as the model writes them (``tool_call_chunks``): on
+  the call's card, or as TOOL_DRAFT (live only) for a sub-agent's start and a
+  chart, which have no card.
 * ``updates``  - settled node outputs: tool calls and results, the plan,
   interrupts, token usage, pulled task notifications, and the user's messages
   read mid-run (steering).
@@ -30,7 +32,7 @@ from pydantic import ValidationError
 from core.logging import get_logger
 from harness.agui.cards import card_value, is_card_tool, read_card_event
 from harness.agui.emitter import AGUIEmitter, Event, encode
-from harness.agui.events import PAGE_STARTED_EVENT_TYPE
+from harness.agui.events import PAGE_STARTED_EVENT_TYPE, TOOL_DRAFT_MAX_CHARS
 from harness.agui.previews import image_previews
 from harness.async_tasks.mail import mail_data_of
 from harness.async_tasks.notification import report_of
@@ -49,14 +51,15 @@ from harness.middlewares.steering import INTERJECTION_DATA_KEY, INTERJECTION_SOU
 from harness.middlewares.summarization import COMPACTION_KEY
 from harness.middlewares.tool_metrics import TOOL_METRICS_KEY
 from harness.middlewares.usage_metrics import METRICS_KEY as USAGE_METRICS_KEY
+from harness.middlewares.whole_calls import cut_calls_of
 from harness.tools.builtins import LOOK_BACK_TOOL_NAME
 from harness.tools.charts import normalize_chart_payload
 from harness.tools.on_demand.names import (
     DISCOVER_TOOLS_NAME,
     LOAD_TOOLS_NAME,
     USE_TOOL_NAME,
+    StreamedEnvelope,
     real_call,
-    streamed_name,
 )
 
 logger = get_logger(__name__)
@@ -65,6 +68,7 @@ _MODES = {"messages", "updates", "custom"}
 
 START_ASYNC_TASK_TOOL_NAME = "start_async_task"
 MESSAGE_AGENT_TOOL_NAME = "message_agent"
+RENDER_CHART_TOOL_NAME = "render_chart"
 
 # ``Launched async subagent. task_id: <id>`` (deepagents 0.7.34), and the result
 # of a message that put a finished sub-agent back to work (``async_tasks.talk``).
@@ -85,6 +89,11 @@ _SETTLED_INLINE_STATUS = {"success": "success", "error": "error", "timeout": "er
 # log for a big write_file, while this still reads as live typing.
 _ARGS_FLUSH_SECONDS = 0.08
 _ARGS_FLUSH_CHARS = 2048
+
+# Tools with an event of their own that take a while to write: their calls are
+# shown as they are written (TOOL_DRAFT), each time whole, so less often.
+_DRAFT_TOOLS = frozenset({START_ASYNC_TASK_TOOL_NAME, RENDER_CHART_TOOL_NAME})
+_DRAFT_FLUSH_SECONDS = 0.15
 
 # The graph node of the agent's own model call (langchain ``create_agent``).
 # Only its chunks open tool cards: a model called inside a tool streams on
@@ -269,17 +278,30 @@ class _StreamedCall:
 
     The card opens (TOOL_CALL_START) once the call's id and name are known;
     fragments are held in ``pending`` and sent on coalesced. ``text`` is every
-    fragment so far, checked against the settled arguments at the end.
+    fragment so far, checked against the settled arguments at the end. For a call
+    written inside ``use_tool``, both are the inner tool's own arguments.
     """
 
     id: str | None = None
     name: str | None = None
     started: bool = False  # TOOL_CALL_START sent
+    ended: bool = False  # TOOL_CALL_END sent: the next call began and this one's text was complete
     skipped: bool = False  # never a streamed card: a special tool, or a call already shown
-    wrapped: bool = False  # written inside ``use_tool``: its arguments go out whole, at the settle
+    drafted: bool = False  # shown as TOOL_DRAFT instead of a card
+    envelope: StreamedEnvelope | None = None  # written inside ``use_tool``
     text: str = ""
     pending: str = ""
     flushed_at: float = 0.0
+
+
+@dataclass
+class _Draft:
+    """A call shown as TOOL_DRAFT, until its tool's own event or the news that none will come."""
+
+    tool: str
+    text: str = ""
+    sent: str | None = None  # the text of the last event; None before the first
+    sent_at: float = 0.0
 
 
 @dataclass
@@ -316,6 +338,9 @@ class AGUIStreamNormalizer:
                           a finished sub-agent back to work
     ====================  ===================================================
 
+    A sub-agent's start and a chart are also shown while they are written
+    (TOOL_DRAFT, live only), since nothing else would say that they are coming.
+
     An interrupt is sent as HITL_INTERRUPT alone. A task notification pulled
     into the run becomes TASK_SETTLED_INLINE, never user text.
     """
@@ -337,6 +362,8 @@ class AGUIStreamNormalizer:
         self._started_tools: set[str] = set()
         self._ended_tools: set[str] = set()  # TOOL_CALL_END sent: the arguments are complete
         self._streamed: dict[Any, _StreamedCall] = {}  # the current model call's streaming calls, by index
+        self._drafts: dict[str, _Draft] = {}  # calls shown as TOOL_DRAFT, their last event not yet sent
+        self._cut: frozenset[str] = frozenset()  # the settling reply's calls that arrived cut and will not run
         self._finished_tools: set[str] = set()
         self._silent_tools: set[str] = set()  # their ToolMessage is never a tool card
 
@@ -345,7 +372,7 @@ class AGUIStreamNormalizer:
             "write_todos": self._plan_call,
             "present_artifact": self._present_artifact_call,
             "ask_user": self._ask_user_call,
-            "render_chart": self._render_chart_call,
+            RENDER_CHART_TOOL_NAME: self._render_chart_call,
             START_ASYNC_TASK_TOOL_NAME: self._async_task_call,
         }
 
@@ -372,6 +399,12 @@ class AGUIStreamNormalizer:
         else:
             events = []
         return [encode(event) for event in events]
+
+    def finish(self) -> list[bytes]:
+        """The stream is over: the last event of every draft whose call never came."""
+        out: list[Event] = []
+        self._close_drafts(out)
+        return [encode(event) for event in out]
 
     def seed_pending_tasks(self, messages: Any) -> None:
         """Before a /resume stream: re-learn the task calls still awaiting a result.
@@ -472,6 +505,7 @@ class AGUIStreamNormalizer:
         meta = dict(metadata or {})
 
         if "__interrupt__" in payload:  # the interrupt alone
+            self._close_drafts(out)  # an approval may take hours: nothing is being written meanwhile
             raw = payload["__interrupt__"]
             interrupt = raw[0] if isinstance(raw, (tuple, list)) and raw else raw
             value = None if interrupt is None else {
@@ -503,6 +537,7 @@ class AGUIStreamNormalizer:
         calls can be new.
         """
         reemitted = isinstance(node, str) and "." in node
+        self._cut = cut_calls_of(msg)
         if not reemitted:
             self._settle_thoughts(out, msg)
             text = message_text(msg)
@@ -590,7 +625,8 @@ class AGUIStreamNormalizer:
         Fragments are keyed by the chunk ``index`` (one per parallel call; a
         provider that gives none is one call). A provider that sends the whole
         call in one chunk opens the card here and its arguments go out at the
-        settle. Special tools keep their own event and get no card.
+        settle. Special tools keep their own event and get no card; two of them
+        are drafted meanwhile (``_DRAFT_TOOLS``).
         """
         for chunk in getattr(msg, "tool_call_chunks", None) or []:
             if not isinstance(chunk, dict):
@@ -598,6 +634,8 @@ class AGUIStreamNormalizer:
             key = chunk.get("index")
             if key is None:  # no index: a new id is a new call, a bare fragment the last one's
                 key = f"id:{chunk['id']}" if chunk.get("id") else next(reversed(self._streamed), None)
+            if key not in self._streamed:
+                self._end_written_calls(out)
             call = self._streamed.setdefault(key, _StreamedCall())
             if call.skipped:
                 continue
@@ -608,15 +646,26 @@ class AGUIStreamNormalizer:
             fragment = chunk.get("args")
             if isinstance(fragment, Mapping):  # a provider that hands over parsed args
                 fragment = json.dumps(fragment, ensure_ascii=False)
-            if isinstance(fragment, str) and fragment:
-                call.text += fragment
-                call.pending += fragment
-            if call.name == USE_TOOL_NAME:  # the envelope: the card is the tool's inside it
-                call.wrapped = True
-                call.name = streamed_name(call.text) or call.name
+            fragment = fragment if isinstance(fragment, str) else ""
+            if call.name == USE_TOOL_NAME and call.envelope is None:
+                # What came before the name was known is the envelope's too.
+                call.envelope, fragment = StreamedEnvelope(), call.text + fragment
+                call.text = call.pending = ""
+            if call.envelope is not None:  # the card is the tool's inside it, with its own arguments
+                fragment = call.envelope.feed(fragment)
+                call.name = call.envelope.name or call.name
+            call.text += fragment
+            call.pending += fragment
+            if call.drafted:
+                self._draft(out, call)
+                continue
             if not call.started:
                 if call.id is None or call.name in (None, USE_TOOL_NAME):
                     continue  # the fragments wait in ``pending`` until the card can open
+                if call.name in _DRAFT_TOOLS and call.id not in self._started_tools:
+                    call.drafted = True
+                    self._draft(out, call)
+                    continue
                 if call.name in self._special_tools or is_card_tool(call.name) or call.id in self._started_tools:
                     call.skipped = True
                     continue
@@ -629,10 +678,48 @@ class AGUIStreamNormalizer:
                     self._open_page_card(out, call.name, _parsed(path.group(1)) if path else None)
                 self._open_streamed_card(out, call)
             now = time.monotonic()
-            if call.wrapped:
-                call.pending = ""
-            elif call.pending and (len(call.pending) >= _ARGS_FLUSH_CHARS or now - call.flushed_at >= _ARGS_FLUSH_SECONDS):
+            if call.pending and (len(call.pending) >= _ARGS_FLUSH_CHARS or now - call.flushed_at >= _ARGS_FLUSH_SECONDS):
                 self._flush_streamed_args(out, call, now)
+
+    def _end_written_calls(self, out: list[Event]) -> None:
+        """The next call begins: the ones before it are written, so they wait for nobody.
+
+        What is held of each goes out, and its TOOL_CALL_END when its text is a
+        whole JSON object (nothing can follow it). Text that is not yet whole, as
+        from a provider that interleaves its calls, stays open. The settled
+        arguments still win: a call whose settled ones differ is restarted then.
+        """
+        now = time.monotonic()
+        for call in self._streamed.values():
+            if call.drafted:
+                self._draft(out, call, at_once=True)
+            elif call.started and not call.ended:
+                self._flush_streamed_args(out, call, now)
+                if isinstance(_parsed(call.text), dict):
+                    self._add(out, self.emitter.tool_call_end(tool_call_id=call.id))
+                    self._ended_tools.add(call.id)
+                    call.ended = True
+
+    # ------------------------------------------------------ drafts (TOOL_DRAFT)
+    def _draft(self, out: list[Event], call: _StreamedCall, *, at_once: bool = False) -> None:
+        """Show a drafted call as far as it is written, at most once per ``_DRAFT_FLUSH_SECONDS``."""
+        draft = self._drafts.setdefault(call.id, _Draft(call.name))
+        draft.text = call.text[:TOOL_DRAFT_MAX_CHARS]
+        now = time.monotonic()
+        due = at_once or draft.sent is None or now - draft.sent_at >= _DRAFT_FLUSH_SECONDS
+        if due and draft.text != draft.sent:
+            self._add(out, self.emitter.tool_draft(tool_call_id=call.id, tool=draft.tool, text=draft.text))
+            draft.sent, draft.sent_at = draft.text, now
+
+    def _close_draft(self, out: list[Event], call_id: str) -> None:
+        """The draft's last event (``done``): the tool's own event is next, or none will come."""
+        draft = self._drafts.pop(call_id, None)
+        if draft is not None:
+            self._add(out, self.emitter.tool_draft(tool_call_id=call_id, tool=draft.tool, text=draft.text, done=True))
+
+    def _close_drafts(self, out: list[Event]) -> None:
+        for call_id in list(self._drafts):
+            self._close_draft(out, call_id)
 
     def _end_text(self, out: list[Event]) -> None:
         """A call begins: the reasoning part and any reply text before it end."""
@@ -678,16 +765,23 @@ class AGUIStreamNormalizer:
         streamed for a call without arguments, or a provider that repaired
         them), the settled ones win: nothing streamed gets them as one delta,
         anything else is restarted (a repeated START resets the card's
-        arguments in the UI) with them whole. A streamed card whose call never
+        arguments in the UI) with them whole, also when its END is out already
+        (``_end_written_calls``). A streamed card whose call never
         settled is closed as failed.
         """
         settled = {str(tc["id"]): tc for tc in tool_calls(msg)}
         for call in self._streamed.values():
+            if call.drafted:
+                if call.id in settled:
+                    self._draft(out, call, at_once=True)
+                else:
+                    self._close_draft(out, call.id)
             if not call.started:
                 continue
             final = settled.get(call.id)
             if final is None:
-                self._add(out, self.emitter.tool_call_end(tool_call_id=call.id))
+                if not call.ended:
+                    self._add(out, self.emitter.tool_call_end(tool_call_id=call.id))
                 self._add(out, self.emitter.tool_call_result(
                     tool_call_id=call.id, thread_id=self.thread_id, output=_UNREADABLE_CALL, error=True,
                 ))
@@ -698,11 +792,13 @@ class AGUIStreamNormalizer:
                 continue
             self._flush_streamed_args(out, call, time.monotonic())
             args = final["args"] if isinstance(final["args"], dict) else {}
-            if call.wrapped or not call.text.strip():
+            if not call.text.strip():
                 self._add(out, self.emitter.tool_call_args(tool_call_id=call.id, args=args))
             elif _parsed(call.text) != args:
                 self._add(out, self.emitter.tool_call_start(tool_call_id=call.id, name=call.name))
                 self._add(out, self.emitter.tool_call_args(tool_call_id=call.id, args=args))
+            elif call.ended:
+                continue
             self._add(out, self.emitter.tool_call_end(tool_call_id=call.id))
             self._ended_tools.add(call.id)
         self._streamed = {}
@@ -715,7 +811,12 @@ class AGUIStreamNormalizer:
             self._agent_messages[call.id] = str((call.args or {}).get("message") or "")
         special = self._special_tools.get(call.name)
         if special is not None:
-            special(out, call)
+            # Half a plan, file card or chart is never shown; a sub-agent's start
+            # goes on to its result, which says that it failed.
+            if call.id in self._cut and call.name != START_ASYNC_TASK_TOOL_NAME:
+                self._close_draft(out, call.id)
+            else:
+                special(out, call)
             self._silent_tools.add(call.id)
         elif is_card_tool(call.name):
             self._silent_tools.add(call.id)  # its card speaks for it
@@ -757,6 +858,7 @@ class AGUIStreamNormalizer:
     def _render_chart_call(self, out: list[Event], call: _Call) -> None:
         """A chart the agent drew, normalized here (bounded, coerced, only the
         plotted fields): a renderable chart or nothing."""
+        self._close_draft(out, call.id)
         if call.args is None:
             return
         payload = normalize_chart_payload(call.args)
@@ -886,6 +988,7 @@ class AGUIStreamNormalizer:
 
     def _on_async_task_result(self, out: list[Event], msg: Any, call_id: str) -> None:
         """TASK_LAUNCHED once per run; a launch without a task id is an errored tool card."""
+        self._close_draft(out, call_id)
         call = self._async_calls.pop(call_id, None) or self._async_call({})
         self._silent_tools.discard(call_id)
         if call_id in self._run.launched:

@@ -114,7 +114,7 @@ def context_window(model: Any) -> Optional[int]:
     return _dated_base_window(name) if name else None
 
 
-def _ai_messages(response: Any) -> list[AIMessage]:
+def ai_messages(response: Any) -> list[AIMessage]:
     """The AIMessage(s) a model call produced, whatever wrapper it came in."""
     if isinstance(response, AIMessage):
         return [response]
@@ -172,7 +172,7 @@ class UsageMetricsMiddleware(AgentMiddleware):
             model = getattr(request, "model", None)
             window = context_window(model)
             name = model_name(model)
-            for message in _ai_messages(response):
+            for message in ai_messages(response):
                 usage = message.usage_metadata or {}
                 prompt = usage.get("input_tokens")
                 metrics: dict[str, Any] = {"model": name, "latency_ms": latency_ms, "context_window": window}

@@ -28,6 +28,10 @@ TASK_MESSAGE_EVENT_TYPE = "TASK_MESSAGE"
 USER_INTERJECTION_EVENT_TYPE = "USER_INTERJECTION"
 #: A piece of a running ``execute`` call's output — live only, never stored.
 TOOL_OUTPUT_DELTA_EVENT_TYPE = "TOOL_OUTPUT_DELTA"
+#: A call the model is writing of a tool that has an event of its own — live only, never stored.
+TOOL_DRAFT_EVENT_TYPE = "TOOL_DRAFT"
+#: How much of such a call's arguments is shown while they are written.
+TOOL_DRAFT_MAX_CHARS = 4000
 #: Card events (plan 50 §3.8): what an agent command's agent shows as one live
 #: card in its answer, written by its tools (``harness.agui.cards``). Stored and
 #: replayed like every other CUSTOM event.
@@ -150,6 +154,26 @@ class ToolOutputDeltaEvent(BaseModel):
     tool_call_id: str = Field(alias="toolCallId")
     stream: Literal["stdout", "stderr"]
     text: str
+
+
+class ToolDraftEvent(BaseModel):
+    """A call as far as the model has written it, for the tools that show an event of
+    their own instead of a tool card (``start_async_task``, ``render_chart``): without
+    it, starting three sub-agents is a silence until all three are written.
+
+    ``text`` is the arguments' JSON **so far, whole** (not a delta; cut at
+    ``TOOL_DRAFT_MAX_CHARS``, so usually not valid JSON yet): each event
+    replaces the one before of the same ``tool_call_id``. ``done`` is on the last one:
+    the tool's own event follows, or the call will not come. Live only: the
+    bridge relays it and never stores it.
+    """
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    tool_call_id: str = Field(alias="toolCallId", min_length=1)
+    tool: str = Field(min_length=1, max_length=64)
+    text: str = Field(max_length=TOOL_DRAFT_MAX_CHARS)
+    done: Optional[Literal[True]] = None
 
 
 # ------------------------------------------------------------------

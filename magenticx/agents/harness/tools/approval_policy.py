@@ -85,6 +85,7 @@ from typing_extensions import NotRequired
 
 from core.logging import get_logger
 from harness.async_tasks.events import create_redis_client
+from harness.middlewares.whole_calls import cut_calls_of, is_cut_call
 from harness.tools.builtins import (
     BUILTIN_BY_NAME,
     DEPRECATED_GATE_KEYS,
@@ -313,7 +314,9 @@ class ApprovalPolicy:
         name = str(request.tool_call.get("name") or "")
         state = request.state if isinstance(request.state, Mapping) else {}
         snapshot = self.snapshot_of(state)
-        if name == MESSAGE_AGENT_TOOL_NAME and not _restarts_work(request.tool_call.get("args"), state):
+        if is_cut_call(state, request.tool_call.get("id")):
+            ask, why = False, "cut"  # it will not run: nobody is asked about half a call
+        elif name == MESSAGE_AGENT_TOOL_NAME and not _restarts_work(request.tool_call.get("args"), state):
             ask, why = False, "agent_message"
         else:
             ask, why = self.decide(name, snapshot)
@@ -486,7 +489,7 @@ class ApprovalModeMiddleware(AgentMiddleware):
             for message in getattr(response, "result", None) or []
             if isinstance(message, AIMessage)
             for call in message.tool_calls
-            if call["name"] in self._policy.readers and self._policy.decide(call["name"], snapshot)[0]
+            if call["id"] not in cut_calls_of(message) and call["name"] in self._policy.readers and self._policy.decide(call["name"], snapshot)[0]
         ]
         found = await asyncio.gather(*(self._policy.readers[call["name"]](call["args"]) for call in calls))
         return {str(call["id"]): item for call, item in zip(calls, found) if item}

@@ -3,7 +3,7 @@
 Part of :class:`harness.abstractions.deep_agent.agent.DeepAgent`. A concrete agent
 chooses its stack (``default_middleware``); this module then guarantees, for
 the main agent and every background task's node alike, what no stack may lack:
-tool errors that degrade to results, measured tool and model calls, waited-out
+tool errors that degrade to results, calls that arrived cut refused, measured tool and model calls, waited-out
 rate limits, live ``execute`` output, cited sources, bounded tool images, the
 user's reasoning effort — and the 0.6.x planning + filesystem base deepagents
 0.7 no longer adds by itself.
@@ -27,6 +27,7 @@ from harness.middlewares import (
     ToolImagesMiddleware,
     ToolMetricsMiddleware,
     UsageMetricsMiddleware,
+    WholeCallsMiddleware,
     build_summarization_middleware,
 )
 from harness.middlewares.context_breakdown import PromptLayout
@@ -95,6 +96,21 @@ class MiddlewareStackMixin:
         items = list(stack or [])
         if not any(isinstance(m, ToolErrorMiddleware) for m in items):
             items.insert(0, ToolErrorMiddleware())
+        return items
+
+
+    @staticmethod
+    def _ensure_whole_calls_middleware(stack: Sequence[Any]) -> list[Any]:
+        """Return ``stack`` with ``WholeCallsMiddleware`` guaranteed (never duplicated),
+        so a call whose arguments were cut never runs with what arrived of them.
+
+        Placed directly after ``ToolErrorMiddleware``: outside everything that
+        counts, asks or acts on a call, inside what measures it as an error.
+        """
+        items = list(stack)
+        if not any(isinstance(m, WholeCallsMiddleware) for m in items):
+            index = next((i for i, m in enumerate(items) if isinstance(m, ToolErrorMiddleware)), -1)
+            items.insert(index + 1, WholeCallsMiddleware())
         return items
 
 
@@ -193,10 +209,10 @@ class MiddlewareStackMixin:
     @classmethod
     def _ensure_platform_middleware(cls, stack: Sequence[Any] | None) -> list[Any]:
         """Every guarantee a deep agent's or sub-agent's stack gets, in order:
-        tool errors degrade to results, tool calls are measured, rate limits
-        are waited out, an ``execute`` call's output streams live, model calls
+        tool errors degrade to results, a call that arrived cut is refused,
+        tool calls are measured, rate limits are waited out, an ``execute`` call's output streams live, model calls
         are measured."""
-        stack = cls._ensure_tool_error_middleware(stack)
+        stack = cls._ensure_whole_calls_middleware(cls._ensure_tool_error_middleware(stack))
         stack = cls._ensure_tool_metrics_middleware(stack)
         stack = cls._ensure_rate_limit_middleware(stack)
         stack = cls._ensure_execute_stream_middleware(stack)

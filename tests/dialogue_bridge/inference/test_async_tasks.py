@@ -997,11 +997,12 @@ async def test_the_export_lists_tasks_and_the_notice_columns(session_factory, se
     assert {"kind", "task_notice"} <= set(messages[0])
 
 
-async def test_a_tasks_captured_log_drops_live_tool_output():
-    """A background task's live command output is relayed by its drill-down
-    socket but never kept in the task's stored log; its result is."""
+async def test_a_tasks_captured_log_drops_live_only_events():
+    """A background task's live command output and calls being written are relayed by its
+    drill-down socket but never kept in the task's stored log; the result is."""
     for event in (
         {"type": "CUSTOM", "name": "TOOL_OUTPUT_DELTA", "value": {"toolCallId": "x", "stream": "stdout", "text": "a\n"}},
+        {"type": "CUSTOM", "name": "TOOL_DRAFT", "value": {"toolCallId": "y", "tool": "start_async_task", "text": "{"}},
         {"type": "TOOL_CALL_RESULT", "toolCallId": "x", "content": "a\n"},
     ):
         await task_streams._client.xadd(task_events_key("task-live"), {"data": json.dumps(event)})

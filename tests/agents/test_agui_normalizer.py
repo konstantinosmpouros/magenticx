@@ -808,6 +808,155 @@ def test_a_streamed_call_ends_the_reply_text_before_it(agents_service, clock):
     ]
 
 
+def test_a_written_call_does_not_wait_for_the_ones_after_it(agents_service, clock):
+    """Three calls in turn, inside one coalescing window: each goes out whole, END included, when the next begins."""
+    norm = _norm(agents_service)
+    calls = [(0, "a", "one"), (1, "b", "two"), (2, "c", "three")]
+    frames = {}
+    for index, call_id, text in calls:
+        begin = norm.handle_chunk(_chunk((index, call_id, "write_file", "")))
+        norm.handle_chunk(_chunk((index, None, None, '{"content": ')))
+        norm.handle_chunk(_chunk((index, None, None, f'"{text}"' + "}")))
+        frames[call_id] = begin
+    assert _types(frames["a"]) == ["TOOL_CALL_START"]
+    for before, call_id in (("a", "b"), ("b", "c")):
+        assert _types(frames[call_id]) == ["TOOL_CALL_ARGS", "TOOL_CALL_END", "TOOL_CALL_START"]
+        assert [p["toolCallId"] for p in _payloads(frames[call_id])] == [before, before, call_id]
+    settled = norm.handle_chunk(_settle(*({"id": i, "name": "write_file", "args": {"content": t}} for _n, i, t in calls)))
+    assert [(p["type"], p["toolCallId"]) for p in _payloads(settled)] == [("TOOL_CALL_ARGS", "c"), ("TOOL_CALL_END", "c")]
+
+
+def test_interleaved_calls_stay_open_until_they_are_whole(agents_service, clock):
+    norm = _norm(agents_service)
+    frames = norm.handle_chunk(_chunk((0, "a", "search", '{"q": "ca')))
+    frames += norm.handle_chunk(_chunk((1, "b", "search", '{"q": "do')))
+    frames += norm.handle_chunk(_chunk((0, None, None, 'ts"}')))
+    frames += norm.handle_chunk(_chunk((2, "c", "search", '{"q": "x"}')))  # a is whole now, b is not
+    assert [p["toolCallId"] for p in _payloads(frames) if p["type"] == "TOOL_CALL_END"] == ["a"]
+    frames += norm.handle_chunk(_chunk((1, None, None, 'gs"}')))
+    frames += norm.handle_chunk(_settle(
+        *({"id": i, "name": "search", "args": {"q": q}} for i, q in (("a", "cats"), ("b", "dogs"), ("c", "x")))))
+    assert sorted(p["toolCallId"] for p in _payloads(frames) if p["type"] == "TOOL_CALL_END") == ["a", "b", "c"]
+    assert [json.loads(_args_text(frames, i))["q"] for i in "abc"] == ["cats", "dogs", "x"]
+
+
+def test_settled_args_win_over_a_call_that_ended_early(agents_service, clock):
+    norm = _norm(agents_service)
+    norm.handle_chunk(_chunk((0, "a", "search", '{"q": "x"}')))
+    norm.handle_chunk(_chunk((1, "b", "search", "")))
+    frames = norm.handle_chunk(_settle({"id": "a", "name": "search", "args": {"q": "y"}}))
+    mine = [p for p in _payloads(frames) if p["toolCallId"] == "a"]
+    assert [p["type"] for p in mine] == ["TOOL_CALL_START", "TOOL_CALL_ARGS", "TOOL_CALL_END"]
+    assert json.loads(mine[1]["delta"]) == {"q": "y"}
+
+
+@pytest.mark.parametrize("step", [1, 7, 1000])
+def test_a_call_inside_use_tool_streams_its_own_arguments(agents_service, clock, step):
+    args = {"body": 'a "quoted" } brace \\', "list": [{"x": 1}], "n": None}
+    text = json.dumps({"name": "gmail__send", "arguments": args})
+    norm = _norm(agents_service)
+    frames = norm.handle_chunk(_chunk((0, "u", "use_tool", "")))
+    for at in range(0, len(text), step):
+        clock.now += 0.1
+        frames += norm.handle_chunk(_chunk((0, None, None, text[at:at + step])))
+    assert step == 1000 or len(_args_text(frames, "u")) > 20  # before the settle
+    frames += norm.handle_chunk(_settle({"id": "u", "name": "gmail__send", "args": args}))
+    assert [t for t in _types(frames) if t != "TOOL_CALL_ARGS"] == ["TOOL_CALL_START", "TOOL_CALL_END"]
+    assert json.loads(_args_text(frames, "u")) == args
+    assert _decode(frames[0])["toolCallName"] == "gmail__send"
+
+
+def test_use_tool_arguments_written_as_a_string_go_out_whole(agents_service, clock):
+    norm = _norm(agents_service)
+    frames = norm.handle_chunk(_chunk((0, "u", "use_tool", '{"name": "gmail__send", "arguments": "{\\"to\\": 1}"}')))
+    frames += norm.handle_chunk(_settle({"id": "u", "name": "gmail__send", "args": {"to": 1}}))
+    assert _types(frames) == ["TOOL_CALL_START", "TOOL_CALL_ARGS", "TOOL_CALL_END"]
+    assert json.loads(_args_text(frames, "u")) == {"to": 1}
+
+
+# ----------------------------------------------------------------------------
+# calls shown while they are written, without a card (TOOL_DRAFT)
+# ----------------------------------------------------------------------------
+def _drafts(frames, call_id=None):
+    return [p["value"] for p in _payloads(frames)
+            if p.get("name") == "TOOL_DRAFT" and call_id in (None, p["value"]["toolCallId"])]
+
+
+def _started(call_id, error=False):
+    text = "no such agent" if error else f"Launched async subagent. task_id: task-{call_id}"
+    return ("messages", ToolMessage(content=text, tool_call_id=call_id, name="start_async_task",
+                                    status="error" if error else "success"))
+
+
+def test_a_sub_agents_start_is_shown_while_it_is_written(agents_service, clock):
+    norm = _norm(agents_service)
+    frames = norm.handle_chunk(_chunk((0, "s1", "start_async_task", "")))
+    assert _drafts(frames) == [{"toolCallId": "s1", "tool": "start_async_task", "text": ""}]
+    assert norm.handle_chunk(_chunk((0, None, None, '{"description": '))) == []  # inside the window
+    clock.now += 0.2
+    frames = norm.handle_chunk(_chunk((0, None, None, '"Find')))
+    assert _drafts(frames)[0]["text"] == '{"description": "Find'  # whole, not a delta
+    frames = norm.handle_chunk(_chunk((1, "s2", "start_async_task", "{")))  # the next one begins
+    assert [(d["toolCallId"], d["text"]) for d in _drafts(frames)] == [("s2", "{")]
+    settled = norm.handle_chunk(_settle(*({"id": i, "name": "start_async_task", "args": {"description": "Find"}} for i in ("s1", "s2"))))
+    assert not any(d.get("done") for d in _drafts(settled))
+    for call_id in ("s2", "s1"):
+        frames = norm.handle_chunk(_started(call_id))
+        assert _names(frames) == ["TOOL_DRAFT", "TASK_LAUNCHED"]
+        assert _drafts(frames)[0]["toolCallId"] == call_id and _drafts(frames)[0]["done"] is True
+    assert norm.finish() == []
+
+
+def test_a_draft_is_bounded_and_then_silent(agents_service, clock):
+    norm = _norm(agents_service)
+    frames = []
+    for _ in range(60):
+        clock.now += 1
+        frames += norm.handle_chunk(_chunk((0, "s1" if not frames else None, "start_async_task" if not frames else None, "x" * 100)))
+    assert len(_drafts(frames)) == 40 and len(_drafts(frames)[-1]["text"]) == 4000
+
+
+def test_a_chart_is_drafted_until_it_is_drawn(agents_service, clock):
+    norm = _norm(agents_service)
+    args = {"type": "bar", "title": "T", "x_key": "m", "series": [{"key": "v"}], "data": [{"m": "a", "v": 1}]}
+    frames = norm.handle_chunk(_chunk((0, "c1", "use_tool", json.dumps({"name": "render_chart", "arguments": args}))))
+    assert json.loads(_drafts(frames)[0]["text"]) == args
+    frames = norm.handle_chunk(_settle({"id": "c1", "name": "render_chart", "args": args}))
+    assert _names(frames) == ["TOOL_DRAFT", "RENDER_CHART"] and _drafts(frames)[0]["done"] is True
+
+
+def test_a_draft_ends_when_its_call_will_not_come(agents_service, clock):
+    def begin():
+        norm = _norm(agents_service)
+        norm.handle_chunk(_chunk((0, "s1", "start_async_task", '{"description": "x"}')))
+        return norm
+
+    call = {"id": "s1", "name": "start_async_task", "args": {"description": "x"}}
+    assert [d.get("done") for d in _drafts(begin().handle_chunk(_settle()))] == [True]  # never settled
+    norm = begin()
+    norm.handle_chunk(_settle(call))
+    frames = norm.handle_chunk(_started("s1", error=True))  # refused
+    assert _names(frames) == ["TOOL_DRAFT", "TOOL_CALL_START", "TOOL_CALL_ARGS", "TOOL_CALL_END", "TOOL_CALL_RESULT"]
+    norm = begin()
+    norm.handle_chunk(_settle(call))
+    frames = norm.handle_chunk(("updates", {"__interrupt__": [_FakeInterrupt("i1", {})]}))  # an approval is asked
+    assert _names(frames) == ["TOOL_DRAFT", "HITL_INTERRUPT"] and norm.finish() == []
+    assert [d["done"] for d in _drafts(begin().finish())] == [True]  # the run ended
+
+
+def test_a_cut_chart_or_plan_is_not_shown(agents_service, clock):
+    norm = _norm(agents_service)
+    chart = {"type": "bar", "title": "T", "x_key": "m", "series": [{"key": "v"}], "data": [{"m": "a", "v": 1}]}
+    norm.handle_chunk(_chunk((0, "c1", "render_chart", json.dumps(chart)[:-3])))
+    reply = AIMessage(content="", tool_calls=[
+        {"id": "p1", "name": "write_todos", "args": {"todos": [{"content": "a", "status": "pending"}]}},
+        {"id": "c1", "name": "render_chart", "args": chart},
+    ], response_metadata={"mx_cut_calls": ["p1", "c1"]})
+    frames = norm.handle_chunk(("updates", {"model": {"messages": [reply]}}))
+    assert _names(frames) == ["TOOL_DRAFT"] and _drafts(frames)[0]["done"] is True
+    assert norm.handle_chunk(("messages", ToolMessage(content="Not run", tool_call_id="c1", status="error"))) == []
+
+
 # ----------------------------------------------------------------------------
 # custom mode: a running execute call's output (TOOL_OUTPUT_DELTA)
 # ----------------------------------------------------------------------------

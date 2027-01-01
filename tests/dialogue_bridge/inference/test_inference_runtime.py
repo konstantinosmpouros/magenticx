@@ -915,11 +915,15 @@ def test_non_string_content_is_untouched():
     assert _truncate(event) is event
 
 
-def test_live_tool_output_is_relayed_but_never_stored():
-    """TOOL_OUTPUT_DELTA (a running command's output) goes out live; the stored
-    log keeps only the result that replaces it — top level or wrapped."""
+@pytest.mark.parametrize("name, value", [
+    ("TOOL_OUTPUT_DELTA", {"toolCallId": "x", "stream": "stdout", "text": "a\n"}),
+    ("TOOL_DRAFT", {"toolCallId": "x", "tool": "start_async_task", "text": "a\n"}),
+])
+def test_live_only_events_are_relayed_but_never_stored(name, value):
+    """A running command's output and a call being written go out live; the stored
+    log keeps only what replaces them — top level or wrapped."""
     runtime = InferenceRunRuntime()
-    delta = {"type": "CUSTOM", "name": "TOOL_OUTPUT_DELTA", "value": {"toolCallId": "x", "stream": "stdout", "text": "a\n"}}
+    delta = {"type": "CUSTOM", "name": name, "value": value}
     relayed = runtime.apply_event(dict(delta))
     wrapped = runtime.apply_event({"type": "CUSTOM", "name": "SUBAGENT_EVENT", "value": {"task_id": "t1", "event": dict(delta)}})
     runtime.apply_event({"type": "TOOL_CALL_RESULT", "toolCallId": "x", "content": "a\n"})
