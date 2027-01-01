@@ -20,5 +20,5 @@
 
 - `write` comes after a condition, so `context` names `read`. `previous` would give it only the yes or no.
 - **To read from a connected service**, `read` is a `tool` step and the list is somewhere in `nodes.read.output.result`: test it to see where.
-- **To send the note**, add the steps of `approve-send.md` between `write` and `done`. If the user said to send it without asking, add only a `tool` step, and say so in `assumptions`.
+- **To send the note**, add a `tool` step between `write` and `done`, and say in `assumptions` that it is sent by itself. If they asked to see it first, add the steps of `approve-send.md` instead.
 - **"Since last time"** instead of "the last day": see Memory and Dates in `data.md`.

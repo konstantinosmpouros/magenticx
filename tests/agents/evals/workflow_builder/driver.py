@@ -20,10 +20,12 @@ route builds it (``router/inference.py``):
    :data:`MAX_LEGS` legs.
 
 There is no bridge: :class:`EvalBridge` answers for it. Nothing is published and
-no step is run, so an eval sends and changes nothing.
+no step is run, so an eval sends and changes nothing: the user of an eval declines
+every test.
 
 The transcript keeps tool **names** and counts (from the final state's
-messages), the questions and scripted answers, the card's outcome and the
+messages), which files of the ``workflows`` skill it opened, the tokens its model
+reported, the questions and scripted answers, the card's outcome and the
 final draft read back from the store. No prompt, model text or tool result is
 kept or logged.
 """
@@ -43,14 +45,14 @@ from langgraph.types import Command
 
 from core.logging import get_logger
 from evals.workflow_builder.cases import EvalCase, OwnerFixture, answer_for
-from evals.workflow_builder.grader import Transcript
+from evals.workflow_builder.grader import Transcript, Usage
 from harness.agui.cards import CARD_EVENT_KEY
 from harness.agui.events import WORKFLOW_BUILD_EVENT_TYPE, WORKFLOW_DRAFT_EVENT_TYPE
 from harness.commands import AgentFacts, apply_command, resolve_invocation
 from harness.models.credentials import ProviderCredentials, credentials_bound
 from harness.tools.ask_user import is_ask_user_interrupt, resume_value
 from harness.tools.conversations.client import ConversationCallError
-from harness.tools.workflow_builder.names import FINISH_TOOL_NAME
+from harness.tools.workflow_builder.names import FINISH_TOOL_NAME, TEST_TOOL_NAME
 from harness.tools.workflow_builder.options import OwnerCatalog
 from harness.tools.workflow_builder.session import WorkflowBuilds
 from harness.workflows.store import WorkflowStore
@@ -77,16 +79,25 @@ class FakeMcpTool:
     metadata: dict[str, Any] = field(default_factory=dict)
 
 
+#: The user's words when a test is declined, and the result the agent reads then
+#: (LangChain's own text for a declined call).
+_NO_TEST = "No test now, go on without it."
+_DECLINED = f"User rejected the tool call for `{TEST_TOOL_NAME}` with reason: {_NO_TEST}"
+#: Where the skill that teaches workflows is, for the agent.
+_SKILL_ROOT = "/platform_skills/workflows/"
+
+
 class EvalBridge:
     """The bridge's part of a build, as far as an eval needs it."""
 
     async def post(self, action: str, _body: Mapping[str, Any], **_options: Any) -> dict[str, Any]:
-        """Every workflow passes its check and is taken as live; no step can be tested."""
+        """Every workflow passes its check and is taken as live; every test is declined, also
+        one that would not have asked: the agent reads the same either way."""
         if action == "workflow-check":
             return {"issues": [], "needs": []}
         if action == "workflow-publish":
             return {"live": True, "liveVersionNo": 1, "nextRuns": [], "needs": []}
-        raise ConversationCallError("Steps cannot be tested here. Go on without.", status=409)
+        raise ConversationCallError(_DECLINED, status=409)
 
 
 def _approval_reply(pending: Any) -> Any:
@@ -95,7 +106,7 @@ def _approval_reply(pending: Any) -> Any:
     if not requests:
         return None
     return {"decisions": [
-        {"type": "approve"} if request["name"] == FINISH_TOOL_NAME else {"type": "reject", "message": "Do not test it."}
+        {"type": "approve"} if request["name"] == FINISH_TOOL_NAME else {"type": "reject", "message": _NO_TEST}
         for request in requests
     ]}
 
@@ -149,6 +160,25 @@ def _tool_calls(messages: list[Any]) -> tuple[list[str], int]:
             seen.add(call_id)
             sequence.append(str(call.get("name")))
     return sequence, len(seen)
+
+
+def _skill_files(messages: list[Any]) -> list[str]:
+    """The files of the workflows skill the agent opened, in order, each once."""
+    paths = [str(value) for message in messages if isinstance(message, AIMessage) for call in message.tool_calls or []
+             if call["name"] == "read_file" for value in call["args"].values()]
+    return list(dict.fromkeys(path.split(_SKILL_ROOT, 1)[1] for path in paths if _SKILL_ROOT in path))
+
+
+def _usage(messages: list[Any]) -> Usage | None:
+    """The tokens of the agent's model calls, or None when the model reports none. ``cached`` are part of ``input``."""
+    reported = [message.usage_metadata for message in messages if isinstance(message, AIMessage) and message.usage_metadata]
+    if not reported:
+        return None
+    return Usage(
+        input=sum(usage.get("input_tokens") or 0 for usage in reported),
+        output=sum(usage.get("output_tokens") or 0 for usage in reported),
+        cached=sum((usage.get("input_token_details") or {}).get("cache_read") or 0 for usage in reported),
+    )
 
 
 def _interrupt_value(chunk: Any) -> Any:
@@ -218,7 +248,9 @@ async def _build_once(case: EvalCase, env: EvalEnv, transcript: Transcript, run_
         stream_input = Command(resume=resume)
 
     state = await graph.aget_state(agent.run_config)
-    sequence, total = _tool_calls(list((state.values or {}).get("messages") or []))
+    messages = list((state.values or {}).get("messages") or [])
+    sequence, total = _tool_calls(messages)
+    transcript.skill_files, transcript.usage = _skill_files(messages), _usage(messages)
     transcript.tool_sequence = sequence
     transcript.tool_calls = dict(Counter(sequence))
     transcript.tool_call_total = total

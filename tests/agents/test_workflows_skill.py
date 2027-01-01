@@ -7,8 +7,8 @@ Pinned here:
 * each example also runs on the real engine, every way it can go (only what
   leaves the process is faked), and ends with the result its text promises:
   validation cannot see a step that reads one which never ran;
-* each warning of an example is one the text explains (a message sent with no
-  Approval step before it), never another;
+* no example has an issue a build in the chat would be told of, and only the
+  pattern for it has an Approval step;
 * the limits, the step kinds, the tools and the messages it names are the
   code's own, so a change there fails here instead of misleading an agent;
 * it names only files it has, and every step kind is explained;
@@ -81,7 +81,7 @@ def _build(wf, ops: list[dict]) -> tuple[dict, list]:
     draft = json.loads(json.dumps(wf.session.EMPTY_DRAFT))
     parsed = wf.ops.PATCH_OPS.validate_python(ops)
     built, _, _ = wf.ops.apply_ops(draft, parsed, available=set(wf.kinds))
-    return built, wf.strict.validate_strict(built)[1]
+    return built, wf.strict.validate_strict(built, warn_unasked=False)[1]
 
 
 # ------------------------------------------------------------------ the examples
@@ -93,11 +93,14 @@ def test_every_pattern_has_an_example():
 @pytest.mark.parametrize("ops", EXAMPLES)
 def test_every_example_builds_and_may_be_published(wf, ops):
     built, issues = _build(wf, ops)
-    assert [issue.message for issue in issues if issue.severity == "error"] == []
-    unasked = {node["label"] for node in built["nodes"] if node["id"] == "tell"}
-    assert all(any(issue.message.startswith(f"{label} can change things") for label in unasked) for issue in issues)
+    assert [issue.message for issue in issues] == []
     assert built["name"] != wf.session.EMPTY_DRAFT["name"]
     assert all(node.get("label") for node in built["nodes"])
+
+
+def test_only_the_pattern_for_it_waits_for_an_approval():
+    asking = {param.id.rsplit("-", 1)[0] for param in EXAMPLES if any(op.get("kind") == "approval" for op in param.values[0])}
+    assert asking == {"patterns/approve-send.md"}
 
 
 @pytest.mark.parametrize("ops", EXAMPLES)
@@ -320,11 +323,11 @@ def test_the_messages_it_explains_are_messages_of_the_engine():
 
 # ------------------------------------------------------------------ the files
 def test_it_names_only_files_it_has_and_lists_them_all():
-    assert "/platform_skills/workflows/" in TEXTS["SKILL.md"]
     for name, text in TEXTS.items():
         for target in re.findall(r"`((?:patterns/)?[a-z-]+\.md)`", text):
             assert target in TEXTS or f"patterns/{target}" in TEXTS, (name, target)
-    listed = set(re.findall(r"^\| `([\w/-]+\.md)`", TEXTS["SKILL.md"], re.MULTILINE))
+    # With the full path: ``build_workflow`` brings this text, so the reader has not opened the folder.
+    listed = set(re.findall(r"`/platform_skills/workflows/([\w/-]+\.md)`", TEXTS["SKILL.md"]))
     assert listed == set(TEXTS) - {"SKILL.md"}
 
 

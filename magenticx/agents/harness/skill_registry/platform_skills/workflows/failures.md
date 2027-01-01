@@ -21,7 +21,7 @@ Ask for two things: the step where it stopped, and its message (Automations, Wor
 | `The script exited with code` | An error in the script; its last lines follow | Correct it, and handle an empty list and null |
 | `header has no saved value` | The key was never entered | The user enters it in the step |
 | `provider is not turned on`, `rejected the key` | The model's provider | The user looks at Settings, Providers |
-| `The approval expired` | Nobody answered for 24 hours | Another time, or no approval if they agree |
+| `The approval expired` | Nobody answered for 24 hours | Another time, or no `approval` step if they do not need it |
 
 ## It did not fail, but
 | What they see | Look at | Fix |

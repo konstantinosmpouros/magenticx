@@ -1,6 +1,6 @@
 # Watch: tell the user only when something changed or broke
 
-They asked to be told at once, so there is no `approval` before the message: say that in `assumptions`.
+The message goes out by itself: say in `assumptions` what is sent, and where.
 
 ## Only when it changed
 The last value is kept between runs. The first run only remembers.

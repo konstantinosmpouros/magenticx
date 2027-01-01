@@ -2,9 +2,10 @@
 
 ========================  ====================================================
 ``build_workflow``        begins a build, and returns all it needs: the rules,
-                          the step kinds this deployment can run, how data
-                          moves between steps, the other tools' definitions
-                          and the conversation's workflow
+                          how data moves between steps, the step kinds this
+                          deployment can run, the other tools' definitions, how
+                          to design one (the skill ``workflows``) and the
+                          conversation's workflow
 ``workflow_node_schema``  some kinds' config schema, output, a filled example,
                           wiring
 ``workflow_options``      the tools, agents or models a step may use (an MCP
@@ -72,7 +73,7 @@ from harness.tools.workflow_builder.names import (
 )
 from harness.tools.workflow_builder.ops import MAX_OPS, PATCH_OPS, PatchRefused, apply_ops
 from harness.tools.workflow_builder.options import OwnerCatalog
-from harness.tools.workflow_builder.rules import BUILD_RULES, DATA_FLOW_GUIDE
+from harness.tools.workflow_builder.rules import BUILD_RULES, DATA_FLOW_GUIDE, design_guide
 from harness.tools.workflow_builder.session import (
     MAX_BUILDS,
     MAX_REFUSED_FINISHES,
@@ -344,6 +345,7 @@ def build_workflow_tools(builds: WorkflowBuilds) -> list[StructuredTool]:
             f"## How data moves\n{DATA_FLOW_GUIDE}",
             f"## The step kinds\n{_kinds()}",
             f"## The other tools\nRun them with use_tool as they are described here; no need to load them.\n{definitions}",
+            design_guide(),  # near the end: the pattern to read is the next thing to do
             f"## Now\n{state}",
         ))
 

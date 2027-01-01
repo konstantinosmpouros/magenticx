@@ -36,12 +36,14 @@ from evals.workflow_builder.cases import (
 )
 from evals.workflow_builder.grader import (
     Transcript,
+    Usage,
     aggregate,
     grade_case,
     is_empty,
     make_referee,
     percentile,
     render_markdown,
+    unasked_approvals,
 )
 from evals.workflow_builder.judge import judge_prompt, parse_judge_reply
 
@@ -272,6 +274,22 @@ def test_the_aggregate_against_the_targets(referee, cases):
     assert "| Strict-valid drafts | 67 % | ≥ 90 % | **no** |" in text
     assert "| ask-github-activity-slack | must_ask | done | yes |" in text
     assert aggregate([]).all_targets_met is False
+
+
+def test_unasked_approvals_the_pattern_and_the_tokens_are_reported(referee, cases):
+    plain = cases["mcp-linear-to-slack"]
+    asking = next(case for case in cases.values() if "approval" in case.kinds.required_kinds())
+    waiting = {**GOOD_DRAFT, "nodes": [*GOOD_DRAFT["nodes"], {"id": "ok", "kind": "approval", "config": {"message": "Post it?"}}]}
+    assert (unasked_approvals(waiting, plain), unasked_approvals(waiting, asking), unasked_approvals(None, plain)) == (1, 0, 0)
+    told = _transcript(plain, waiting).model_copy(update={
+        "skill_files": ["patterns/digest.md"], "usage": Usage(input=9000, output=800, cached=6000)})
+    other = _transcript(plain, GOOD_DRAFT).model_copy(update={"skill_files": ["SKILL.md", "check.md"]})  # no pattern
+    grades = [grade_case(plain, told, referee), grade_case(plain, other, referee)]
+    summary = aggregate(grades)
+    assert (summary.unasked_approval_rate, summary.pattern_read_rate) == (0.5, 0.5)
+    assert summary.usage == Usage(input=9000, output=800, cached=6000)  # the other model reported none
+    text = render_markdown(summary, grades)
+    assert "| yes | 9,000 (6,000) / 800 |" in text and "1 approval step(s) nobody asked for" in text
 
 
 def test_small_helpers():

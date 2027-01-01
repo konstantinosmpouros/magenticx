@@ -293,8 +293,8 @@ class WorkflowBuilds:
         self.build.workflow_id, self.build.existing = str(row["id"]), row["status"] == "active"
 
     def check(self, draft: Mapping[str, Any]) -> tuple[WorkflowSpec | None, list[ValidationIssue]]:
-        """The strict rules, told which of the user's tools only read."""
-        return validate_strict(draft, self.options.read_only())
+        """The strict rules. What the workflow does outside unasked is the approval's to say, not theirs."""
+        return validate_strict(draft, warn_unasked=False)
 
     @staticmethod
     def draft_of(row: Mapping[str, Any] | None) -> dict[str, Any]:
@@ -448,8 +448,9 @@ class WorkflowBuilds:
             errors = [issue for issue in issues if issue.severity == "error"]
             left = (f"The workflow still has errors:\n{json.dumps(issue_dicts(errors), ensure_ascii=False)}\nFix them with "
                     f"{PATCH_TOOL_NAME}, then call {FINISH_TOOL_NAME}." if failed
-                    else f"The workflow is not saved yet. Call {FINISH_TOOL_NAME}: the user is asked, and then it runs.")
-            return (f"(From the app, not the user.) {left} If it needs an answer from the user first, ask them. The user "
+                    else f"The workflow is not saved yet. If a part of what they asked for has no step, add it with {PATCH_TOOL_NAME} "
+                         f"now, tested or not. Then call {FINISH_TOOL_NAME}: the user is asked, and then it runs.")
+            return (f"(From the app, not the user.) {left} Only if you cannot go on without an answer from the user, ask them. The user "
                     "has already read your last message: do not repeat it.")
         await self.close("finished_with_issues" if failed else "stopped")
         return None

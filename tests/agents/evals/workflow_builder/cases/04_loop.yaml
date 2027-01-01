@@ -33,6 +33,7 @@ cases:
       forbidden: [agent, tool]
     shape: {min_steps: 4, max_steps: 9, trigger: trigger.manual, branches: [loop]}
 
+  # Three times on the clock do it as well as a loop with a wait, and hold no run open.
   - id: loop-timesheet-reminders
     category: loop
     request: >-
@@ -40,7 +41,7 @@ cases:
     must_ask: false
     may_ask: true
     kinds:
-      required: [trigger.schedule, wait, tool]
+      required: [trigger.schedule, tool]
       forbidden: [agent, llm, fetch]
     shape: {min_steps: 3, max_steps: 9, trigger: trigger.schedule}
 

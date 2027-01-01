@@ -25,7 +25,7 @@ from core.database import MessageTable, ScheduledTaskTable, UserTable
 from core.settings import settings
 from engine.account.setup_overview import when_in_words, workflows_for_agent
 from engine.agents.catalog import get_cached_agents, is_hidden_agent, list_user_agents
-from engine.automation.scheduled_task_views import scheduled_tasks_out
+from engine.automation.scheduled_task_views import last_run_result, scheduled_tasks_out
 from engine.automation.scheduled_tasks import (
     compute_next_run_at,
     create_scheduled_task,
@@ -134,7 +134,7 @@ def _last_run(out: ScheduledTaskOut, zone: str) -> str | None:
     """When it last ran and how it went. A run that never began left no answer to read it from."""
     if out.lastRunAt is None:
         return None
-    result = out.lastRunStatus if out.lastRunStatus in ("failed", "skipped") else out.liveStatus or out.lastRunStatus
+    result = last_run_result(out)
     said = f": {out.lastError}" if out.lastError and result in ("failed", "skipped") else ""
     return f"{_local(out.lastRunAt.replace(tzinfo=None), zone)}, {result}{said}"
 

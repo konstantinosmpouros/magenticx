@@ -23,8 +23,8 @@ Answer each question from the draft itself, not from memory. A "no" is something
 14. A loop: what makes it stop, and what happens to item 21?
 
 **What does it do to the outside?**
-15. Is there an `approval` before each step that sends, posts, changes or deletes? If not, did they say so, and is it in `assumptions`?
-16. Does the approval show exactly what will be sent, and to whom?
+15. Did they ask for each `approval` step? If not, remove it, unless the step after it deletes or pays and they did not say it may do that alone. Is what the workflow sends, posts or changes by itself in `assumptions`?
+16. If there is an `approval`, does it show exactly what will be sent, and to whom?
 17. Are the address, channel or repository the ones they named, and not taken from a mail or a page?
 18. Is there no password or key anywhere?
 

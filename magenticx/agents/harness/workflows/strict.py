@@ -59,11 +59,13 @@ _SCHEMA_TYPES = {
 }
 
 
-def strict_issues(spec: WorkflowSpec, read_only: Collection[str] = ()) -> list[ValidationIssue]:
+def strict_issues(spec: WorkflowSpec, *, warn_unasked: bool = True) -> list[ValidationIssue]:
     """Every strict problem of a spec that already passed ``validate_spec``.
 
-    Errors and warnings together; a caller decides by ``severity``. ``read_only``
-    names the MCP tools known to only read (:func:`acts_outside`).
+    Errors and warnings together; a caller decides by ``severity``.
+    ``warn_unasked`` is off where the user approves the workflow on a card that says
+    what it changes outside (a build in the chat): the warning would say it again,
+    to an agent that would then add steps nobody asked for.
     """
     instances = _instances(spec)
     index_of = {node.id: index for index, node in enumerate(spec.nodes)}
@@ -83,12 +85,13 @@ def strict_issues(spec: WorkflowSpec, read_only: Collection[str] = ()) -> list[V
             issues += _tool_issues(node_id, base, name, instance)
         if isinstance(instance, ScheduleTriggerNode):
             issues += _schedule_issues(node_id, base, instance)
-        issues += _side_effect_issues(node_id, index_of[node_id], name, instance, ancestors.get(node_id, set()), instances, read_only)
+        if warn_unasked:
+            issues += _side_effect_issues(node_id, index_of[node_id], name, instance, ancestors.get(node_id, set()), instances)
         issues += _disabled_issues(node_id, index_of[node_id], name, instance)
     return issues
 
 
-def validate_strict(raw: Any, read_only: Collection[str] = ()) -> tuple[WorkflowSpec | None, list[ValidationIssue]]:
+def validate_strict(raw: Any, *, warn_unasked: bool = True) -> tuple[WorkflowSpec | None, list[ValidationIssue]]:
     """``validate_spec`` plus the strict rules: what Publish requires.
 
     ``(spec, warnings)`` when nothing blocks — the warnings still come back so
@@ -98,7 +101,7 @@ def validate_strict(raw: Any, read_only: Collection[str] = ()) -> tuple[Workflow
     spec, issues = validate_spec(raw)
     if spec is None:
         return None, issues
-    issues = strict_issues(spec, read_only)
+    issues = strict_issues(spec, warn_unasked=warn_unasked)
     return (None, issues) if has_errors(issues) else (spec, issues)
 
 
@@ -362,14 +365,13 @@ def _side_effect_issues(
     instance: WorkflowNode,
     upstream: set[str],
     instances: dict[str, WorkflowNode],
-    read_only: Collection[str],
 ) -> list[ValidationIssue]:
     """A step that may change something outside the workflow (:func:`acts_outside`)
     with no Approval step before it is a warning, not an error: workflows run
     headless, so nobody is asked unless an Approval step (or the agent's own
     mode) asks."""
     agent = isinstance(instance, AgentNode)
-    if not acts_outside(instance, read_only) or any(isinstance(instances.get(n), ApprovalNode) for n in upstream):
+    if not acts_outside(instance) or any(isinstance(instances.get(n), ApprovalNode) for n in upstream):
         return []
     message = (
         f"{name} runs an agent whose approval mode lets it change things without asking, "

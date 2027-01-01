@@ -59,7 +59,8 @@ def _schedule(row: dict[str, Any]) -> str:
 
 def _workflow(row: dict[str, Any]) -> str:
     state = "published" if row.get("published") else "draft, cannot run yet"
-    return _row(_link(row.get("name"), f"/workflows/{row.get('id')}"), state, row.get("when"))
+    when = row.get("when") or ("runs by hand only" if row.get("published") else None)
+    return _row(_link(row.get("name"), f"/workflows/{row.get('id')}"), state, when)
 
 
 def render_setup(setup: dict[str, Any]) -> str:

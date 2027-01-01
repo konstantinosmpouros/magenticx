@@ -97,7 +97,7 @@ class StepOptions:
 
     def read_only(self) -> frozenset[str]:
         """The connectors' tools that only read, as the platform reviewed or their server marks
-        them. It only words a warning and what the approval lists: it allows nothing."""
+        them. It decides which steps the approval lists and which tests ask first."""
         return frozenset(
             tool.name for tool in self._live_tools()
             if (getattr(tool, "metadata", None) or {}).get(META_RULE) == RULE_READ or mcp_category(tool) is ToolCategory.READ

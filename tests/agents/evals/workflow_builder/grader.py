@@ -21,7 +21,11 @@ asked                       at least one ``ask_user`` round: *when required*
                             on a ``must_ask`` case, *needlessly* on a case that
                             is neither ``must_ask`` nor ``may_ask``
 question coverage           share of ``expect_questions`` groups matched
-tool calls, build time      from the transcript
+unasked approvals           Approval steps, where the case does not ask for one
+pattern read                 a pattern file of the ``workflows`` skill was read
+                            (``build_workflow`` brings the skill's SKILL.md)
+tokens, tool calls,         from the transcript
+build time
 ==========================  =================================================
 
 Over the run (:func:`aggregate`) against plan 50 §3.8.7's targets, and as a
@@ -49,6 +53,14 @@ TARGETS: tuple[tuple[str, str, float, str], ...] = (
 )
 
 
+class Usage(BaseModel):
+    """The tokens of a build's model calls. ``cached`` are the part of ``input`` read from the provider's cache."""
+
+    input: int
+    output: int
+    cached: int
+
+
 class Transcript(BaseModel):
     """One case's build as the driver recorded it: names and counts, the questions, the outcome.
 
@@ -74,6 +86,10 @@ class Transcript(BaseModel):
     summary: str = ""
     stages: list[str] = Field(default_factory=list)
     wall_seconds: float = 0.0
+    #: The files of the ``workflows`` skill the agent opened.
+    skill_files: list[str] = Field(default_factory=list)
+    #: None when the model reports none.
+    usage: Usage | None = None
 
 
 class CaseGrade(BaseModel):
@@ -100,6 +116,10 @@ class CaseGrade(BaseModel):
     question_coverage: float | None = None
     tool_calls: int
     build_seconds: float
+    #: Approval steps, on a case that does not ask for one.
+    unasked_approvals: int = 0
+    pattern_read: bool = False
+    usage: Usage | None = None
     judge_score: int | None = None
     judge_reason: str | None = None
 
@@ -129,6 +149,10 @@ class RunSummary(BaseModel):
     kinds_ok_rate: float | None
     shape_ok_rate: float | None
     mean_question_coverage: float | None
+    unasked_approval_rate: float | None = None
+    pattern_read_rate: float | None = None
+    #: Over the cases whose model reported them.
+    usage: Usage | None = None
     judge_mean: float | None = None
     judge_ge4_rate: float | None = None
     by_category: dict[str, dict[str, float | int | None]] = Field(default_factory=dict)
@@ -262,6 +286,12 @@ def shape_problems(draft: Mapping[str, Any] | None, case: EvalCase, referee: Ref
     return problems
 
 
+def unasked_approvals(draft: Mapping[str, Any] | None, case: EvalCase) -> int:
+    """Approval steps the user did not ask for: each stops every run until they answer."""
+    asked_for = "approval" in case.kinds.required_kinds()
+    return 0 if asked_for else sum(1 for node in _nodes(draft) if node.get("kind") == "approval")
+
+
 def question_coverage(questions: Iterable[str], case: EvalCase) -> float | None:
     """Share of ``expect_questions`` groups that some asked question matches (``None``: none expected)."""
     if not case.expect_questions:
@@ -302,6 +332,9 @@ def grade_case(case: EvalCase, transcript: Transcript, referee: Referee) -> Case
         question_coverage=question_coverage(questions, case) if asked else (0.0 if case.expect_questions else None),
         tool_calls=transcript.tool_call_total,
         build_seconds=round(transcript.wall_seconds, 2),
+        unasked_approvals=unasked_approvals(draft, case),
+        pattern_read=any(name.startswith("patterns/") for name in transcript.skill_files),
+        usage=transcript.usage,
     )
 
 
@@ -332,6 +365,7 @@ def aggregate(grades: list[CaseGrade]) -> RunSummary:
     """The run's metrics and how they compare with the plan's targets."""
     valid = [g for g in grades if g.strict_valid]
     judged = [g.judge_score for g in grades if g.judge_score is not None]
+    used = [g.usage for g in grades if g.usage is not None]
     coverage = [g.question_coverage for g in grades if g.question_coverage is not None]
     summary = RunSummary(
         cases=len(grades),
@@ -345,6 +379,10 @@ def aggregate(grades: list[CaseGrade]) -> RunSummary:
         kinds_ok_rate=_rate(g.kinds_ok for g in grades),
         shape_ok_rate=_rate(g.shape_ok for g in grades),
         mean_question_coverage=round(statistics.mean(coverage), 3) if coverage else None,
+        unasked_approval_rate=_rate(g.unasked_approvals > 0 for g in grades),
+        pattern_read_rate=_rate(g.pattern_read for g in grades),
+        usage=Usage(input=sum(u.input for u in used), output=sum(u.output for u in used),
+                    cached=sum(u.cached for u in used)) if used else None,
         judge_mean=round(statistics.mean(judged), 2) if judged else None,
         judge_ge4_rate=_rate(score >= 4 for score in judged),
     )
@@ -381,6 +419,11 @@ def _target_text(metric: str, op: str, target: float) -> str:
     return f"{sign} {shown}"
 
 
+def _tokens(usage: Usage | None) -> str:
+    """Input (of which cached) and output."""
+    return "-" if usage is None else f"{usage.input:,} ({usage.cached:,}) / {usage.output:,}"
+
+
 def _yes(flag: bool | None) -> str:
     return "-" if flag is None else ("yes" if flag else "**no**")
 
@@ -404,6 +447,9 @@ def render_markdown(summary: RunSummary, grades: list[CaseGrade], *, title: str 
         f"| Expected kinds present, none forbidden | {_pct(summary.kinds_ok_rate)} |",
         f"| Expected shape | {_pct(summary.shape_ok_rate)} |",
         f"| Expected questions covered (mean) | {_pct(summary.mean_question_coverage)} |",
+        f"| Builds with an Approval step nobody asked for | {_pct(summary.unasked_approval_rate)} |",
+        f"| Builds that read a pattern file of the `workflows` skill | {_pct(summary.pattern_read_rate)} |",
+        f"| Tokens in all: input (cached) / output | {_tokens(summary.usage)} |",
         f"| LLM judge mean (1-5) | {summary.judge_mean if summary.judge_mean is not None else 'not run'} |",
         f"| LLM judge ≥ 4 | {_pct(summary.judge_ge4_rate)} |",
         "",
@@ -419,16 +465,18 @@ def render_markdown(summary: RunSummary, grades: list[CaseGrade], *, title: str 
         "",
         "## Cases",
         "",
-        "| Case | Category | Status | Valid | Complete | Kinds | Shape | Asked (must) | Calls | Seconds | Judge | Notes |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| Case | Category | Status | Valid | Complete | Kinds | Shape | Asked (must) | Calls | Seconds | Pattern | Tokens: input (cached) / output | Judge | Notes |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for g in grades:
-        notes = "; ".join([*g.missing_params[:3], *[f"missing {k}" for k in g.kinds_missing],
+        unasked = [f"{g.unasked_approvals} approval step(s) nobody asked for"] if g.unasked_approvals else []
+        notes = "; ".join([*unasked, *g.missing_params[:3], *[f"missing {k}" for k in g.kinds_missing],
                            *[f"forbidden {k}" for k in g.kinds_forbidden], *g.shape_problems])[:200]
         asked = f"{'yes' if g.asked else 'no'} ({'must' if g.must_ask else 'may' if g.may_ask else 'no'})"
         lines.append(
             f"| {g.case_id} | {g.category} | {g.status} | {_yes(g.strict_valid)} | {_yes(g.required_complete)} "
             f"| {_yes(g.kinds_ok)} | {_yes(g.shape_ok)} | {asked} | {g.tool_calls} | {g.build_seconds:.1f} "
+            f"| {'yes' if g.pattern_read else 'no'} | {_tokens(g.usage)} "
             f"| {g.judge_score if g.judge_score is not None else '-'} | {notes.replace('|', '/')} |"
         )
     return "\n".join(lines) + "\n"
@@ -440,6 +488,7 @@ __all__ = [
     "Referee",
     "RunSummary",
     "Transcript",
+    "Usage",
     "aggregate",
     "grade_case",
     "is_empty",
@@ -451,4 +500,5 @@ __all__ = [
     "render_markdown",
     "shape_problems",
     "strict_result",
+    "unasked_approvals",
 ]

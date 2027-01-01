@@ -22,6 +22,7 @@ from engine.account.providers.records import provider_states
 from engine.agents import connector_profiles, mcp_registry
 from engine.agents.catalog import list_user_agents
 from engine.agents.mcp_servers import server_view
+from engine.automation.scheduled_task_views import last_run_result, scheduled_tasks_out
 from engine.automation.workflow_schedules import attach_schedules
 from engine.automation.workflows import list_workflows
 from schema import (
@@ -92,14 +93,16 @@ async def _schedules(db: AsyncSession, user_id: str) -> list[SetupScheduleOut]:
     rows = (await db.execute(
         select(ScheduledTaskTable).where(ScheduledTaskTable.user_id == user_id)
         .order_by(ScheduledTaskTable.created_at.desc()).limit(LIMIT)
-    )).scalars()
+    )).scalars().all()
+    # The row keeps "running" from the start of a run on; how it went is in the answer itself.
+    shown = await scheduled_tasks_out(db, rows)
     return [
         SetupScheduleOut(
             name=(row.title or row.prompt).strip()[:_TITLE_CHARS], agent=row.agent_name,
             when=when_in_words(row.schedule_kind, row.schedule_spec, row.timezone), status=row.status,
-            next_run_at=row.next_run_at if row.status == "active" else None, last_run_status=row.last_run_status,
+            next_run_at=row.next_run_at if row.status == "active" else None, last_run_status=last_run_result(out),
         )
-        for row in rows
+        for row, out in zip(rows, shown, strict=True)
     ]
 
 

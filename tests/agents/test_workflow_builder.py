@@ -69,6 +69,7 @@ def m(agents_service):
     return SimpleNamespace(
         abstractions=module("harness.abstractions"),
         names=module("harness.tools.workflow_builder.names"),
+        rules=module("harness.tools.workflow_builder.rules"),
         session=module("harness.tools.workflow_builder.session"),
         options=module("harness.tools.workflow_builder.options"),
         tool=module("harness.tools.workflow_builder.tool"),
@@ -301,7 +302,19 @@ async def test_build_workflow_brings_all_a_build_needs_once(m, fake_store):
     assert "ask_user (at most" not in first.split("## Now")[1]  # both are known: nothing to ask
     assert _card_events(events, "WORKFLOW_BUILD")[0]["stage"] == "planning"
     again = await tools["build_workflow"].ainvoke({})
-    assert m.tool.BUILD_RULES not in again and "No workflow yet" in again and builds.build.number == 1
+    assert m.tool.BUILD_RULES not in again and "## Patterns" not in again and "No workflow yet" in again and builds.build.number == 1
+
+
+async def test_build_workflow_brings_the_skill_or_short_rules_where_there_is_none(m, fake_store, monkeypatch):
+    async def first() -> str:
+        return await _tools(m, _builds(m, fake_store)[0])["build_workflow"].ainvoke({"purpose": "a", "destination": "b"})
+
+    skill, short = await first(), m.rules.GOOD_WORKFLOW
+    assert "### Understand" in skill and "`/platform_skills/workflows/patterns/digest.md`" in skill and short not in skill
+    assert "license:" not in skill and "# Workflows\n" not in skill  # neither the front matter nor the title
+    monkeypatch.setattr(m.rules, "platform_skills", lambda: None)
+    plain = await first()
+    assert m.rules.BUILD_RULES in plain and short in plain and "/platform_skills/" not in plain
 
 
 async def test_a_new_draft_waits_for_what_it_does_and_where_its_result_goes(m, fake_store):
@@ -635,9 +648,7 @@ async def test_the_approval_says_what_the_workflow_does_read_from_it(m, fake_sto
          "config": {"method": "POST", "url": "https://api.acme.test/x"}},
         {"op": "add_node", "id": "end", "kind": "end", "after": "hook"},
     ])
-    assert patched["errorCount"] == 0, patched
-    warned = {issue["nodeId"] for issue in patched["issues"]}
-    assert {"post", "hook"} <= warned and "get" not in warned  # a tool that only reads needs no Approval step
+    assert patched["errorCount"] == 0 and patched["issues"] == []  # what it sends is the approval's to say, not a fault
     card = await m.approval.ask_about(builds, " digest ")
     assert card == {
         "name": "Digest", "existing": False, "ownChanges": False, "after": None, "needs": [],
@@ -889,7 +900,8 @@ async def test_an_open_build_ends_with_the_answer(m, fake_store):
     # Nothing wrong, but the user was never asked: sent back for that, then nothing is saved.
     builds, events, tools = await _begun(m, fake_store)
     created = (await _call(tools, "draft_patch", ops=GOOD_OPS))["workflowId"]
-    assert "workflow_finish" in await builds.end() and await builds.end() is None
+    note = await builds.end()  # a half workflow is one the agent goes on with, not one it finishes
+    assert "workflow_finish" in note and "has no step, add it" in note and await builds.end() is None
     (draft,) = _card_events(events, "WORKFLOW_DRAFT")
     assert (draft["status"], draft["approval"]) == ("stopped", "not_asked") and fake_store.rows[created]["status"] == "draft"
 
@@ -1220,6 +1232,7 @@ async def test_the_eval_drives_an_ordinary_agent_to_a_live_workflow(m, fake_stor
     transcript = await driver.run_case(case, env, timeout=60)
     assert (transcript.error, transcript.status) == (None, "done") and len(transcript.ask_rounds) == 1
     assert transcript.tool_calls["draft_patch"] == 1
+    assert transcript.usage.input > 0 and transcript.skill_files == []
     assert len(transcript.draft["nodes"]) == 5
 
 

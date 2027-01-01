@@ -32,6 +32,11 @@ from schema import ConversationSummary, ScheduledTaskOut, ScheduledTaskRunOut
 logger = get_logger(__name__)
 
 
+def last_run_result(out: ScheduledTaskOut) -> str | None:
+    """How a schedule's last run went. Its row says "running" from the start on: the end is in the answer it wrote."""
+    return out.lastRunStatus if out.lastRunStatus in ("failed", "skipped") else out.liveStatus or out.lastRunStatus
+
+
 async def scheduled_tasks_out(db: AsyncSession, tasks: Sequence[ScheduledTaskTable]) -> list[ScheduledTaskOut]:
     """The schedules as the API gives them, in the order given."""
     task_ids = [task.id for task in tasks]
@@ -188,6 +193,7 @@ def _waits(message_id: str, streaming_status: str | None) -> bool:
 
 __all__ = [
     "schedule_of",
+    "last_run_result",
     "scheduled_tasks_out",
     "task_run_out",
     "task_runs_query",

@@ -165,10 +165,10 @@ def test_a_side_effect_without_approval_is_only_a_warning(wf):
     assert not wf.strict.has_errors(issues)
 
 
-def test_a_tool_known_to_only_read_needs_no_approval(wf):
-    raw = _chain({"id": "list", "kind": "tool", "config": {"tool": {"source": "mcp", "name": "gh__list"}, "args": {}}})
-    assert [issue.node_id for issue in wf.strict.validate_strict(raw)[1]] == ["list"]
-    assert wf.strict.validate_strict(raw, {"gh__list"})[1] == []
+def test_a_build_in_the_chat_is_not_warned_of_it(wf):
+    raw = _chain({"id": "post", "kind": "tool", "config": {"tool": {"source": "mcp", "name": "slack__post"}, "args": {}}})
+    assert [issue.node_id for issue in wf.strict.validate_strict(raw)[1]] == ["post"]
+    assert wf.strict.validate_strict(raw, warn_unasked=False)[1] == []
 
 
 def test_an_approval_before_the_side_effect_silences_the_warning(wf):

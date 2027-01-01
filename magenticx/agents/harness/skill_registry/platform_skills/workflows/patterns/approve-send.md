@@ -1,6 +1,6 @@
 # Approve, then send
 
-The user sees exactly what will be sent. The step that sends reads the same fields that the approval showed.
+Only when they asked to see or approve it first: otherwise the step that sends comes right after the one that writes. The user sees exactly what will be sent. The step that sends reads the same fields that the approval showed.
 
 ```json
 [

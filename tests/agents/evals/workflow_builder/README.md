@@ -6,7 +6,7 @@ Measures how well an ordinary agent (Omni, asked with `/workflow`) turns a reque
 
 ## What it measures
 
-Each case is one `/workflow` turn. It drives the real agent and its real tools, in process, against a real Postgres store. `ask_user` questions get the case's scripted answers. MCP tools come from a fixed fake catalogue (`fixtures/owner.yaml`): they are listed, never called.
+Each case is one `/workflow` turn. It drives the real agent and its real tools, in process, against a real Postgres store. `ask_user` questions get the case's scripted answers. MCP tools come from a fixed fake catalogue (`fixtures/owner.yaml`): they are listed, never called. The eval's user approves the finished workflow and declines every step test, so nothing is sent and testing itself is not measured.
 
 | Metric | Target (plan 50 §3.8.7) |
 | --- | --- |
@@ -16,6 +16,7 @@ Each case is one `/workflow` turn. It drives the real agent and its real tools, 
 | Asked needlessly (neither `must_ask` nor `may_ask`) | ≤ 10 % |
 | p95 build time | ≤ 2 min |
 | Median tool calls, expected kinds/shape, question coverage, LLM judge 1-5 | reported, no target |
+| Approval steps the case did not ask for, whether a pattern file of the `workflows` skill was read, tokens (input, cached, output) as the model reports them | reported, no target |
 
 Output goes in `--out`, by default `results/<UTC time>/` (git-ignored):
 - `results.json`: the summary, the grade of each case, and its transcript (tool names and counts, questions and answers, final draft, card outcome, times).
