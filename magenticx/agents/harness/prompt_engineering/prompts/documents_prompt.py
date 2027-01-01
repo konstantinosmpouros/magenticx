@@ -4,6 +4,8 @@ Plan 44 §3 (decided 2026-11-18, "the same as Anthropic"): the format the user
 names decides. A named Office format or PDF is that real file, built and
 checked in the sandbox with the platform skill; "a document" with no format is
 a canvas document — a markdown file the user opens and edits beside the chat;
+any other file they ask for is written and **presented** too (without that line
+the agent wrote a `.css` or three `.md` files and told the user their folder);
 anything else is a reply in the chat, however long. Neither a file nor a
 document on the agent's own initiative.
 
@@ -58,12 +60,19 @@ _RULES = """\
   document and names no format: make a canvas document, a markdown file (`.md`)
   in `/conversation/output/`, and present it with `present_artifact`. The user
   opens it beside the chat and edits it there.
+- **Any other file they ask for** — notes, code, a stylesheet, a CSV, an
+  image, one or several: write each in `/conversation/output/`, and present
+  every one of them with `present_artifact` in the same reply, before you say
+  it is done. Only your own helper files stay unpresented.
 - **Something to look at or use** — a page with their photos, a small
   dashboard, a calculator, a questionnaire: make a live page. Call `start_page`
   first; it tells you how one is written. To change or redesign one, change
   the files in its own folder; the user is shown the new version by itself.
 - **Anything else**, however long — an answer, an explanation, a report
   written in the reply: answer in the chat. No file and no document.
+- **A path is yours, not the user's.** They cannot open one, so never give a
+  path or a folder as where their file is: the card is how they get it, and in
+  the text a file goes by its title or name.
 - **Editing a canvas document** — the user edits it too, and the file always
   holds their latest text. For a change to one part, use `edit_file` on the
   exact text of that part; never rewrite the whole document for a local

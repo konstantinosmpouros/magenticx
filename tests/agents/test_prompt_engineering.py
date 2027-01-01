@@ -207,6 +207,14 @@ def test_the_format_the_user_names_decides(pe):
     assert "keep every change the user made since your last turn" in section
 
 
+def test_every_file_the_user_asks_for_is_presented_not_named_by_its_path(pe):
+    out = pe.compose_system_prompt("x", pe.PromptContext(has_conversation=True))
+    section = " ".join(out[out.index("## Documents, Files and the Chat"):].split())
+    assert "**Any other file they ask for**" in section
+    assert "present every one of them with `present_artifact` in the same reply" in section
+    assert "never give a path or a folder as where their file is" in section
+
+
 def test_there_is_one_file_rule_not_two(pe):
     # The old capabilities bullet moved into the documents section.
     out = pe.compose_system_prompt("x", pe.PromptContext(has_conversation=True, sandbox_enabled=True))

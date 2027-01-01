@@ -278,7 +278,7 @@ An Ask agent edit is an `edit_file`, not a new presentation, so the run-end capt
 
 ### The routing prompt
 
-`harness/prompt_engineering/prompts/documents_prompt.py` ("## Documents, Files and the Chat", after the platform verbs, only with a conversation) is the one statement of plan 44 §3's rule. A named format (Word / Excel / PowerPoint / PDF) → that real file in the sandbox, with the platform skill when `/platform_skills/` is mounted, checked and presented (without a sandbox: say so and offer a canvas document); "a document / doc / draft / in a canvas" → a canvas `.md` in `/conversation/output/`, presented; anything else → the chat, never a file or a document on the agent's own initiative; editing a canvas document → a targeted `edit_file`, the user's edits kept, no re-presenting.
+`harness/prompt_engineering/prompts/documents_prompt.py` ("## Documents, Files and the Chat", after the platform verbs, only with a conversation) is the one statement of plan 44 §3's rule. A named format (Word / Excel / PowerPoint / PDF) → that real file in the sandbox, with the platform skill when `/platform_skills/` is mounted, checked and presented (without a sandbox: say so and offer a canvas document); "a document / doc / draft / in a canvas" → a canvas `.md` in `/conversation/output/`, presented; any other file the user asks for (code, a CSV, several at once) → written there and every one presented in the same reply, never named by its path; anything else → the chat, never a file or a document on the agent's own initiative; editing a canvas document → a targeted `edit_file`, the user's edits kept, no re-presenting.
 
 ### Ask agent in the canvas (the UI)
 
