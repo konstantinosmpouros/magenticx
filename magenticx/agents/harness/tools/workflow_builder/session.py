@@ -87,6 +87,16 @@ _PROGRESS = {"asking": 0.1, "planning": 0.15, "building": 0.3, "checking": 0.8, 
 Approval = Literal["waiting", "approved", "declined", "not_asked"]
 
 
+def list_from_text(value: Any) -> Any:
+    """A list a small model wrote as JSON text, read as the list it is; anything else as given."""
+    if not isinstance(value, str):
+        return value
+    try:
+        return json.loads(value)
+    except ValueError:
+        return value
+
+
 class EditedMeanwhile(Exception):
     """The user changed their workflow in the editor while the agent was changing its copy."""
 

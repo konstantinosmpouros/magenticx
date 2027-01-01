@@ -660,6 +660,15 @@ async def test_the_approval_says_what_the_workflow_does_read_from_it(m, fake_sto
     }
 
 
+async def test_the_card_has_the_assumptions_a_small_model_wrote_as_text(m, fake_store):
+    builds, _, tools = await _begun(m, fake_store)
+    await _call(tools, "draft_patch", ops=[
+        {"op": "set_meta", "name": "Digest"}, {"op": "add_node", "id": "go", "kind": "trigger.manual"}, {"op": "add_node", "id": "end", "kind": "end", "after": "go"}])
+    call = {"name": "workflow_finish", "id": "c1", "args": {"name": "Digest", "summary": "s", "assumptions": '["Runs at 8.", "Sends nothing."]'}}
+    assert await m.approval.review(builds, call, [call])
+    assert builds.build.assumptions == ["Runs at 8.", "Sends nothing."]
+
+
 def _live(m, fake_store, own=None):
     """A live workflow of the user's; ``own`` are changes they made and did not publish."""
     live = {"version": 1, "name": "Seeded", "nodes": [{"id": "manual", "kind": "trigger.manual", "label": "Start"},

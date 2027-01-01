@@ -37,7 +37,7 @@ from harness.tools.workflow_builder.names import (
     READ_TOOL_NAME,
     TEST_TOOL_NAME,
 )
-from harness.tools.workflow_builder.session import EditedMeanwhile, WorkflowBuilds, issue_dicts
+from harness.tools.workflow_builder.session import EditedMeanwhile, WorkflowBuilds, issue_dicts, list_from_text
 from harness.workflows.nodes import NODE_KINDS, WorkflowNode
 from harness.workflows.nodes.agent_step import AgentNode
 from harness.workflows.nodes.fetch import FetchNode
@@ -201,7 +201,7 @@ async def review(builds: WorkflowBuilds, call: Mapping[str, Any], calls: Sequenc
         draft = builds.draft_of(await builds.current())
     except (NotReady, EditedMeanwhile, psycopg.Error):
         return None  # the call runs without a question, finds the same and says it
-    assumptions = args.get("assumptions")
+    assumptions = list_from_text(args.get("assumptions"))
     builds.set_assumptions(assumptions if isinstance(assumptions, list) else [])
     builds.emit_draft(draft, builds.check(draft)[1], "waiting", summary=str(args.get("summary") or ""), needs=card["needs"])
     builds.emit_build("approving", "Waiting for your approval.", draft=draft)

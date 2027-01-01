@@ -75,6 +75,7 @@ from harness.tools.workflow_builder.ops import MAX_OPS, PATCH_OPS, PatchRefused,
 from harness.tools.workflow_builder.options import OwnerCatalog
 from harness.tools.workflow_builder.rules import BUILD_RULES, DATA_FLOW_GUIDE, design_guide
 from harness.tools.workflow_builder.session import (
+    list_from_text,
     MAX_BUILDS,
     MAX_REFUSED_FINISHES,
     EditedMeanwhile,
@@ -222,17 +223,7 @@ def _still_missing(builds: WorkflowBuilds) -> list[str]:
 # ---------------------------------------------------------------------------
 # Arguments
 # ---------------------------------------------------------------------------
-def _list_from_text(value: Any) -> Any:
-    """A list a small model wrote as JSON text, read as the list it is; anything else as given."""
-    if not isinstance(value, str):
-        return value
-    try:
-        return json.loads(value)
-    except ValueError:
-        return value
-
-
-_LENIENT = BeforeValidator(_list_from_text)
+_LENIENT = BeforeValidator(list_from_text)
 
 
 class _BuildArgs(BaseModel):
