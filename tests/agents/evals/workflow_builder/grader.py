@@ -33,6 +33,7 @@ markdown table (:func:`render_markdown`).
 """
 from __future__ import annotations
 
+import json
 import math
 import statistics
 from collections.abc import Callable, Iterable, Mapping
@@ -41,7 +42,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from evals.workflow_builder.cases import EvalCase
+from evals.workflow_builder.cases import CallExpectation, EvalCase
 
 #: Plan 50 §3.8.7. ``op`` is how the value is compared with the target.
 TARGETS: tuple[tuple[str, str, float, str], ...] = (
@@ -88,6 +89,9 @@ class Transcript(BaseModel):
     wall_seconds: float = 0.0
     #: The files of the ``workflows`` skill the agent opened.
     skill_files: list[str] = Field(default_factory=list)
+    #: How many messages without a call it wrote, and their length: one short one is right.
+    replies: int = 0
+    reply_chars: int = 0
     #: None when the model reports none.
     usage: Usage | None = None
 
@@ -283,7 +287,20 @@ def shape_problems(draft: Mapping[str, Any] | None, case: EvalCase, referee: Ref
     for kind in shape.branches:
         if not any(node.get("kind") == kind and str(node.get("id")) in branched for node in nodes):
             problems.append(f"no wired {kind} branch")
-    return problems
+    return [*problems, *_missing_calls(nodes, case)]
+
+
+def _missing_calls(nodes: list[dict[str, Any]], case: EvalCase) -> list[str]:
+    """The tool steps of ``case.calls`` that no step is."""
+    configs = [config for node in nodes if node.get("kind") == "tool" and isinstance(config := node.get("config"), dict)]
+
+    def made(call: CallExpectation) -> bool:
+        return any(
+            (config.get("tool") or {}).get("name") == call.tool
+            and all(text in json.dumps((config.get("args") or {}).get(name), ensure_ascii=False) for name, text in call.args.items())
+            for config in configs)
+
+    return [f"no {call.tool} step with {call.args}" for call in case.calls if not made(call)]
 
 
 def unasked_approvals(draft: Mapping[str, Any] | None, case: EvalCase) -> int:

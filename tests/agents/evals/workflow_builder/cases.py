@@ -14,6 +14,8 @@ A case is one ``/workflow`` request with what a good build looks like:
   any asked question (reported, not a target);
 * ``kinds``: ``required`` (each entry a kind, or a list of kinds of which one
   must appear) and ``forbidden``;
+* ``calls``: the tools it must call as steps, with the fixed arguments that matter
+  (who a mail goes to); what is missing counts as a wrong shape;
 * ``shape``: step count bounds (every node, trigger and end included), the
   trigger kind(s), and the branching kinds whose branch edges must be wired.
 
@@ -45,7 +47,7 @@ CATEGORIES: tuple[str, ...] = (
     "must_ask",
 )
 #: The size of the set.
-EXPECTED_CASE_COUNT = 40
+EXPECTED_CASE_COUNT = 41
 
 Category = Literal[
     "schedule", "fetch_llm_tool", "router", "loop", "approval", "agent_step", "mcp_tool", "must_ask",
@@ -104,6 +106,13 @@ class ShapeExpectation(_Strict):
         return self
 
 
+class CallExpectation(_Strict):
+    """A ``tool`` step the draft must have: the tool, and a fixed text that each named argument contains."""
+
+    tool: str
+    args: dict[str, str] = Field(default_factory=dict)
+
+
 class EvalCase(_Strict):
     """One request and what a good build of it looks like (see the module docstring)."""
 
@@ -118,6 +127,7 @@ class EvalCase(_Strict):
     expect_questions: list[list[str]] = Field(default_factory=list)
     kinds: KindExpectation
     shape: ShapeExpectation
+    calls: list[CallExpectation] = Field(default_factory=list)
     notes: str = ""
 
     @model_validator(mode="after")
@@ -141,6 +151,8 @@ class OwnerAgentFixture(_Strict):
     name: str
     description: str = ""
     kind: str = "custom"
+    current: bool = False
+    connectors: list[str] = Field(default_factory=list)
 
 
 class McpToolFixture(_Strict):
@@ -149,6 +161,8 @@ class McpToolFixture(_Strict):
     name: str = Field(pattern=r"^[a-z][a-z0-9_]{2,63}$")
     server: str
     description: str
+    #: A tool that asks in every mode in a chat (a reviewed connector's send or delete).
+    always_asks: bool = False
     input_schema: dict[str, Any] = Field(default_factory=lambda: {"type": "object", "properties": {}})
 
 

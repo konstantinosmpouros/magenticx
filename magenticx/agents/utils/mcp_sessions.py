@@ -554,12 +554,6 @@ def item_reader_of(tool: Any) -> ItemReader | None:
     return getattr(getattr(tool, "coroutine", None), "read_item", None)
 
 
-def is_guarded(tool: Any) -> bool:
-    """Whether a run's MCP tool always asks first (a reviewed connector's send, share or delete)."""
-    metadata = getattr(tool, "metadata", None)
-    return isinstance(metadata, dict) and metadata.get(META_RULE) == RULE_GUARDED
-
-
 def build_run_tools(opened: Sequence[tuple[_Server, _LiveSession, list[types.Tool]]],
                     outcomes: dict[str, str], *, can_ask: bool = False) -> McpRunTools:
     """Turn each opened session's tool list into the run's named, tagged tools."""
@@ -887,7 +881,6 @@ __all__ = [
     "McpRunTools",
     "build_run_tools",
     "close_mcp_pool",
-    "is_guarded",
     "open_mcp_sessions",
     "warm_mcp_sessions",
     "resolve_servers",

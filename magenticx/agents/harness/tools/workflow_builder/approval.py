@@ -41,6 +41,7 @@ from harness.tools.workflow_builder.session import EditedMeanwhile, WorkflowBuil
 from harness.workflows.nodes import NODE_KINDS, WorkflowNode
 from harness.workflows.nodes.agent_step import AgentNode
 from harness.workflows.nodes.fetch import FetchNode
+from harness.workflows.nodes.tool import ToolNode
 from harness.workflows.spec import WorkflowSpec, canonical_json, normalize_spec
 from harness.workflows.store import StaleDraft
 from harness.workflows.strict import acts_outside
@@ -53,6 +54,16 @@ APPROVED: ContextVar[dict[str, Any] | None] = ContextVar("approved_workflow_call
 #: Calls that change which workflow is meant or what is in it, or that ask for themselves:
 #: with one of them beside it in a reply, a question could be about something else by then.
 _BESIDE = frozenset({BUILD_TOOL_NAME, OPEN_TOOL_NAME, PATCH_TOOL_NAME, TEST_TOOL_NAME, FINISH_TOOL_NAME})
+
+
+#: Arguments that say who something goes to, without their case and ``_``.
+_RECIPIENT_KEYS = frozenset({
+    "to", "cc", "bcc", "recipient", "recipients", "torecipients", "ccrecipients", "bccrecipients", "torecipient",
+    "attendees", "attendeeemails", "addedattendees", "email", "emails", "emailaddress", "useremail",
+    "channel", "channels", "channelid", "channelname", "chatid", "phone", "phonenumber",
+})
+#: What else stands beside an address in such an argument.
+_NOT_AN_ADDRESS = frozenset({"name", "displayname", "type", "role", "responsestatus", "status"})
 
 
 class NotReady(Exception):
@@ -168,7 +179,11 @@ async def _card(
         "schedule": schedule,
         "after": after,
         "steps": [label_of(step) for step in steps if not step.is_trigger and step.kind != "end"],
-        "changes": [{"step": label_of(step), **used_by(step, builds)} for step in steps if acts_outside(step, read_only)],
+        "changes": [
+            {"step": label_of(step), **used_by(step, builds),
+             **(goes_to(step.node.config.get("args")) if isinstance(step, ToolNode) else {})}
+            for step in steps if acts_outside(step, read_only)
+        ],
         "needs": [*needs][:MAX_CARD_NEEDS],
         "fingerprint": fingerprint(plain(spec)),
     }
@@ -189,6 +204,33 @@ def used_by(step: WorkflowNode, builds: WorkflowBuilds) -> dict[str, Any]:
         return {"tool": "fetch", "server": host if host and "{{" not in host else None}
     name = step.config.tool.name
     return {"tool": name, "server": next((e.get("server") for e in builds.options.tools() if e["name"] == name), None)}
+
+
+def goes_to(args: Any) -> dict[str, Any]:
+    """Who a tool's arguments send something to: ``to`` are the fixed ones, all of them, and
+    ``toFromData`` says that some are known only when it runs. Nothing asks again later, so
+    the user must see it now. Empty when the arguments name nobody."""
+    fixed: dict[str, None] = {}
+    from_data = False
+
+    def walk(value: Any, named: bool) -> None:
+        nonlocal from_data
+        if isinstance(value, Mapping):
+            for key, item in value.items():
+                plain_key = str(key).replace("_", "").replace("-", "").lower()
+                if not (named and plain_key in _NOT_AN_ADDRESS):
+                    walk(item, named or plain_key in _RECIPIENT_KEYS)
+        elif isinstance(value, (list, tuple)):
+            for item in value:
+                walk(item, named)
+        elif named and isinstance(value, str) and value.strip():
+            if "{{" in value:
+                from_data = True
+            else:
+                fixed[value.strip()] = None
+
+    walk(args, False)
+    return {**({"to": [*fixed]} if fixed else {}), **({"toFromData": True} if from_data else {})}
 
 
 async def review(builds: WorkflowBuilds, call: Mapping[str, Any], calls: Sequence[Mapping[str, Any]]) -> dict[str, Any] | None:
@@ -280,6 +322,7 @@ __all__ = [
     "ask_about",
     "begin_if_needed",
     "fingerprint",
+    "goes_to",
     "label_of",
     "plain",
     "publish",

@@ -12,9 +12,9 @@ from typing import Any
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.database import ConversationTable, MessageTable
-from engine.agents import model_availability
-from engine.agents.catalog import get_agent_by_id, get_cached_agents, is_hidden_agent, list_user_agents
+from core.database import AgentTable, ConversationTable, MessageTable
+from engine.agents import connectors, model_availability, tool_prefs
+from engine.agents.catalog import get_agent_by_id, is_hidden_agent, list_platform_agents, list_user_agents
 from engine.agents.command_agents import newest_on_branch
 from engine.conversations.manage import answer_in_progress
 from engine.inference.runs.decisions import run_is_interactive
@@ -59,30 +59,43 @@ def workflow_build_context(run: MessageTable, conversation: ConversationTable, a
     return context
 
 
-async def require_builder(db: AsyncSession, conversation_id: str, body: AgentCallIn) -> None:
-    """``404`` unless ``body.run_id`` is being answered now in this user's
+async def require_builder(db: AsyncSession, conversation_id: str, body: AgentCallIn) -> AgentTable:
+    """The agent that answers. ``404`` unless ``body.run_id`` is being answered now in this user's
     conversation, ``403`` where its agent may not build workflows."""
     run, conversation = await answer_in_progress(db, body.user_id, conversation_id, body.run_id)
     agent = await get_agent_by_id(run.agent_id) if run.agent_id else None
     if not may_build_workflows(run, conversation, agent):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not available in this conversation.")
+    return agent
 
 
 async def workflow_options(db: AsyncSession, conversation_id: str, body: AgentCallIn) -> WorkflowOptionsOut:
     """The agents and models the steps of the user's workflow may use."""
-    await require_builder(db, conversation_id, body)
+    builder = await require_builder(db, conversation_id, body)
     return WorkflowOptionsOut(
-        agents=await _owner_agents(db, body.user_id), models=await _owner_models(db, body.user_id)
+        agents=await _owner_agents(db, body.user_id, builder.id), models=await _owner_models(db, body.user_id)
     )
 
 
-async def _owner_agents(db: AsyncSession, user_id: str) -> list[WorkflowAgentOption]:
-    rows = [*get_cached_agents(), *await list_user_agents(db, user_id)]
-    return [
-        WorkflowAgentOption(id=a.id, name=a.name, description=(a.description or "")[:_MAX_DESCRIPTION],
-                            kind="custom" if a.owner_user_id else "platform")
-        for a in rows if not is_hidden_agent(a)
-    ][:MAX_AGENTS]
+async def _owner_agents(db: AsyncSession, user_id: str, current_id: str) -> list[WorkflowAgentOption]:
+    """The user's agents, the one of the conversation first, each with the connectors a step of it can use.
+
+    A connector is on for every agent, but for the tools the user switched off for one.
+    """
+    rows = [a for a in (*await list_platform_agents(db), *await list_user_agents(db, user_id)) if not is_hidden_agent(a)]
+    rows.sort(key=lambda a: a.id != current_id)
+    servers = await connectors.connector_tool_keys(db, user_id)
+    switched_off = await tool_prefs.disabled_by_agent(db, user_id)
+    found = []
+    for a in rows[:MAX_AGENTS]:
+        off = switched_off.get(a.slug, set())
+        found.append(WorkflowAgentOption(
+            id=a.id, name=a.name, description=(a.description or "")[:_MAX_DESCRIPTION],
+            kind="custom" if a.owner_user_id else "platform", current=a.id == current_id,
+            connectors=sorted(server for server, keys in servers.items() if set(keys) - off),
+            tools_off=sorted(key for keys in servers.values() for key in keys if key in off),
+        ))
+    return found
 
 
 async def _owner_models(db: AsyncSession, user_id: str) -> list[WorkflowModelOption]:

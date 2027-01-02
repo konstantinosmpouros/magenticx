@@ -460,8 +460,10 @@ class WorkflowBuilds:
                     f"{PATCH_TOOL_NAME}, then call {FINISH_TOOL_NAME}." if failed
                     else f"The workflow is not saved yet. If a part of what they asked for has no step, add it with {PATCH_TOOL_NAME} "
                          f"now, tested or not. Then call {FINISH_TOOL_NAME}: the user is asked, and then it runs.")
-            return (f"(From the app, not the user.) {left} Only if you cannot go on without an answer from the user, ask them. The user "
-                    "has already read your last message: do not repeat it.")
+            return (f"(From the app, not the user.) {left} Write nothing to the user meanwhile: they have read your last message. "
+                    "After it, one short message, without what you already said. Only if you cannot go on without an answer "
+                    f"from the user, ask them. Only if it truly cannot be built, say so once, in two sentences: the "
+                    "reason, and the one best other way.")
         await self.close("finished_with_issues" if failed else "stopped")
         return None
 

@@ -30,7 +30,10 @@ def _wire(monkeypatch, seeded_agent):
         return None
 
     monkeypatch.setattr(manage, "get_agent_by_id", agent)
-    monkeypatch.setattr(agent_schedules, "get_cached_agents", lambda: [seeded_agent])
+    async def platform_agents(_db):
+        return [seeded_agent]
+
+    monkeypatch.setattr(agent_schedules, "list_platform_agents", platform_agents)
     monkeypatch.setattr(agent_schedules, "workflows_for_agent", no_workflows)
 
 

@@ -38,6 +38,7 @@ from typing import Any, Literal
 from pydantic import ValidationError
 
 from harness.workflows.errors import TemplateError
+from harness.workflows.field_errors import message_of
 from harness.workflows.nodes import NODE_KINDS, WorkflowNode
 from harness.workflows.nodes.end import EndNode
 from harness.workflows.nodes.join import JoinNode
@@ -47,6 +48,7 @@ from harness.workflows.spec import (
     MAX_NODES,
     MAX_SPEC_BYTES,
     RESERVED_NAMES,
+    NodeSettings,
     WorkflowSpec,
     spec_size_bytes,
     type_matches,
@@ -68,6 +70,13 @@ class ValidationIssue:
 
     def as_dict(self) -> dict[str, Any]:
         return {"nodeId": self.node_id, "path": self.path, "message": self.message, "severity": self.severity}
+
+
+#: Fields of a step that models write into its config, and where they belong.
+_OUTSIDE_CONFIG = {
+    **dict.fromkeys(NodeSettings.model_fields, "in the step's settings, not in its config"),
+    **dict.fromkeys(("id", "kind", "label", "settings"), "on the step itself, beside its config"),
+}
 
 
 def _loc_path(prefix: str, loc: Iterable[Any]) -> str:
@@ -95,7 +104,7 @@ def _shape_issues(raw: Any, exc: ValidationError) -> list[ValidationIssue]:
     for err in exc.errors():
         loc = tuple(err.get("loc", ()))
         node_id = _raw_node_id(raw, loc[1]) if len(loc) > 1 and loc[0] == "nodes" else None
-        issues.append(ValidationIssue(node_id, _loc_path("", loc) or "$", err.get("msg", "Invalid value.")))
+        issues.append(ValidationIssue(node_id, _loc_path("", loc) or "$", message_of(err, WorkflowSpec)))
     return issues
 
 
@@ -192,7 +201,7 @@ def _build_nodes(
         except ValidationError as exc:
             for err in exc.errors():
                 path = _loc_path(f"nodes[{index}].config", err.get("loc", ()))
-                issues.append(ValidationIssue(node.id, path, err.get("msg", "Invalid value.")))
+                issues.append(ValidationIssue(node.id, path, message_of(err, cls.Config, _OUTSIDE_CONFIG)))
             continue
         for path, message in instance.validate_semantics():
             issues.append(ValidationIssue(node.id, f"nodes[{index}].config.{path}", message))

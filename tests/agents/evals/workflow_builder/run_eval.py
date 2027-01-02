@@ -43,6 +43,7 @@ os.environ.setdefault("INTERNAL_SERVICE_SECRET", "workflow-eval-serves-no-route"
 os.environ.setdefault("MCP_GATEWAY_URL", "http://mcp-gateway.invalid:4750")
 
 import psycopg  # noqa: E402
+from langgraph.checkpoint.memory import MemorySaver  # noqa: E402
 from psycopg import conninfo, sql  # noqa: E402
 from psycopg.rows import dict_row  # noqa: E402
 from psycopg_pool import AsyncConnectionPool  # noqa: E402
@@ -65,6 +66,7 @@ from evals.workflow_builder.grader import (  # noqa: E402
     render_markdown,
 )
 from evals.workflow_builder.judge import judge_case  # noqa: E402
+from harness.checkpointer.store import set_checkpointer  # noqa: E402
 from harness.memory.pool import set_memory_pool  # noqa: E402
 from harness.models.catalog import CATALOG, refresh_catalog  # noqa: E402
 from harness.models.credentials import InvalidProviderCredentials, ProviderCredentials  # noqa: E402
@@ -72,6 +74,7 @@ from harness.models.factory import build_chat_model  # noqa: E402
 from harness.models.spec import InvalidModelSpec, parse_spec, provider_of  # noqa: E402
 from harness.workflows.catalog import tool_catalog  # noqa: E402
 from harness.workflows.nodes import NODE_KINDS  # noqa: E402
+from harness.workflows.snapshots import WorkflowTestStore  # noqa: E402
 from harness.workflows.store import WorkflowStore  # noqa: E402
 from harness.workflows.strict import validate_strict  # noqa: E402
 
@@ -200,11 +203,15 @@ class _Database:
         await self.pool.open()
         store = WorkflowStore(self.pool)
         await store.setup()
+        # What a step's test reads first. Without them it says "workflows are unavailable", not that the user declined.
+        await WorkflowTestStore(self.pool).setup()
+        set_checkpointer(MemorySaver())
         set_memory_pool(self.pool)
         return store
 
     async def __aexit__(self, *_exc: object) -> None:
         set_memory_pool(None)
+        set_checkpointer(None)
         if self.pool is not None:
             await self.pool.close()
         if self.throwaway and self.name:

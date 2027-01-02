@@ -434,25 +434,102 @@ def _mcp(name, server, rule=None):
                            metadata={"mcp_server_id": server, **({"mcp_rule": rule} if rule else {})})
 
 
-async def test_the_options_are_the_owners_and_name_the_tools_that_always_ask_apart(m, fake_store):
+async def test_the_options_are_the_owners_and_every_tool_of_their_connectors(m, fake_store, bridge):
     sessions = importlib.import_module("utils.mcp_sessions")
-    guarded = _mcp("gmail__send", "gmail")
-    guarded.metadata[sessions.META_RULE] = sessions.RULE_GUARDED
-    _, _, tools = await _begun(m, fake_store, live_tools=[_mcp("gh__create_issue", "gh"), guarded])
-    assert [a["id"] for a in (await _call(tools, "workflow_options", what="agents"))["agents"]] == ["agent-1"]
+    bridge.value = {**OWNED, "agents": [{"id": "here", "name": "Omni", "current": True, "connectors": ["gmail"], "tools_off": ["gmail/send"]},
+                                        *OWNED["agents"]]}
+    _, _, tools = await _begun(m, fake_store, live_tools=[_mcp("gh__create_issue", "gh"), _mcp("gmail__send", "gmail", sessions.RULE_GUARDED)])
+    agents = (await _call(tools, "workflow_options", what="agents"))["agents"]
+    assert [a["id"] for a in agents] == ["here", "agent-1"]
+    assert (agents[0]["current"], agents[0]["connectors"], agents[0]["tools_off"]) == (True, ["gmail"], ["gmail/send"])
     assert {x["spec"] for x in (await _call(tools, "workflow_options", what="models"))["models"]} == {
         "anthropic:claude-x", "openai:gpt-x"}
-    listed = (await _call(tools, "workflow_options", what="tools"))["tools"]
-    assert "gh__create_issue" in {t["name"] for t in listed}
-    for query in ("", "issue", "nothing has this name"):  # whatever it looked for
-        asks = await _call(tools, "workflow_options", what="tools", query=query)
-        assert "gmail__send" not in {t["name"] for t in asks["tools"]}  # a tool step has nobody to ask
-        assert asks["alwaysAsk"] == {"tools": {"gmail": ["gmail__send"]}, "note": m.rules.ALWAYS_ASKS_GUIDE}
-    as_step = [{"op": "add_node", "kind": "tool", "config": {"tool": {"source": "mcp", "name": "gmail__send"}, "args": {}}}]
-    assert m.rules.ALWAYS_ASKS_GUIDE in (await _call(tools, "draft_patch", ops=as_step))["error"]
-    result = await _call(tools, "workflow_options", what="tools", query="issue", server="gh")
-    [found] = result["tools"]
-    assert "alwaysAsk" not in result and found["server"] == "gh" and len(found["description"]) <= m.tool.MAX_LISTED_DESCRIPTION
+    # One that always asks in a chat too: as a step it runs by itself.
+    assert {"gh__create_issue", "gmail__send"} <= {t["name"] for t in (await _call(tools, "workflow_options", what="tools"))["tools"]}
+    [found] = (await _call(tools, "workflow_options", what="tools", query="issue", server="gh"))["tools"]
+    assert found["server"] == "gh" and len(found["description"]) <= m.tool.MAX_LISTED_DESCRIPTION
+
+
+def _mail(name="create_draft", *, long=False):
+    """A mail tool as Gmail serves it; ``long``: with a schema too big to list whole."""
+    about = {"description": "x" * 900} if long else {}
+    tool = _mcp(name, "gmail")
+    tool.args_schema = {"type": "object", "required": ["to"], "properties": {
+        "to": {"type": "array", "items": {"type": "string"}, **about}, "subject": {"type": "string", **about},
+        "body": {"type": "string", **about}, "cc": {"type": "array", **about}, "htmlBody": {"type": "string", **about}}}
+    return tool
+
+
+@pytest.mark.parametrize("long", [False, True])
+async def test_the_tools_come_with_their_arguments_and_one_whole_step(m, fake_store, long):
+    """The live failure: a long schema was left out, and the agent said that the step takes no recipient."""
+    _, _, tools = await _begun(m, fake_store, live_tools=[_mail(long=long)])
+    listed = await _call(tools, "workflow_options", what="tools", query="issue", server="gmail")
+    [tool] = listed["tools"]
+    assert list(tool["inputSchema"]["properties"]) == ["to", "subject", "body", "cc", "htmlBody"] and tool["inputSchema"]["required"] == ["to"]
+    assert len(json.dumps(tool["inputSchema"])) < 4_200
+    step = listed["exampleStep"]
+    assert step["config"] == {"tool": {"source": "mcp", "name": "create_draft"},
+                              "args": {"to": ["<to>"], "body": "{{nodes.write.output.text}}", "subject": "<subject>", "cc": ["<cc>"]}}
+    assert "`args`, beside `tool`" in step.pop("note")
+    ops = [{"op": "add_node", "id": "go", "kind": "trigger.manual"}, {"op": "add_node", "id": "write", "kind": "set", "after": "go", "config": {"values": {"text": "Hi"}}}, step]
+    issues = (await _call(tools, "draft_patch", ops=ops))["issues"]
+    assert issues and all("placeholder" in issue["message"] for issue in issues)  # right but for what it must fill in
+
+
+@pytest.mark.parametrize("config", [
+    {"tool": {"source": "mcp", "name": "create_draft", "arguments": {"to": ["a@b.co"]}}},
+    {"tool": {"name": "create_draft", "server": "gmail"}, "input": {"to": ["a@b.co"]}},
+    {"server": "gmail", "tool": "create_draft", "arguments": {"to": ["a@b.co"]}},
+    {"tool": "gmail/create_draft", "parameters": {"to": ["a@b.co"]}},
+])
+async def test_a_tool_step_is_taken_as_models_write_it(m, fake_store, config):
+    builds, _, tools = await _begun(m, fake_store, live_tools=[_mail()])
+    done = await _call(tools, "draft_patch", ops=[
+        {"op": "add_node", "id": "go", "kind": "trigger.manual"}, {"op": "add_node", "id": "send", "kind": "tool", "after": "go", "config": config}])
+    assert done["ok"] and done["issues"] == []
+    settled = {"tool": {"source": "mcp", "name": "create_draft"}, "args": {"to": ["a@b.co"]}}
+    assert builds.draft_of(await builds.current())["nodes"][1]["config"] == settled
+    # A patch of the step: what is written now replaces what was there.
+    patch = {"op": "update_node", "id": "send", "config_patch": {"tool": {"name": "create_draft", "arguments": {"to": ["new@b.co"]}}}}
+    assert (await _call(tools, "draft_patch", ops=[patch]))["issues"] == []
+    assert builds.draft_of(await builds.current())["nodes"][1]["config"]["args"] == {"to": ["new@b.co"]}
+
+
+async def test_a_wrong_field_is_told_which_exist_and_where_it_belongs(m, fake_store):
+    _, _, tools = await _begun(m, fake_store, live_tools=[_mail()])
+
+    async def said(config: dict, kind: str = "tool") -> str:
+        done = await _call(tools, "draft_patch", ops=[{"op": "add_node", "id": "x", "kind": kind, "config": config}, {"op": "remove_node", "id": "x"}])
+        assert done["ok"]
+        done = await _call(tools, "draft_patch", ops=[{"op": "add_node", "id": "x", "kind": kind, "config": config}])
+        await _call(tools, "draft_patch", ops=[{"op": "remove_node", "id": "x"}])
+        return " ".join(issue["message"] for issue in done["issues"])
+
+    ref = {"source": "mcp", "name": "create_draft"}
+    assert "'argument' is not a field here. The fields here: tool, args. Did you mean 'args'?" in await said({"tool": ref, "argument": {}})
+    assert "The fields here: source, name." in await said({"tool": {**ref, "version": 2}})
+    assert "It belongs inside 'tool'." in await said({"tool": ref, "name": "x"})
+    assert "'retry' is not a field here" in (text := await said({"tool": ref, "retry": {}})) and "in the step's settings" in text
+    # An operation with a field of another one, and settings that are wrong.
+    add = {"op": "add_node", "kind": "set", "settings": {"retry": {}}}
+    wrong = (await _call(tools, "draft_patch", ops=[add]))["error"]
+    assert "Operation 1 (add_node, settings): 'settings' is not a field here." in wrong and "inside settings_patch" in wrong
+    await _call(tools, "draft_patch", ops=[{"op": "add_node", "id": "s", "kind": "set"}])
+    assert "The fields here: retry, on_error" in (await _call(tools, "draft_patch", ops=[
+        {"op": "update_node", "id": "s", "settings_patch": {"tries": 3}}]))["error"]
+
+
+@pytest.mark.parametrize(("args", "said"), [
+    ({"to": ["a@b.co", "a@b.co"], "cc": "c@d.co", "body": "to x@y.z"}, {"to": ["a@b.co", "c@d.co"]}),
+    ({"channel_id": "#eng", "text": "{{nodes.write.output.text}}"}, {"to": ["#eng"]}),
+    ({"to": "{{nodes.read.output.result.from}}", "bcc": ["me@b.co"]}, {"to": ["me@b.co"], "toFromData": True}),
+    ({"message": {"toRecipients": [{"emailAddress": {"address": "a@b.co", "name": "Ann"}}]}}, {"to": ["a@b.co"]}),
+    ({"messageId": "1"}, {}),
+    (None, {}),
+])
+def test_who_a_step_sends_to(m, args, said):
+    assert m.approval.goes_to(args) == said
 
 
 async def test_the_agent_reads_what_a_step_returns_and_hears_of_a_path_that_skips_it(m, fake_store):
@@ -650,7 +727,7 @@ async def test_the_approval_says_what_the_workflow_does_read_from_it(m, fake_sto
         {"op": "add_node", "id": "get", "kind": "tool", "label": "Get issues", "after": "at",
          "config": {"tool": {"source": "mcp", "name": "gh__list"}}},
         {"op": "add_node", "id": "post", "kind": "tool", "label": "Post them", "after": "get",
-         "config": {"tool": {"source": "mcp", "name": "slack__post"}}},
+         "config": {"tool": {"source": "mcp", "name": "slack__post"}, "args": {"channel": "#eng", "cc": "{{nodes.get.output.result}}"}}},
         {"op": "add_node", "id": "hook", "kind": "fetch", "label": "Tell the site", "after": "post",
          "config": {"method": "POST", "url": "https://api.acme.test/x"}},
         {"op": "add_node", "id": "end", "kind": "end", "after": "hook"},
@@ -661,7 +738,7 @@ async def test_the_approval_says_what_the_workflow_does_read_from_it(m, fake_sto
         "name": "Digest", "existing": False, "ownChanges": False, "after": None, "needs": [],
         "schedule": {"kind": "cron", "spec": {"cron_expr": "0 8 * * 1-5"}, "timezone": "Europe/Athens"},
         "steps": ["Get issues", "Post them", "Tell the site"],
-        "changes": [{"step": "Post them", "tool": "slack__post", "server": "slack"},
+        "changes": [{"step": "Post them", "tool": "slack__post", "server": "slack", "to": ["#eng"], "toFromData": True},
                     {"step": "Tell the site", "tool": "fetch", "server": "api.acme.test"}],
         "fingerprint": card["fingerprint"],
     }
@@ -917,7 +994,7 @@ async def test_an_open_build_ends_with_the_answer(m, fake_store):
     builds, events, tools = await _begun(m, fake_store)
     created = (await _call(tools, "draft_patch", ops=GOOD_OPS))["workflowId"]
     note = await builds.end()  # a half workflow is one the agent goes on with, not one it finishes
-    assert "workflow_finish" in note and "has no step, add it" in note and await builds.end() is None
+    assert "workflow_finish" in note and "has no step, add it" in note and "Write nothing to the user meanwhile" in note and await builds.end() is None
     (draft,) = _card_events(events, "WORKFLOW_DRAFT")
     assert (draft["status"], draft["approval"]) == ("stopped", "not_asked") and fake_store.rows[created]["status"] == "draft"
 

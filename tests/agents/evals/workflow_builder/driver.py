@@ -24,8 +24,8 @@ no step is run, so an eval sends and changes nothing: the user of an eval declin
 every test.
 
 The transcript keeps tool **names** and counts (from the final state's
-messages), which files of the ``workflows`` skill it opened, the tokens its model
-reported, the questions and scripted answers, the card's outcome and the
+messages), which files of the ``workflows`` skill it opened, how many replies it
+wrote and how long, the tokens its model reported, the questions and scripted answers, the card's outcome and the
 final draft read back from the store. No prompt, model text or tool result is
 kept or logged.
 """
@@ -57,7 +57,7 @@ from harness.tools.workflow_builder.options import OwnerCatalog
 from harness.tools.workflow_builder.session import WorkflowBuilds
 from harness.workflows.store import WorkflowStore
 from utils.agents import AGENT_REGISTRY
-from utils.mcp_sessions import META_SERVER
+from utils.mcp_sessions import META_RULE, META_SERVER, RULE_GUARDED
 
 logger = get_logger(__name__)
 
@@ -136,7 +136,7 @@ class EvalEnv:
         """The fixture's MCP tools as live-looking tool objects."""
         return [
             FakeMcpTool(name=tool.name, description=tool.description, args_schema=dict(tool.input_schema),
-                        metadata={META_SERVER: tool.server})
+                        metadata={META_SERVER: tool.server, **({META_RULE: RULE_GUARDED} if tool.always_asks else {})})
             for tool in self.owner.mcp_tools
         ]
 
@@ -251,6 +251,8 @@ async def _build_once(case: EvalCase, env: EvalEnv, transcript: Transcript, run_
     messages = list((state.values or {}).get("messages") or [])
     sequence, total = _tool_calls(messages)
     transcript.skill_files, transcript.usage = _skill_files(messages), _usage(messages)
+    replies = [message.text for message in messages if isinstance(message, AIMessage) and not message.tool_calls and message.text]
+    transcript.replies, transcript.reply_chars = len(replies), sum(map(len, replies))
     transcript.tool_sequence = sequence
     transcript.tool_calls = dict(Counter(sequence))
     transcript.tool_call_total = total

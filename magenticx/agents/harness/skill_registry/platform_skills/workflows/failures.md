@@ -15,7 +15,7 @@ Ask for two things: the step where it stopped, and its message (Automations, Wor
 | `The response is not valid JSON` | An error or sign-in page, or the address of a page for people | Test the step and look at the address |
 | `The request timed out`, `The tool call timed out` | The source is slow | `retry`, and a higher `timeout_seconds` |
 | `is not available to this run` | The connector was removed or needs a new sign-in | The user connects it again |
-| `always asks before it runs` | A guarded tool in a `tool` step | An `agent` step that has the connector |
+| `The service asks the user itself` | The service (Gmail does it) wants the user's own yes for this call, and a run has nobody there | Say so. The other way is a tool that writes a draft, which the user sends |
 | `The model did not answer within` | Too much text, or too long an answer | Less data, a shorter answer, a higher `timeout_seconds` |
 | `does not match the schema`, `The model's reply is not valid JSON` | The fields are unclear, or the answer was cut | Fewer fields, a description for each, a higher `max_output_tokens` |
 | `The script exited with code` | An error in the script; its last lines follow | Correct it, and handle an empty list and null |

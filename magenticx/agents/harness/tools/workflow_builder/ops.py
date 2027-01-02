@@ -21,8 +21,9 @@ import copy
 import re
 from typing import Annotated, Any, Literal, Union
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
+from harness.workflows.field_errors import message_of
 from harness.workflows.nodes import NODE_KINDS
 from harness.workflows.spec import (
     BRANCH_PATTERN,
@@ -131,6 +132,24 @@ PatchOp = Annotated[
     Field(discriminator="op"),
 ]
 PATCH_OPS = TypeAdapter(list[PatchOp])
+_OPS: dict[str, type[_Op]] = {
+    "add_node": AddNode, "update_node": UpdateNode, "remove_node": RemoveNode, "connect": Connect,
+    "disconnect": Disconnect, "set_inputs": SetInputs, "set_meta": SetMeta, "add_note": AddNote,
+}
+#: A step's run settings are their own operation, after the step is there.
+_ELSEWHERE = dict.fromkeys(("settings", *NodeSettings.model_fields), "in an update_node of the step, inside settings_patch")
+
+
+def wrong_operation(exc: ValidationError) -> str:
+    """What is wrong with the first operation that is not one, and how it is written."""
+    error = exc.errors()[0]
+    loc = tuple(error.get("loc") or ())
+    number = f"Operation {loc[0] + 1}" if loc and isinstance(loc[0], int) else "The operations"
+    model = _OPS.get(str(loc[1])) if len(loc) > 1 else None
+    if model is None:
+        return f"{number}: {error['msg']}"
+    path = ".".join(str(part) for part in loc[2:])
+    return f"{number} ({loc[1]}{f', {path}' if path else ''}): {message_of({**error, 'loc': loc[2:]}, model, _ELSEWHERE)}"
 
 
 def _node_index(draft: dict[str, Any], node_id: str) -> int | None:
@@ -227,8 +246,8 @@ def _update_node(draft: dict[str, Any], index: int, op: UpdateNode) -> str:
         merged = {**(node.get("settings") or {}), **op.settings_patch}
         try:
             node["settings"] = NodeSettings.model_validate(merged).model_dump(mode="json")
-        except ValueError as exc:
-            raise PatchRefused(index, f"Invalid settings for '{op.id}': {str(exc).splitlines()[0][:200]}") from exc
+        except ValidationError as exc:
+            raise PatchRefused(index, f"Invalid settings for '{op.id}': {message_of(exc.errors()[0], NodeSettings)}") from exc
     return op.id
 
 
@@ -245,8 +264,8 @@ def _set_inputs(draft: dict[str, Any], index: int, op: SetInputs) -> None:
     for position, raw in enumerate(op.inputs):
         try:
             inputs.append(InputSpec.model_validate(raw).model_dump(mode="json"))
-        except ValueError as exc:
-            raise PatchRefused(index, f"Input {position + 1} is invalid: {str(exc).splitlines()[0][:200]}") from exc
+        except ValidationError as exc:
+            raise PatchRefused(index, f"Input {position + 1} is invalid: {message_of(exc.errors()[0], InputSpec)}") from exc
     names = [i["name"] for i in inputs]
     if len(set(names)) != len(names):
         raise PatchRefused(index, "Two inputs have the same name.")
@@ -316,4 +335,4 @@ def apply_ops(draft: dict[str, Any], ops: list[Any], *, available: set[str]) -> 
     return work, touched, log
 
 
-__all__ = ["MAX_OPS", "PATCH_OPS", "PatchOp", "PatchRefused", "apply_ops"]
+__all__ = ["MAX_OPS", "PATCH_OPS", "PatchOp", "PatchRefused", "apply_ops", "wrong_operation"]

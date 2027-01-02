@@ -32,4 +32,4 @@ A `code` step picks the item of this pass and says whether there are more.
 - `"on_error": "continue"` lets one bad item pass. Leave it out if the overview must be complete.
 - At most 20 passes. For more items, let `pick` give a group of them in each pass, or say in `assumptions` that only the first 20 are done.
 - A step in the loop that sends does it once for each item. If they asked to approve first, put one `approval` before the loop that shows the whole list, not one in each pass.
-- **Pages**: no `pick` step. Give the number of the pass to the source, `"query": {"page": "{{nodes.each.output.iteration}}"}`. A `set` step saves `{"started": true, "next": "{{nodes.read.output.body.next}}"}`, and the loop has `"mode": "any"` with the rules `state.started` `empty` and `state.next` `exists`. This needs a source that always gives `next`, null on the last page.
+- The pages of one source: `pages.md`.

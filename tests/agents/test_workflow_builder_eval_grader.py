@@ -43,6 +43,7 @@ from evals.workflow_builder.grader import (
     make_referee,
     percentile,
     render_markdown,
+    shape_problems,
     unasked_approvals,
 )
 from evals.workflow_builder.judge import judge_prompt, parse_judge_reply
@@ -290,6 +291,18 @@ def test_unasked_approvals_the_pattern_and_the_tokens_are_reported(referee, case
     assert summary.usage == Usage(input=9000, output=800, cached=6000)  # the other model reported none
     text = render_markdown(summary, grades)
     assert "| yes | 9,000 (6,000) / 800 |" in text and "1 approval step(s) nobody asked for" in text
+
+
+def test_a_case_says_which_tools_it_must_call_and_to_whom(referee, cases):
+    case = cases["mcp-mail-of-the-week"]
+
+    def problems(to):
+        nodes = [{"id": "a", "kind": "tool", "config": {"tool": {"source": "mcp", "name": name}, "args": args}}
+                 for name, args in (("gmail_search", {"query": "x"}), ("gmail_send_email", {"to": to}))]
+        return [line for line in shape_problems({"nodes": nodes, "edges": []}, case, referee) if "step with" in line]
+
+    assert problems("me@acme.io") == [] and problems(["me@acme.io"]) == []
+    assert problems("{{nodes.read.output.result.from}}") == ["no gmail_send_email step with {'to': 'me@acme.io'}"]
 
 
 def test_small_helpers():

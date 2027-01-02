@@ -50,6 +50,16 @@ def get_cached_agents() -> List[AgentTable]:
     return list(_AGENT_CACHE.values())
 
 
+async def list_platform_agents(db: AsyncSession) -> List[AgentTable]:
+    """The active platform agents, from the database while the cache is still empty.
+
+    Nothing fills the cache before somebody opens the agent list, so after a restart
+    a caller of :func:`get_cached_agents` would see none. This does not fill it either:
+    an empty cache is what makes the agent list sync with the agents service.
+    """
+    return get_cached_agents() or await _load_active_agents(db)
+
+
 def is_hidden_agent(agent: Any) -> bool:
     """Whether an agent is one the user never picks (it runs only through its agent command)."""
     return getattr(agent, "hidden", False) is True

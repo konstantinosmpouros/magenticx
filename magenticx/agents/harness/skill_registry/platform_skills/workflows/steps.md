@@ -43,7 +43,7 @@ A workflow has at most 50 steps. One live run of a workflow at a time: a time on
 - **join**: a path between the split and the `join` is a plain chain: no branching step, no loop, no approval, no error path, no end.
 - **loop**: the last step of the body connects back to the loop. Do not put a loop in a loop: the inner one does not start counting again.
 - **agent**: it does not see the conversation, and nobody answers its questions. Write everything in its prompt. With `approval_mode` `ask_changes` it pauses the run before it changes something.
-- **tool**: some tools of a connector always ask the user, such as sending a mail. `workflow_options` names them under `alwaysAsk`. Use an `agent` step that has the connector, and write in its prompt which tool to use and all it needs (address, subject, whole text). The run pauses for the user by itself, so add no `approval` before it, and say in `assumptions` that each run waits for their OK. Without waiting, a tool that only writes a draft is the other way.
+- **tool**: it runs its tool by itself and never asks, also one that sends or deletes. The arguments go in `args`, beside `tool`: `{"tool": {"source": "mcp", "name": "…"}, "args": {…}}`. Who it sends to is fixed text that the user gave.
 - **code**: read `/conversation/input/input.json`, print one JSON value and nothing else. Placeholders work in `inputs`, never in `code`. pandas and numpy are there. Not every deployment has this kind: use only kinds that `build_workflow` listed.
 - **fetch with a key**: put it in a header with an empty value and say in `assumptions` that the user enters it in the step. Never in `query` or the address, where it would be stored as plain text.
 

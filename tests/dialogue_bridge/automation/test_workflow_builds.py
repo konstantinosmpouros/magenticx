@@ -11,9 +11,9 @@ import pytest
 from sqlalchemy import update
 
 import engine.automation.workflow_builds as workflow_builds
-from core.database import AgentTable, ConversationTable, MessageTable
+from core.database import AgentTable, ConversationTable, MessageTable, UserAgentToolPrefTable
 from core.settings import settings
-from engine.agents import model_availability
+from engine.agents import catalog, model_availability
 from engine.automation.workflow_builds import workflow_build_context
 
 
@@ -97,10 +97,20 @@ def ask(client, answer, seeded_user):
 
 async def test_the_options_are_the_users_agents_and_models(ask, monkeypatch, session_factory, seeded_user, seeded_agent):
     hidden = AgentTable(id="h", slug="h", name="Deep research", hidden=True)
-    monkeypatch.setattr(workflow_builds, "get_cached_agents", lambda: [seeded_agent, hidden])
+
+    async def platform_agents(_db):
+        return [hidden, AgentTable(id="other", slug="other", name="Another", description="", is_active=True), seeded_agent]
+
+    async def connector_tools(_db, _user_id):
+        return {"gmail": ["gmail/search", "gmail/send"], "notion": ["notion/read"]}
+
+    monkeypatch.setattr(workflow_builds, "list_platform_agents", platform_agents)
+    monkeypatch.setattr(workflow_builds.connectors, "connector_tool_keys", connector_tools)
     async with session_factory() as db:
         db.add(AgentTable(id="mine", slug="mine", name="Mine", is_active=True, description="d" * 600, icon="",
                           owner_user_id=seeded_user.id))
+        db.add_all(UserAgentToolPrefTable(user_id=seeded_user.id, agent_slug="mine", tool_key=key, state="disabled")
+                   for key in ("gmail/send", "notion/read"))
         await db.commit()
 
     async def choices(db, user_id):
@@ -109,14 +119,27 @@ async def test_the_options_are_the_users_agents_and_models(ask, monkeypatch, ses
 
     monkeypatch.setattr(model_availability, "builder_model_choices", choices)
     options = await ask()
-    assert [(a["id"], a["kind"]) for a in options["agents"]] == [(seeded_agent.id, "platform"), ("mine", "custom")]
-    assert set(options["agents"][0]) == {"id", "name", "description", "kind"}
-    assert len(options["agents"][1]["description"]) == 500
+    assert [(a["id"], a["kind"]) for a in options["agents"]] == [
+        (seeded_agent.id, "platform"), ("other", "platform"), ("mine", "custom")]  # the conversation's own first
+    here, _, mine = options["agents"]
+    assert set(here) == {"id", "name", "description", "kind", "current", "connectors", "tools_off"}
+    assert (here["current"], here["connectors"], here["tools_off"]) == (True, ["gmail", "notion"], [])
+    # One tool off leaves the connector; all of them off takes it away.
+    assert (mine["current"], mine["connectors"], mine["tools_off"]) == (False, ["gmail"], ["gmail/send", "notion/read"])
+    assert len(mine["description"]) == 500
     # The default leads, so the list's cap can never drop it.
     assert options["models"] == [
         {"spec": "anthropic:claude", "name": "Claude", "provider": "anthropic", "default": True},
         {"spec": "openai:gpt-6", "name": "GPT-6", "provider": "openai", "default": False},
     ]
+
+
+async def test_the_platform_agents_are_there_before_anybody_opened_the_agent_list(session_factory, seeded_agent, monkeypatch):
+    """The live failure: after a restart the build was told of no platform agent, its own among them."""
+    monkeypatch.setattr(catalog, "_AGENT_CACHE", {})
+    async with session_factory() as db:
+        assert seeded_agent.id in {agent.id for agent in await catalog.list_platform_agents(db)}
+    assert catalog.get_cached_agents() == []  # still empty: the agent list's own sync is not skipped
 
 
 async def test_nobody_else_gets_them(ask, session_factory, answer, seeded_agent):

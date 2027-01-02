@@ -17,7 +17,7 @@ from harness.tools.approval_policy import mcp_category
 from harness.tools.builtins import ToolCategory
 from harness.tools.conversations.client import ConversationCaller, ConversationCallError
 from harness.workflows.catalog import mcp_listing_entry, tool_catalog
-from utils.mcp_sessions import META_RULE, META_SERVER, RULE_READ, is_guarded
+from utils.mcp_sessions import META_RULE, META_SERVER, RULE_READ
 
 logger = get_logger(__name__)
 
@@ -34,6 +34,11 @@ class OwnerAgent(BaseModel):
     name: str = Field(default="", max_length=200)
     description: str = Field(default="", max_length=2000)
     kind: str = Field(default="", max_length=32)
+    #: The agent of this conversation; the bridge lists it first.
+    current: bool = False
+    #: The connectors (server ids) it has a tool of, and the tool keys of them that are off for it.
+    connectors: list[str] = Field(default_factory=list)
+    tools_off: list[str] = Field(default_factory=list)
 
 
 class OwnerModel(BaseModel):
@@ -71,10 +76,10 @@ def _input_schema(tool: Any) -> dict[str, Any] | None:
 
 
 def mcp_tool_listing(live_tools: Sequence[Any]) -> list[dict[str, Any]]:
-    """Catalogue entries for the user's MCP tools, without a reviewed connector's
-    guarded ones: those always ask, and a Tool step has nobody to ask (plan 53)."""
+    """Catalogue entries for the user's MCP tools, those that always ask in a chat too:
+    a Tool step never asks, choosing the tool is the permission."""
     listing = []
-    for tool in [tool for tool in live_tools if not is_guarded(tool)][:MAX_LISTED_MCP_TOOLS]:
+    for tool in live_tools[:MAX_LISTED_MCP_TOOLS]:
         metadata = getattr(tool, "metadata", None)
         server_id = metadata.get(META_SERVER) if isinstance(metadata, Mapping) else None
         listing.append(mcp_listing_entry(
@@ -94,15 +99,6 @@ class StepOptions:
     def tools(self) -> list[dict[str, Any]]:
         """Every tool a ``tool`` step may call."""
         return [*tool_catalog()["tools"], *mcp_tool_listing(self._live_tools())]
-
-    def always_ask(self) -> dict[str, list[str]]:
-        """The connectors' tools left out of :meth:`tools`, by server: an agent step can use them, and asks.
-        Named, or the agent takes them for missing and says the service cannot do it."""
-        found: dict[str, list[str]] = {}
-        for tool in self._live_tools():
-            if is_guarded(tool):
-                found.setdefault(str(tool.metadata.get(META_SERVER) or ""), []).append(tool.name)
-        return found
 
     def read_only(self) -> frozenset[str]:
         """The connectors' tools that only read, as the platform reviewed or their server marks

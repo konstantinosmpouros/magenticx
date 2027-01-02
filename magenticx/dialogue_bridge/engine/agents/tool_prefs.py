@@ -54,6 +54,17 @@ async def read_prefs(
     )
 
 
+async def disabled_by_agent(db: AsyncSession, user_id: str) -> Dict[str, Set[str]]:
+    """Agent slug → the tool keys this user switched off for it, for all their agents at once."""
+    rows = await db.execute(
+        select(UserAgentToolPrefTable.agent_slug, UserAgentToolPrefTable.tool_key).where(
+            UserAgentToolPrefTable.user_id == user_id, UserAgentToolPrefTable.state == STATE_DISABLED))
+    found: Dict[str, Set[str]] = {}
+    for slug, key in rows.all():
+        found.setdefault(slug, set()).add(key)
+    return found
+
+
 async def read_config(db: AsyncSession, user_id: str, agent_slug: str) -> Dict[str, Any]:
     """The run-config object the agent decodes. Sorted for a stable payload."""
     disabled, enabled, approvals = await read_prefs(db, user_id, agent_slug)

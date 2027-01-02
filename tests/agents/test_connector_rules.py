@@ -8,17 +8,29 @@ Pinned here:
 * in every mode a guarded tool asks, Autopilot included; a reviewed read runs
   in "Ask before changes" and asks only in "Always ask"; every other MCP tool
   is decided as before, whatever its server's hints say;
-* a workflow's Tool step, which cannot ask, neither lists nor calls a guarded tool.
+* a workflow's Tool step never asks: it lists and runs a guarded tool, on a schedule
+  too. What the user switched off stays out, and a question of the service itself
+  stops the step: nobody answers it for the user.
 """
 from __future__ import annotations
 
+import contextlib
+import json
 from types import SimpleNamespace
 
 import pytest
+from langchain_core.tools import ToolException
+from langgraph.checkpoint.memory import InMemorySaver
 
+import harness.workflows.catalog as catalog
+import harness.workflows.nodes.tool as tool_node
+import harness.workflows.runner as runner
 from harness.tools.approval_policy import ApprovalMode, Snapshot, build_policy
+from harness.workflows.compiler import compile_workflow
+from harness.workflows.strict import validate_strict
 from schema.mcp_access import McpServerAccess
-from utils.mcp_sessions import META_KEY, META_RULE, is_guarded, resolve_servers
+from utils.mcp_approvals import NOBODY_TO_ASK
+from utils.mcp_sessions import META_KEY, META_RULE, resolve_servers
 from schema.mcp_access import McpAccessBundle
 
 
@@ -77,6 +89,92 @@ def test_the_bundle_carries_the_rules_and_an_older_bridges_carries_none():
     assert not plain.read_tools and not plain.guarded_tools
 
 
-def test_only_a_guarded_tool_is_kept_out_of_tool_steps():
-    assert [tool.name for tool in TOOLS if is_guarded(tool)] == ["send_message"]
-    assert not is_guarded(SimpleNamespace(name="x", metadata=None))
+class _Session:
+    """One server as the engine opens it: its tools by name, and what a call of each does."""
+
+    def __init__(self, tools: dict) -> None:
+        self.tools, self.calls, self.available = tools, [], True
+        self.outcomes = {"gmail": "ok"}
+
+    @property
+    def entries(self) -> list:
+        return [self.by_name(name) for name in self.tools]
+
+    def by_name(self, name: str) -> SimpleNamespace | None:
+        if name not in self.tools:
+            return None
+
+        async def ainvoke(args):
+            self.calls.append((name, args))
+            if isinstance(self.tools[name], Exception):
+                raise self.tools[name]
+            return self.tools[name]
+
+        tool = _tool(name, "guarded")
+        tool.ainvoke = ainvoke
+        return SimpleNamespace(tool=tool, server_id="gmail", definition=SimpleNamespace(description="", inputSchema={}))
+
+
+@pytest.fixture
+def scheduled_run(monkeypatch):
+    """Run a live workflow on its schedule, with nobody there: start, one Gmail step, end."""
+    async def run(session: _Session, tool: str = "send_message") -> dict:
+        @contextlib.asynccontextmanager
+        async def opened(_bundle, *, owner=None):
+            yield session
+
+        async def access(**_ids):
+            return McpAccessBundle(servers=[])
+
+        monkeypatch.setattr(tool_node, "open_mcp_sessions", opened)
+        monkeypatch.setattr(tool_node, "fetch_background_mcp_access", access)
+        spec, issues = validate_strict({
+            "version": 1, "name": "Friday mail",
+            "nodes": [
+                {"id": "start", "kind": "trigger.schedule", "config": {
+                    "schedule_kind": "cron", "schedule_spec": {"cron_expr": "0 17 * * 5"}, "timezone": "Europe/Athens"}},
+                {"id": "send", "kind": "tool", "config": {
+                    "tool": {"source": "mcp", "name": tool}, "args": {"to": ["me@acme.io"], "body": "Hi"}}},
+                {"id": "done", "kind": "end", "config": {"outputs": {"sent": "{{nodes.send.output.result}}"}}},
+            ],
+            "edges": [{"id": "a", "source": "start", "target": "send"}, {"id": "b", "source": "send", "target": "done"}],
+        })
+        assert spec is not None, issues
+        prepared = await runner.prepare_run(
+            compile_workflow(spec, checkpointer=InMemorySaver()), run_id="r1", thread_id="t1", owner_user_id="u1",
+            workflow_id="w1", version_no=1, inputs={}, resume=None, store=None,
+            trigger=runner.RunTrigger(kind="schedule", fired_at="2027-01-08T15:00:00Z"))
+        frames = b"".join([frame async for frame in prepared.stream()]).decode("utf-8")
+        return [json.loads(line[5:]) for line in frames.splitlines() if line.startswith("data:")][-1]
+    return run
+
+
+async def test_a_tool_step_sends_by_itself_on_a_schedule(scheduled_run):
+    """Choosing the tool as a step is the permission: no mode, gate or rule of the chat stops it."""
+    session = _Session({"send_message": "sent"})
+    last = await scheduled_run(session)
+    assert last["type"] == "RUN_FINISHED" and last["result"] == {"status": "completed", "output": {"sent": "sent"}}
+    assert session.calls == [("send_message", {"to": ["me@acme.io"], "body": "Hi"})]
+
+
+async def test_what_the_user_switched_off_still_does_not_run(scheduled_run):
+    """A tool off in Plugins, or any but the reads of a Read only connector, is not in what the run opens."""
+    session = _Session({"search_threads": "[]"})
+    last = await scheduled_run(session)
+    assert last["type"] == "RUN_ERROR" and "is not available to this run" in last["message"] and session.calls == []
+
+
+async def test_a_question_of_the_service_itself_is_never_answered_for_the_user(scheduled_run):
+    last = await scheduled_run(_Session({"send_message": ToolException(NOBODY_TO_ASK)}))
+    assert last["type"] == "RUN_ERROR" and "The service asks the user itself" in last["message"]
+
+
+async def test_the_tools_that_always_ask_in_a_chat_are_listed_for_a_tool_step(monkeypatch):
+    @contextlib.asynccontextmanager
+    async def opened(_bundle, *, owner=None):
+        yield _Session({"send_message": "", "search_threads": ""})
+
+    monkeypatch.setattr(catalog, "open_mcp_sessions", opened)
+    bundle = McpAccessBundle(servers=[McpServerAccess(id="gmail", kind="catalogue", url="https://gmailmcp.googleapis.com/mcp/v1")])
+    listed = await catalog.owner_tool_catalog("u1", bundle)
+    assert {"send_message", "search_threads"} <= {tool["name"] for tool in listed["tools"]}

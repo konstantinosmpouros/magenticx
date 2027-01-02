@@ -13,7 +13,9 @@ Only tools the owner can use without a conversation are reachable:
 * MCP — the tools of the servers in the owner's own registry, by their
   model-facing name. There is no MCP catalogue to check a spec against, so the
   name is resolved when the step runs, and a missing one fails the step
-  (``tool_unavailable``);
+  (``tool_unavailable``). **Choosing the tool is the permission to run it**: the
+  step never asks, not even for one that always asks in a chat (sending a mail).
+  A tool the user switched off, or a connector on Read only, is not in the bundle;
 * native — :data:`WORKFLOW_NATIVE_TOOLS`. Native tools are built per run for a
   user, and most need a conversation (files, charts, artifacts, ``ask_user``)
   or are approval-gated writes (``forget``, ``create_skill``); a workflow has
@@ -32,6 +34,7 @@ import json
 from collections.abc import Mapping
 from typing import Any, ClassVar, Literal
 
+from langchain_core.tools import ToolException
 from pydantic import BaseModel, ConfigDict, Field
 
 from harness.agui.emitter import send
@@ -46,7 +49,8 @@ from harness.workflows.nodes.base import (
 )
 from harness.workflows.output_shape import JsonSchema
 from utils.mcp_access import fetch_background_mcp_access
-from utils.mcp_sessions import is_guarded, open_mcp_sessions
+from utils.mcp_approvals import NOBODY_TO_ASK
+from utils.mcp_sessions import open_mcp_sessions
 
 #: Native tools a workflow may call (see the module docstring for why so few).
 WORKFLOW_NATIVE_TOOLS = frozenset({"search_past_conversations"})
@@ -190,9 +194,13 @@ class ToolNode(WorkflowNode):
             entry = mcp_tools.by_name(name)
             if entry is None:
                 raise NodeExecutionError(f"MCP tool '{name}' is not available to this run.", code="tool_unavailable")
-            if is_guarded(entry.tool):
+            try:
+                return await entry.tool.ainvoke(args)
+            except ToolException as exc:
+                if NOBODY_TO_ASK not in str(exc):
+                    raise
+                # The service's question, not ours: nobody but the user may answer it.
                 raise NodeExecutionError(
-                    f"'{name}' always asks before it runs, and a Tool step cannot ask. Use an Agent step.",
-                    code="tool_needs_approval",
-                )
-            return await entry.tool.ainvoke(args)
+                    f"The service asks the user itself before '{name}', and nobody can answer while a workflow runs. "
+                    "It was not done.", code="service_asks",
+                ) from exc

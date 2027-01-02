@@ -4,18 +4,27 @@
 # model the eval runs on (that one is always added).
 
 agents:
+  - id: agent-omni
+    name: Omni
+    description: The agent of the conversation, for anything.
+    kind: platform
+    current: true
+    connectors: [srv-gcal, srv-github, srv-gmail, srv-linear, srv-notion, srv-slack]
   - id: agent-research
     name: Researcher
     description: Searches the web and summarises what it finds, with sources.
     kind: custom
+    connectors: [srv-github, srv-notion]
   - id: agent-support
     name: Support triage
     description: Reads a customer ticket, finds the answer in the help centre and drafts a reply.
     kind: custom
+    connectors: [srv-gmail, srv-slack]
   - id: agent-writer
     name: Writer
     description: Writes blog posts, newsletters and announcements in the company's voice.
     kind: custom
+    connectors: [srv-github, srv-notion]
 
 models: []
 
@@ -104,6 +113,7 @@ mcp_tools:
   - name: gmail_send_email
     server: srv-gmail
     description: Send an email from the user's Gmail account.
+    always_asks: true
     input_schema:
       type: object
       properties:

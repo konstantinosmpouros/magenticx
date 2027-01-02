@@ -39,6 +39,7 @@ EXAMPLES = [
 #: What each script of an example is given, by its step's id.
 SCRIPT_INPUTS = {
     "dates": ({"fired_at": "2027-01-02T23:30:00Z"}, {"today": "2027-01-03", "yesterday": "2027-01-02"}),
+    "add": ({"items": [1, 2], "before": None}, {"total": 2}),
     "pick": ({"items": ["GR", "IT"], "pass": 2}, {"item": "IT", "more": False}),
 }
 
@@ -126,6 +127,8 @@ STATUS = {"ok": True, "status": 200, "body": {"status": {"indicator": "major", "
 CALM = {"ok": True, "status": 200, "body": {"status": {"indicator": "none", "description": "All good"}}}
 QUAKES = {"ok": True, "status": 200, "body": {"features": [{"place": "here"}]}}
 NO_QUAKES = {"ok": True, "status": 200, "body": {"features": []}}
+EPISODES = {"ok": True, "status": 200, "body": {"info": {"next": "page 2"}, "results": [{"id": 1}, {"id": 2}]}}
+LAST_EPISODES = {"ok": True, "status": 200, "body": {"info": {"next": None}, "results": [{"id": 3}]}}
 DOWN = RuntimeError  # a request that gets no answer
 
 # example, what the outside answers by step (a list = one per pass), run values, the end's outputs, messages sent
@@ -150,6 +153,8 @@ RUNS = {
     "loop": ("patterns/loop-items.md-1", {"read": [CALM, CALM, CALM], "write": "All"}, {}, {"overview": "All"}, 0),
     "loop, one fails": ("patterns/loop-items.md-1", {"read": [CALM, DOWN, DOWN, CALM], "write": "Two"}, {}, {"overview": "Two"}, 0),
     "loop, no items": ("patterns/loop-items.md-1", {}, {"inputs": {"countries": []}}, {"overview": "No countries were given."}, 0),
+    "pages": ("patterns/pages.md-1", {"read": [EPISODES, LAST_EPISODES]}, {}, {"total": 3, "left_out_from": None}, 0),
+    "pages, too many": ("patterns/pages.md-1", {"read": [EPISODES] * 20}, {}, {"total": 40, "left_out_from": "page 2"}, 0),
     "ready at the second look": ("patterns/wait-until.md-1", {"read": [STATUS, CALM]}, {}, {"ready": True}, 0),
     "never ready": ("patterns/wait-until.md-1", {"read": [STATUS] * 10}, {}, {"ready": False, "last_status": "major"}, 0),
     "approved": ("patterns/approve-send.md-1", {"write": {"subject": "S", "body": "B"}},

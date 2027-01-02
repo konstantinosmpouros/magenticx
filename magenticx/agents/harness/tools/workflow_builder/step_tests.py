@@ -32,6 +32,7 @@ from harness.tools.workflow_builder.approval import (
     alone,
     begin_if_needed,
     fingerprint,
+    goes_to,
     label_of,
     plain,
     used_by,
@@ -42,6 +43,7 @@ from harness.workflows.errors import TemplateError
 from harness.workflows.nodes import WorkflowNode
 from harness.workflows.nodes.agent_step import AgentNode
 from harness.workflows.nodes.fetch import FetchNode
+from harness.workflows.nodes.tool import ToolNode
 from harness.workflows.runner import RunRefused
 from harness.workflows.spec import WorkflowSpec
 from harness.workflows.strict import acts_outside
@@ -143,7 +145,8 @@ def _card(
     if len(json.dumps(args, ensure_ascii=False, default=str)) > MAX_SHOWN_CHARS:
         raise NotReady("This step would send more than can be shown to the user for their approval, so it is not tested. "
                        "Give a short example in `samples`, or tell the user it was not tested.")
-    return {"workflow": spec.name, "step": label_of(step), **used_by(step, builds), "kind": step.kind, "args": args,
+    return {"workflow": spec.name, "step": label_of(step), **used_by(step, builds),
+            **(goes_to(args) if isinstance(step, ToolNode) else {}), "kind": step.kind, "args": args,
             "fingerprint": fingerprint({**body, "sent": json.loads(json.dumps(shown, default=str))})}
 
 

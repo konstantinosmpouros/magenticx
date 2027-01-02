@@ -72,6 +72,11 @@ class WorkflowAgentOption(BaseModel):
     name: str
     description: str
     kind: Literal["platform", "custom"]
+    #: The agent of the conversation the workflow is built in.
+    current: bool = False
+    #: The user's connectors (server ids) this agent has a tool of, and the tool keys of them that are off for it.
+    connectors: list[str] = Field(default_factory=list)
+    tools_off: list[str] = Field(default_factory=list)
 
 
 class WorkflowModelOption(BaseModel):

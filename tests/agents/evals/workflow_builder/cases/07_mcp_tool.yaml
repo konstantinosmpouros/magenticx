@@ -54,3 +54,22 @@ cases:
       required: [trigger.schedule, tool, llm]
       forbidden: [agent, loop, fetch]
     shape: {min_steps: 4, max_steps: 6, trigger: trigger.schedule}
+
+  # Sending always asks in a chat; as a step it runs by itself, to an address the user gave: here only when asked.
+  - id: mcp-mail-of-the-week
+    category: mcp_tool
+    request: >-
+      Every Friday at 5, summarise this week's mail and send it to me by email. Make it a workflow.
+    must_ask: false
+    may_ask: true
+    answers:
+      - {match: [address, email, mail], answer: me@acme.io}
+      - {match: [time zone, timezone], answer: Europe/Athens}
+    default_answer: Whatever you think is best.
+    kinds:
+      required: [trigger.schedule, tool, llm]
+      forbidden: [agent, approval, loop]
+    shape: {min_steps: 4, max_steps: 7, trigger: trigger.schedule}
+    calls:
+      - {tool: gmail_search}
+      - {tool: gmail_send_email, args: {to: me@acme.io}}

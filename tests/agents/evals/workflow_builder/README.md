@@ -1,6 +1,6 @@
 # Workflow builder eval
 
-Measures how well an ordinary agent (Omni, asked with `/workflow`) turns a request into a draft. 40 requests in `cases/*.yaml`, 5 per category: simple schedules, fetch → LLM → tool, routers, loops, approvals, agent steps, MCP tools, and under-specified requests that must ask.
+Measures how well an ordinary agent (Omni, asked with `/workflow`) turns a request into a draft. 41 requests in `cases/*.yaml`, about 5 per category: simple schedules, fetch → LLM → tool, routers, loops, approvals, agent steps, MCP tools, and under-specified requests that must ask.
 
 **Cost.** Runs only on the owner's go-ahead: about 40 builds (plus 40 judge calls with `--judge`) on the owner's provider key. Never in CI.
 

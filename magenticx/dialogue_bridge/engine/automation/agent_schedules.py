@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import MessageTable, ScheduledTaskTable, UserTable
 from core.settings import settings
 from engine.account.setup_overview import when_in_words, workflows_for_agent
-from engine.agents.catalog import get_cached_agents, is_hidden_agent, list_user_agents
+from engine.agents.catalog import is_hidden_agent, list_platform_agents, list_user_agents
 from engine.automation.scheduled_task_views import last_run_result, scheduled_tasks_out
 from engine.automation.scheduled_tasks import (
     compute_next_run_at,
@@ -100,7 +100,7 @@ def _checked(schema: type[ScheduledTaskCreate] | type[ScheduledTaskUpdate], valu
 
 async def _agent_named(db: AsyncSession, user_id: str, name: str) -> str:
     """The id of the user's agent called ``name``, whatever its case."""
-    agents = [a for a in (*get_cached_agents(), *await list_user_agents(db, user_id)) if not is_hidden_agent(a)]
+    agents = [a for a in (*await list_platform_agents(db), *await list_user_agents(db, user_id)) if not is_hidden_agent(a)]
     wanted = " ".join(name.split()).casefold()
     for agent in agents:
         if agent.name.casefold() == wanted:

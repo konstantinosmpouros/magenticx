@@ -92,7 +92,7 @@ def test_valid_schedules(wf, config):
     (_schedule(schedule_kind="cron", schedule_spec={"cron_expr": "0 8 * * *"}, timezone="Mars/Olympus"),
      "Unknown timezone"),
     (_schedule(schedule_kind="weekly"), "Input should be"),
-    (_schedule(schedule_spec={"interval_seconds": 600, "every": 1}), "Extra inputs"),
+    (_schedule(schedule_spec={"interval_seconds": 600, "every": 1}), "'every' is not a field here. The fields here: run_at, interval_seconds, cron_expr"),
     ({"schedule_spec": {"interval_seconds": 600}}, "Field required"),
 ])
 def test_invalid_schedules_are_pinned_to_the_trigger(wf, config, fragment):
