@@ -39,14 +39,14 @@ function part(index: number, salt: number): number {
 /** The cover's stars, never on its words, where one reads as an accent. */
 const STARS = Array.from({ length: 400 }, (_, index) => ({
   x: 6 + part(index, 1) * 164,
-  y: 8 + part(index, 2) * 292,
+  y: 8 + part(index, 2) * (BOOK.height - 14),
   r: 0.5 + part(index, 3) * 0.7,
 }))
-  .filter(({ x, y }) => !(y < 62 && x < 66) && !(y > 62 && y < 186 && x < 150) && !(y > 240 && x < 146))
+  .filter(({ x, y }) => !(y < 62 && x < 66) && !(y > 62 && y < 212 && x < 150) && !(y > BOOK.height - 66 && x < 146))
   .slice(0, MAX_STARS);
 
 /** The telescope's joint on the cover, and its lens: how far out, and half as wide. */
-const JOINT = { x: 130, y: 216 };
+const JOINT = { x: 144, y: BOOK.height - 90 };
 const LENS = { at: 24, half: 6 };
 /** How it stands when it looks at no row (degrees). */
 const RESTING = -52;

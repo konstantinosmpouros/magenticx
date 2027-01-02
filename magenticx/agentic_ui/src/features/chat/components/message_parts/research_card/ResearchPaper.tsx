@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 
 import {
   planProgressLabel,
+  readingSite,
   RESEARCH_MODE_ICONS,
   researchLiveLine,
   researchModeLabel,
@@ -28,7 +29,8 @@ import { cn } from "@/shared/lib/utils";
 import { CommandCardCue, CommandCardScene, CommandCardSurface } from "../command_card/CommandCard";
 import { CommandCardFace, CommandCardLine, CommandCardStop } from "../command_card/CommandCardParts";
 import { useCardTransition } from "../command_card/cardMotion";
-import { RESEARCH_SCENE_HEIGHT, ResearchScene } from "../command_card/scenes/ResearchScene";
+import { FittedText } from "../command_card/FittedText";
+import { ResearchScene } from "../command_card/scenes/ResearchScene";
 import { SiteStack } from "../SiteStack";
 import {
   ReportDownloadButton,
@@ -38,6 +40,13 @@ import {
   type ResearchWholeProps,
 } from "./ResearchCardParts";
 import { useReportPress, useResearchFrame } from "./useResearchFrame";
+
+const TITLE_LOOKS = [
+  { className: "text-[21px] leading-7", lines: 1 },
+  { className: "text-[18px] leading-[23px]", lines: 2 },
+  { className: "text-[16.5px] leading-[23px]", lines: 2 },
+];
+const GIST_LOOKS = [{ className: "text-[15px] leading-[26px]" }];
 
 /** How far it is: a piece per question, the one at work half lit; without a plan one bar that fills. */
 function ResearchBar({ block, questions }: { block: ResearchBlock; questions: readonly ResearchQuestion[] }) {
@@ -105,15 +114,21 @@ export function ResearchPaper(props: ResearchWholeProps) {
   let sheet: ReactNode;
   if (gist) {
     sheet = (
-      <p className="line-clamp-5 pt-px text-[15px] leading-[26px] text-foreground/85" data-testid="research-gist">
-        {gist}
-      </p>
+      <FittedText as="p" text={gist} looks={GIST_LOOKS} className="text-foreground/85" testId="research-gist" />
     );
   } else if (report || writing) sheet = <Lines />;
   else {
     sheet = (
       <CommandCardScene className="h-full rounded-xl ring-1 ring-inset ring-border/60">
-        {(width) => <ResearchScene width={width} question={at === null ? title : questions[at - 1].text} sites={sites} />}
+        {(width, height) => (
+          <ResearchScene
+            width={width}
+            height={height}
+            question={at === null ? title : questions[at - 1].text}
+            sites={sites}
+            reading={readingSite(block, sites)}
+          />
+        )}
       </CommandCardScene>
     );
   }
@@ -145,26 +160,29 @@ export function ResearchPaper(props: ResearchWholeProps) {
             {report && onDownload ? <ReportDownloadButton title={title} onDownload={onDownload} /> : null}
           </span>
         </div>
-        <h3
-          className="mt-3.5 truncate text-[21px] font-semibold leading-7 tracking-tight text-foreground"
-          title={title}
-          data-testid="research-title"
-        >
-          {title}
-        </h3>
-        <div className="relative mt-2.5" style={{ height: RESEARCH_SCENE_HEIGHT }}>
-          <AnimatePresence initial={false}>
-            <motion.div
-              key={shown}
-              className="absolute inset-0"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={transition({ duration: 0.25, ease: EASE_ENTER })}
-            >
-              {sheet}
-            </motion.div>
-          </AnimatePresence>
+        {/* One height for both: a title of two lines takes a line of what is under it, the card stays as it is. */}
+        <div className="mt-3.5 flex h-[170px] flex-col gap-2.5">
+          <FittedText
+            as="h3"
+            text={title}
+            looks={TITLE_LOOKS}
+            className="shrink-0 font-semibold tracking-tight text-foreground"
+            testId="research-title"
+          />
+          <div className="relative min-h-0 flex-1">
+            <AnimatePresence initial={false}>
+              <motion.div
+                key={shown}
+                className="absolute inset-0"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={transition({ duration: 0.25, ease: EASE_ENTER })}
+              >
+                {sheet}
+              </motion.div>
+            </AnimatePresence>
+          </div>
         </div>
         <div className="mt-3.5 flex h-[50px] items-end gap-3 border-t border-border/70" data-testid="research-foot">
           {report || writing ? (

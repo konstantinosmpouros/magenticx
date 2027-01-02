@@ -5,13 +5,13 @@
  */
 
 /** The cover beside the contents (px), the card's height, and where the rows begin. */
-export const BOOK = { cover: 176, height: 306, top: 12 } as const;
+export const BOOK = { cover: 176, height: 354, top: 12 } as const;
 
 /** The plan's own limit. */
 export const MAX_ROWS = 6;
 
-/** What the rows have together (px); a short plan's are taller, up to two lines. */
-const ROWS = MAX_ROWS * 38;
+/** What the rows have together (px): room for two lines in each, and more air in a short plan's. */
+const ROWS = MAX_ROWS * 46;
 const TALLEST = 57;
 
 /** The height of one row (px) in a plan of `count` questions. */

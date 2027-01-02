@@ -138,6 +138,12 @@ export function researchLiveLine(block: Pick<ResearchBlock, "stage" | "exhausted
   return /[.…!?:]$/.test(last.text) ? last.text : `${last.text}…`;
 }
 
+/** The site the newest log line names, of those found (the longest: "ec.europa.eu", not "europa.eu"); null when it names none. */
+export function readingSite(block: Pick<ResearchBlock, "log">, sites: readonly string[]): string | null {
+  const line = block.log[block.log.length - 1]?.text.toLowerCase() ?? "";
+  return sites.filter((site) => line.includes(site)).sort((a, b) => b.length - a.length)[0] ?? null;
+}
+
 /** How many sources the research has, by the best count known: the report's, the run's, the answer's. */
 export function researchSourceCount(block: Pick<ResearchBlock, "report" | "counters">, answerCount: number): number {
   return block.report?.sourceCount ?? Math.max(block.counters?.sources ?? 0, answerCount);
@@ -283,7 +289,7 @@ export function researchSourceRows(
   return [...cited, ...rows.filter((row) => row.number === null)];
 }
 
-/** The sites the research found, each once, in the order it found them: a site's place in the card never changes. */
+/** The sites the research found, each once, in the order it found them. */
 export function researchSites(sources: readonly CitationSource[]): string[] {
   return [...new Set(sources.map((source) => siteHost(source.url)).filter(Boolean))];
 }

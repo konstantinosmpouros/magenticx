@@ -173,10 +173,11 @@ function PageWhole({
             />
           )}
         </CommandCardScene>
-        {/* The page melts away under the bar, so nothing sharp is left at the glass's edge. */}
+        {/* The page melts away under the bar, so nothing sharp is left at the glass's edge. It has the card's corners
+            itself: drawn by the graphics card, a blur does not keep to the round clip of what is around it. */}
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-[104px] backdrop-blur-[10px] [mask-image:linear-gradient(transparent,black_30%)]"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[104px] rounded-b-[calc(1.4rem-1px)] backdrop-blur-[10px] [mask-image:linear-gradient(transparent,black_30%)]"
         />
         <div className="absolute inset-x-2.5 bottom-2.5 rounded-2xl border border-[hsl(var(--foreground)/0.14)] bg-[hsl(var(--card)/0.66)] p-2 shadow-[inset_0_1px_0_hsl(var(--foreground)/0.12),0_10px_30px_-10px_hsl(var(--scrim)/0.55)] backdrop-blur-md backdrop-saturate-[1.6]">
           <CommandCardHead

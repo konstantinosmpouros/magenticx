@@ -25,6 +25,7 @@ import {
 import { cn } from "@/shared/lib/utils";
 import { CommandCardCue, CommandCardSurface } from "../command_card/CommandCard";
 import { CommandCardFace, CommandCardLine, CommandCardStop } from "../command_card/CommandCardParts";
+import { FittedText } from "../command_card/FittedText";
 import { BookSky } from "../command_card/scenes/DeepResearchScene";
 import {
   ReportDownloadButton,
@@ -37,6 +38,13 @@ import { useReportPress, useResearchFrame } from "./useResearchFrame";
 
 /** Without a plan: how many of its last steps stand in the contents' place. */
 const LOG_ROWS = 5;
+
+/** A long title is set smaller before anything of it is left out. */
+const TITLE_LOOKS = [
+  { className: "text-[20px] leading-[26px]", lines: 5 },
+  { className: "text-[17px] leading-[22px]", lines: 6 },
+];
+const QUESTION_LOOKS = [{ className: "text-[13px] leading-[17px]", lines: 2 }];
 
 /** One question of the contents: its number, or while the work goes on what has become of it. */
 function ContentsRow({
@@ -63,7 +71,7 @@ function ContentsRow({
     <li
       aria-current={studied ? "step" : undefined}
       data-state={studied ? "active" : question.status === "pending" ? "ahead" : question.status}
-      className="relative flex items-center gap-2.5 pl-5 pr-3 text-[13px] leading-[18px]"
+      className="relative flex items-center gap-2 pl-4 pr-3 text-[13px] leading-[17px]"
       style={{ height }}
     >
       {/* The light of the telescope goes on over the row, as strong as where it left the cover. */}
@@ -74,7 +82,7 @@ function ContentsRow({
           studied ? "opacity-100 delay-300" : "opacity-0",
         )}
       />
-      {ruled ? <span aria-hidden className="absolute inset-x-5 bottom-0 h-px bg-border/70" /> : null}
+      {ruled ? <span aria-hidden className="absolute inset-x-4 bottom-0 h-px bg-border/70" /> : null}
       <span aria-hidden className="relative grid w-3.5 shrink-0 place-items-center tabular-nums text-muted-foreground">
         {done ? (
           <Check className="h-3.5 w-3.5 text-primary" />
@@ -84,15 +92,14 @@ function ContentsRow({
           index + 1
         )}
       </span>
-      <span
-        title={question.text}
-        className={cn(
-          "relative min-w-0 flex-1",
-          height >= 46 ? "line-clamp-2" : "truncate",
-          studied ? "font-medium text-foreground" : over || done ? "text-foreground" : "text-muted-foreground",
-        )}
-      >
-        {question.text}
+      <span className="relative min-w-0 flex-1">
+        <FittedText
+          text={question.text}
+          looks={QUESTION_LOOKS}
+          className={cn(
+            studied ? "font-medium text-foreground" : over || done ? "text-foreground" : "text-muted-foreground",
+          )}
+        />
       </span>
       {over ? null : <span className="sr-only">{t(`research.planStatus.${question.status}`)}</span>}
     </li>
@@ -128,13 +135,16 @@ export function ResearchBook(props: ResearchWholeProps) {
             state={report ? "over" : "work"}
             ring="ring-[hsl(var(--night-cover))]"
           />
-          <h3
-            className="relative mt-4 line-clamp-4 pr-20 font-serif text-[20px] leading-[26px] [overflow-wrap:anywhere] [text-wrap:balance] [@container(min-width:25rem)]:pr-0"
-            title={title}
-            data-testid="research-title"
-          >
-            {title}
-          </h3>
+          <div className="relative mt-4 pr-20 [@container(min-width:25rem)]:pr-0">
+            <FittedText
+              as="h3"
+              text={title}
+              looks={TITLE_LOOKS}
+              nameFirst
+              className="font-serif [text-wrap:balance]"
+              testId="research-title"
+            />
+          </div>
           <div
             className="relative mt-4 flex flex-wrap gap-x-1 pr-20 text-[13px] leading-[18px] tabular-nums [@container(min-width:25rem)]:mt-auto [@container(min-width:25rem)]:pr-0"
             data-testid={report ? "research-subline" : undefined}
@@ -182,7 +192,7 @@ export function ResearchBook(props: ResearchWholeProps) {
               </p>
             </div>
           ) : (
-            <ul className="min-h-[190px] flex-1">
+            <ul className="min-h-[230px] flex-1">
               {block.log.slice(-1 - LOG_ROWS, -1).map((line, index) => (
                 <li key={`${line.ts}:${index}`} className="flex items-center gap-2.5 pl-5 pr-3 text-[13px] leading-[18px] text-muted-foreground" style={{ height: 38 }}>
                   <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />

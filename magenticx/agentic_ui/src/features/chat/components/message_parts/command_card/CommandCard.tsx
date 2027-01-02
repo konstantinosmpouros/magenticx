@@ -118,11 +118,11 @@ export function CommandCardCue({ look = "primary", children }: { look?: keyof ty
   );
 }
 
-/** What a scene is drawn for until its band has been measured: the card's width without its border. */
-const SCENE_WIDTH = 438;
+/** What a scene is drawn for until its band has been measured: the card's width without its border, and the usual height. */
+const SCENE = { width: 438, height: 132 };
 
 /**
- * The part of a card that is drawn. Its scene gets the width the band really
+ * The part of a card that is drawn. Its scene gets the size the band really
  * has, so nothing in it is stretched or cut on a phone; the height is the band's
  * class. Decoration only: what it shows is also said in words on the card.
  */
@@ -134,14 +134,17 @@ export function CommandCardScene({
   /** With the band's height. */
   className: string;
   testId?: string;
-  children: (width: number) => ReactNode;
+  children: (width: number, height: number) => ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(SCENE_WIDTH);
+  const [size, setSize] = useState(SCENE);
   useLayoutEffect(() => {
     const node = box.current;
     if (!node) return undefined;
-    const measure = () => setWidth(node.clientWidth || SCENE_WIDTH);
+    const measure = () => {
+      const next = { width: node.clientWidth || SCENE.width, height: node.clientHeight || SCENE.height };
+      setSize((was) => (was.width === next.width && was.height === next.height ? was : next));
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(node);
@@ -154,7 +157,7 @@ export function CommandCardScene({
       className={cn("relative select-none overflow-hidden", className)}
       data-testid={testId}
     >
-      {children(width)}
+      {children(size.width, size.height)}
     </div>
   );
 }

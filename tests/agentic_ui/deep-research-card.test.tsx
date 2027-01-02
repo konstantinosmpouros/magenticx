@@ -279,6 +279,18 @@ describe("the research card", () => {
 
   it("gets every site's icon through our own backend, never from the site", () => {
     useWorkspaceStore.setState({ isLoggedIn: true, userId: "u", pendingDeletion: null });
+    const asked: string[] = [];
+    // The scene shows an icon once it has loaded.
+    vi.stubGlobal(
+      "Image",
+      class {
+        onload = () => {};
+        set src(url: string) {
+          asked.push(url);
+          this.onload();
+        }
+      },
+    );
     for (const events of [RUNNING, [...RUNNING, REPORT]]) {
       renderCard(events, events.includes(REPORT) ? "completed" : "live");
       const icons = screen.getAllByTestId("site-icon");
@@ -286,6 +298,9 @@ describe("the research card", () => {
       for (const icon of icons) expect(icon.getAttribute("src")).toMatch(/^\/api\/.*favicon/);
       cleanup();
     }
+    vi.unstubAllGlobals();
+    expect(asked).toHaveLength(3);
+    for (const url of asked) expect(url).toMatch(/^\/api\/.*favicon/);
     useWorkspaceStore.setState({ isLoggedIn: false, userId: null });
     // Without a session (a share) nothing is asked for: the sites' first letters.
     renderCard([...RUNNING, REPORT], "completed");

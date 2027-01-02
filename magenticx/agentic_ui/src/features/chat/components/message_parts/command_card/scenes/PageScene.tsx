@@ -152,7 +152,9 @@ export function PageScene({
   const shown = sketch ?? (code || ready ? null : BLANK);
   const sheet = ready || shown !== null;
   return (
-    <div className="absolute inset-0 bg-background">
+    // The card's corners, cut here too: a frame is a layer of the graphics card, and one under a blur was seen
+    // to leave the card's own round clip.
+    <div className="absolute inset-0 bg-background [clip-path:inset(0_round_calc(1.4rem-1px))]">
       <AnimatePresence initial={false}>
         {ready ? null : (
           <motion.div key="code" className="absolute inset-0" exit={{ opacity: 0 }} transition={transition({ duration: 0.2 })}>
