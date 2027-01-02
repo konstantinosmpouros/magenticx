@@ -8,6 +8,11 @@
  * also adds and removes a measuring node on <body>.
  */
 
+import { endsInsideCode } from "@/shared/lib/citations";
+
+/** The address Streamdown gives a link whose own is not whole yet (`remarkUnfinishedLinks`). */
+export const UNFINISHED_LINK = "streamdown:incomplete-link";
+
 export const DIAGRAM_PENDING_TEXT = "Generating diagram…";
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
@@ -47,17 +52,35 @@ export function endsInOpenCodeFence(markdown: string): boolean {
 }
 
 /**
+ * A link's text at the very end, its address about to begin: `[text]` or
+ * `[text](`. Not an image, a citation marker, a footnote or a task's box.
+ */
+const LINK_TEXT_AT_END = /(^|[^!\\])(\[(?!src:|\^|[ xX]\])[^[\]\n]+\])\(?$/;
+
+/**
+ * Close a link that has its text and nothing of its address yet. Streamdown does
+ * it for one cut earlier or later, and shows the brackets for this one.
+ */
+function closeLinkText(markdown: string): string {
+  const match = LINK_TEXT_AT_END.exec(markdown);
+  if (!match || endsInsideCode(markdown)) return markdown;
+  return `${markdown.slice(0, match.index)}${match[1]}${match[2]}(${UNFINISHED_LINK})`;
+}
+
+/**
  * The answer as it should be rendered right now. An open ```mermaid block at the
  * end is held back: while `streaming` it becomes a short "Generating diagram…"
  * line (the diagram renders once, when its block closes); in a finished answer
  * — a run cancelled mid-diagram — it is shown as plain code instead of an error
- * box. Anything else passes through unchanged.
+ * box. While `streaming`, a link cut before its address shows its text alone.
+ * Anything else passes through unchanged.
  */
 export function prepareStreamingMarkdown(markdown: string, streaming: boolean): string {
-  if (!markdown.includes("```") && !markdown.includes("~~~")) return markdown;
+  const rest = streaming ? closeLinkText(markdown) : markdown;
+  if (!markdown.includes("```") && !markdown.includes("~~~")) return rest;
   const lines = markdown.split("\n");
   const open = openFenceAtEnd(lines);
-  if (open === null || open.info.split(/\s+/)[0].toLowerCase() !== "mermaid") return markdown;
+  if (open === null || open.info.split(/\s+/)[0].toLowerCase() !== "mermaid") return rest;
 
   const before = lines.slice(0, open.line).join("\n");
   if (streaming) return `${before.trimEnd()}\n\n*${DIAGRAM_PENDING_TEXT}*\n`;

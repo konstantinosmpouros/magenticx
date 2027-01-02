@@ -81,6 +81,36 @@ describe("in an answer", () => {
   });
 });
 
+describe("while a link is being written", () => {
+  const written = async (markdown: string, streaming = true) => {
+    const { container, unmount } = render(<MemoryRouter><Response streaming={streaming}>{markdown}</Response></MemoryRouter>);
+    await screen.findByText(/See/);
+    const shown = { text: container.textContent, links: screen.queryAllByRole("link").length };
+    unmount();
+    return shown;
+  };
+
+  it.each(["/schedules/8538cbbc", "https://example.com/news"])("shows its text alone until %s is whole", async (href) => {
+    const link = `[AI news](${href})`;
+    for (let end = "[AI news".length; end < link.length; end += 1) {
+      expect(await written(`See ${link.slice(0, end)}`)).toEqual({ text: "See AI news", links: 0 });
+    }
+    expect(await written(`See ${link}`)).toEqual({ text: "See AI news", links: 1 });
+  });
+
+  it("is as plain when the answer stopped there", async () => {
+    expect(await written("See [AI news](/sched", false)).toEqual({ text: "See AI news", links: 0 });
+  });
+
+  it.each(["javascript:alert(1)", "/login", "streamdown:other"])("still blocks %s once it is whole, also while the rest arrives", async (href) => {
+    for (const streaming of [true, false]) {
+      const shown = await written(`See [here](${href}) and [more`, streaming);
+      expect(shown.text).toContain("here [blocked]");
+      expect(shown.links).toBe(0);
+    }
+  });
+});
+
 it("a Settings address opened on its own goes to the chat with the panel open", () => {
   window.addEventListener(OPEN_SETTINGS_EVENT, shell);
   render(
