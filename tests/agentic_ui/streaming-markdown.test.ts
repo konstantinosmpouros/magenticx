@@ -17,6 +17,16 @@ describe("prepareStreamingMarkdown", () => {
     expect(prepareStreamingMarkdown("just **text**", true)).toBe("just **text**");
   });
 
+  it("closes a link cut before its address, and nothing that only looks like one", () => {
+    const closed = "See [News](streamdown:incomplete-link)";
+    expect(prepareStreamingMarkdown("See [News]", true)).toBe(closed);
+    expect(prepareStreamingMarkdown("See [News](", true)).toBe(closed);
+    expect(prepareStreamingMarkdown("See [News]", false)).toBe("See [News]");
+    for (const md of ["- [x]", "- [ ]", "A claim [src:ab12]", "A note [^1]", "![A cat](", "`list[0]", "```js\nlist[0]", "[News] is"]) {
+      expect(prepareStreamingMarkdown(md, true)).toBe(md);
+    }
+  });
+
   it("holds back an open mermaid block while streaming", () => {
     const md = "Here is the flow:\n\n```mermaid\nflowchart LR\n  A -->";
     expect(prepareStreamingMarkdown(md, true)).toBe(`Here is the flow:\n\n${pending}\n`);

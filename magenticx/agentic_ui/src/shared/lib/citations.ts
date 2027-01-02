@@ -54,7 +54,7 @@ const UNCLOSED_MARKER_AT_END = /\[(?:s(?:r(?:c(?::[^\]\n]{0,200})?)?)?)?$/;
 const FENCE_LINE = /^ {0,3}(?:`{3,}|~{3,})/;
 
 /** Whether the text ends inside a fenced code block or an inline code span. */
-function endsInsideCode(text: string): boolean {
+export function endsInsideCode(text: string): boolean {
   const lines = text.split("\n");
   const fences = lines.filter((line) => FENCE_LINE.test(line)).length;
   if (fences % 2 === 1) return true;

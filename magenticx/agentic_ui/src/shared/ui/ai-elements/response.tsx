@@ -4,6 +4,7 @@ import { isAppLink, isGuideLink, settingsSectionOf } from "@/shared/lib/appLinks
 import { hideUnclosedCitationMarker } from "@/shared/lib/citations";
 import { APP_LINK_ELEMENT, remarkAppLinks } from "@/shared/lib/remarkAppLinks";
 import { CITATION_ELEMENT, remarkCitations } from "@/shared/lib/remarkCitations";
+import { remarkUnfinishedLinks } from "@/shared/lib/remarkUnfinishedLinks";
 import { endsInOpenCodeFence, prepareStreamingMarkdown } from "@/shared/lib/streaming-markdown";
 import { useCodeFenceThrottle } from "@/shared/hooks/useCodeFenceThrottle";
 import { useLazyRehypePlugins } from "@/shared/hooks/useLazyRehypePlugins";
@@ -31,9 +32,9 @@ type ResponseProps = ComponentProps<typeof Streamdown> & {
   citations?: boolean;
 };
 
-// Streamdown's own plugins (GFM, math) plus links to the app's own pages, and
-// in an agent's answer the citation markers.
-const REMARK_PLUGINS = [...Object.values(defaultRemarkPlugins), remarkAppLinks];
+// Streamdown's own plugins (GFM, math) plus links still being written and links
+// to the app's own pages, and in an agent's answer the citation markers.
+const REMARK_PLUGINS = [...Object.values(defaultRemarkPlugins), remarkUnfinishedLinks, remarkAppLinks];
 const CITATION_REMARK_PLUGINS = [...REMARK_PLUGINS, remarkCitations];
 // `mx-citation` is not an HTML element, so it is not in react-markdown's
 // `Components` keys; the renderer still looks it up by tag name.
