@@ -1,10 +1,10 @@
 /**
- * A live page in small, for its card's band: the page itself, laid out as on a
- * 1280px wide screen and scaled down, only its top. It is a picture as far as
+ * A live page in small, for its card: the page itself, laid out as on a wide
+ * screen (`pageWidth`) and scaled down, only its top. It is a picture as far as
  * the reader is concerned: out of reach of the pointer, the keyboard and a
  * screen reader (`inert`), and nothing it posts is listened to. It runs only near the
  * view and with a free slot (`usePreviewSlot`), a skeleton until it has loaded,
- * and the band's plain wash with an icon when it cannot be opened.
+ * and the card's plain wash with an icon when it cannot be opened.
  *
  * Written here because no ready-made component shows a document in small.
  */
@@ -16,15 +16,13 @@ import { cn } from "@/shared/lib/utils";
 import { useLivePageAddress } from "../hooks/useLivePageAddress";
 import { usePreviewSlot } from "../hooks/usePreviewSlot";
 
-/** The width the page is laid out at (px). */
-const PAGE_WIDTH = 1280;
-
 export function LivePagePreview({
   userId,
   conversationId,
   versionId,
   title,
   scrollRoot,
+  pageWidth = 1280,
   skeleton = true,
 }: {
   userId: string;
@@ -33,6 +31,8 @@ export function LivePagePreview({
   title: string;
   /** The scroller the card is in (a selector for `closest`). */
   scrollRoot: string;
+  /** The width the page is laid out at (px): a smaller one reads larger on the card. */
+  pageWidth?: number;
   /** What stands there until the page has loaded (a skeleton) or when it cannot open (an icon); off where the card already shows a drawing of it. */
   skeleton?: boolean;
 }) {
@@ -62,7 +62,7 @@ export function LivePagePreview({
     if (node) node.inert = true;
   }, []);
 
-  const scale = (size?.width || PAGE_WIDTH) / PAGE_WIDTH;
+  const scale = (size?.width || pageWidth) / pageWidth;
   const loaded = url !== null && loadedUrl === url;
   return (
     <div ref={box} className="pointer-events-none absolute inset-0" data-testid="live-page-preview">
@@ -89,7 +89,7 @@ export function LivePagePreview({
             "absolute left-0 top-0 origin-top-left border-0 bg-white transition-opacity duration-200 ease-out motion-reduce:transition-none",
             !loaded && "opacity-0",
           )}
-          style={{ width: PAGE_WIDTH, height: size.height / scale, transform: `scale(${scale})` }}
+          style={{ width: pageWidth, height: size.height / scale, transform: `scale(${scale})` }}
         />
       ) : null}
     </div>

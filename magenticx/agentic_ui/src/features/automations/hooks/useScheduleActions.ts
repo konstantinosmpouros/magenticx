@@ -29,7 +29,7 @@ export function useScheduleRunning(userId: string | null | undefined): Pick<Sche
   return {
     runNow: async (task) => {
       if (!userId || isRunningTask(task)) return;
-      const shown = { ...task, liveStatus: "running" };
+      const shown = { ...task, liveStatus: "running", lastRunStatus: "running", lastRunAt: new Date() };
       replaceSchedule(task, shown);
       try {
         const run = await runScheduledTask(userId, task.id);
@@ -42,6 +42,8 @@ export function useScheduleRunning(userId: string | null | undefined): Pick<Sche
             lastRunConversationId: run.conversationId,
             lastRunMessageId: run.messageId,
             usedAt: run.startedAt,
+            lastRunAt: run.startedAt,
+            lastRunStatus: shown.lastRunStatus,
           }),
         });
       } catch (error) {

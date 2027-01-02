@@ -1,6 +1,6 @@
 /* The chat's work cards (features/chat command_card: Live page, Research, Deep
-   research, Workflow): the few things in their scenes that move on their own
-   while the work goes on. Opacity and transform only, each on an element of its
+   research, Workflow): the few things in their scenes that move on their own while
+   the work goes on. Opacity and transform only, each on an element of its
    own, so the compositor runs them and a ten minute research costs the page
    nothing between events.
 

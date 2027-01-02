@@ -1,125 +1,157 @@
 /**
- * A schedule the agent created or changed, as a card of the conversation: a
- * calendar leaf with the day it runs next, its name, its times in words, and
- * what can be done with it. Always as the schedule is now, from the same list
- * the sidebar shows, so a card from last week never says an old time. Until that
- * list knows what the call did, the card says what the call itself gave back.
+ * A schedule the agent creates or changes, as a card of the conversation: when
+ * it runs in large, how often, and its next run. One card from the first word of
+ * the call, through the user's yes, to the schedule that is on; a call that came
+ * to nothing, and a schedule that was deleted, is one line.
  *
- * Written here because no ready-made component is a calendar leaf beside a
- * schedule's own actions; its surface and its buttons are the work cards'
- * (`command_card/`), which it stands beside in the chat.
+ * Once it is made the card says the schedule as it is now, from the same list
+ * the sidebar shows, which the live frames change: a run that begins by itself,
+ * waits, fails or ends shows here at that moment, and a card from last week never
+ * says an old time. Until that list knows what the call did, the card says what
+ * the call itself gave back. How it looks is `ScheduleCardParts.tsx`.
  */
-import { CalendarClock, CalendarX2, Pause, Play } from "lucide-react";
+import { CalendarClock } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
-import { useScheduleRunning } from "@/features/automations/hooks/useScheduleActions";
 import { useSchedulesSince } from "@/features/automations/hooks/useSchedulesSince";
 import { schedulePath } from "@/features/automations/lib/routes";
-import { scheduleEnd, scheduleName, scheduleNextLine } from "@/features/automations/lib/rows";
-import { isRunningTask } from "@/features/automations/lib/schedule";
-import { canPause } from "@/features/automations/lib/scheduleMenu";
-import { askedTimes, parseMadeSchedule, scheduleWords, type MadeSchedule } from "@/features/chat/lib/scheduleTools";
-import { asToolArgs, parseToolArgs } from "@/features/chat/lib/toolPresentation";
+import { scheduleName } from "@/features/automations/lib/rows";
+import { useNowUntil } from "@/features/chat/hooks/useNowUntil";
+import { word } from "@/features/chat/lib/conversationTools";
+import { askedArgs, askedShape, scheduleCallPhase } from "@/features/chat/lib/scheduleCall";
+import { changedWords, firstRun, nextMidnight, scheduleFace, untilRun } from "@/features/chat/lib/scheduleFace";
+import { askedTimes, CREATE_SCHEDULE_TOOL, parseMadeSchedule, scheduleWords } from "@/features/chat/lib/scheduleTools";
 import { useBackgroundTasksContext } from "@/features/inference";
-import { useFormatters } from "@/shared/hooks/useFormatters";
-import type { ScheduledTask, TimelineToolExecution } from "@/shared/lib/types";
-import { cn } from "@/shared/lib/utils";
+import type { TimelineToolExecution } from "@/shared/lib/types";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
-import { CommandCardButton, CommandCardSurface } from "./command_card/CommandCard";
-
-const LEAF = "flex h-14 w-14 shrink-0 flex-col items-center overflow-hidden rounded-2xl border border-border bg-background";
-
-/** The day it runs next, torn from a calendar; an icon when no day is ahead. */
-function CalendarLeaf({ day, gone }: { day: Date | null; gone: boolean }) {
-  const { date } = useFormatters();
-  if (!day) {
-    const Icon = gone ? CalendarX2 : CalendarClock;
-    return (
-      <span aria-hidden className={cn(LEAF, "justify-center text-muted-foreground")}>
-        <Icon className="h-5 w-5" />
-      </span>
-    );
-  }
-  return (
-    <span aria-hidden className={LEAF}>
-      <span className="w-full bg-primary py-0.5 text-center text-[10.5px] font-semibold leading-4 text-primary-foreground">
-        {date(day, { month: "short" })}
-      </span>
-      <span className="flex flex-1 items-center text-xl font-semibold tabular-nums leading-none text-foreground">
-        {day.getDate()}
-      </span>
-    </span>
-  );
-}
-
-/** What can be done with it; before the list knows it (no `task`), only opening. */
-function Actions({ id, task }: { id: string; task: ScheduledTask | null }) {
-  const { t } = useTranslation(["automations", "common"]);
-  const navigate = useNavigate();
-  const { runNow, togglePaused } = useScheduleRunning(useWorkspaceStore((s) => s.userId));
-  const paused = task?.status === "paused";
-  const Icon = paused ? CalendarClock : Pause;
-  return (
-    <div className="flex flex-wrap items-center gap-2 px-4 pb-4">
-      <CommandCardButton onClick={() => navigate(schedulePath(id))}>{t("common:actions.open")}</CommandCardButton>
-      <CommandCardButton quiet disabled={!task || isRunningTask(task)} onClick={() => task && void runNow(task)}>
-        <Play aria-hidden />
-        {t("actions.runNow")}
-      </CommandCardButton>
-      {!task || canPause(task) ? (
-        <CommandCardButton quiet disabled={!task} onClick={() => task && void togglePaused(task)}>
-          <Icon aria-hidden />
-          {t(paused ? "actions.resume" : "actions.pause")}
-        </CommandCardButton>
-      ) : null}
-    </div>
-  );
-}
+import { CommandCardSurface } from "./command_card/CommandCard";
+import { CommandCardEnded, CommandCardSwap } from "./command_card/CommandCardParts";
+import { Collapse } from "../Collapse";
+import {
+  ScheduleActionsBar,
+  ScheduleCardHead,
+  ScheduleInstruction,
+  ScheduleRunLine,
+  ScheduleTimes,
+} from "./ScheduleCardParts";
 
 /** A change is saved this long before its call ends, at most. */
 const SAVED_WITHIN_MS = 5_000;
 
-function MadeScheduleCard({ tool, made }: { tool: TimelineToolExecution; made: MadeSchedule }) {
-  const { t } = useTranslation(["chat", "automations"]);
+/**
+ * The schedule a call is about, as the person's list has it. Undefined where the
+ * list does not know yet what the call did; `gone`: it is not in it any more.
+ */
+function useListedSchedule(tool: TimelineToolExecution, id: string, isOwn: boolean) {
   const schedules = useWorkspaceStore((s) => s.scheduledTasks);
-  // A shared view has no tasks context: the schedule is not shared with the chat.
-  const isOwn = useBackgroundTasksContext() !== null;
-  const listed = isOwn ? schedules?.find((one) => one.id === made.id) : undefined;
-  const asked = askedTimes(asToolArgs(parseToolArgs(tool.argsText)));
+  const made = parseMadeSchedule(tool.result);
+  const listed = isOwn && id ? schedules?.find((one) => one.id === id) : undefined;
+  const asked = made?.changed ? askedTimes(askedArgs(tool.argsText)) : "";
   // Both are the server's clock: a schedule last saved before this call is not yet what the call made of it.
   const older =
-    made.changed && tool.endedAt !== undefined && listed !== undefined && listed.updatedAt.getTime() < tool.endedAt - SAVED_WITHIN_MS;
-  const otherTimes = made.changed && listed !== undefined && asked !== "" && scheduleWords(listed) !== asked;
-  const known = useSchedulesSince(tool.id, isOwn && (!listed || older || otherTimes));
-  const task = older && !known ? undefined : listed;
-  const gone = isOwn && schedules !== null && known && !task;
-  const title = task ? scheduleName(task) : made.title;
-  const times = task ? scheduleWords(task) : asked || (listed ? scheduleWords(listed) : "");
-  const now = task ?? { status: made.paused ? "paused" : "active", nextRunAt: made.nextRunAt };
-  const end = task ? scheduleEnd(task) : null;
-  const saysNext = task !== undefined || (isOwn && !gone && (made.paused || made.nextRunAt !== null));
-  return (
-    <CommandCardSurface aria-label={title} data-testid="schedule-card">
-      <div className="flex items-center gap-3.5 p-4">
-        <CalendarLeaf day={saysNext && now.status === "active" ? (now.nextRunAt ?? null) : null} gone={gone} />
-        <div className="min-w-0 flex-1">
-          <p className="line-clamp-2 text-[15px] font-semibold leading-5 text-foreground [overflow-wrap:anywhere]">{title}</p>
-          {times && !gone ? <p className="text-[13px] leading-5 text-foreground">{times}</p> : null}
-          {saysNext ? (
-            <p className="text-[12px] leading-[18px] text-muted-foreground">
-              {[scheduleNextLine(now, new Date()), end && t("automations:schedule.ends.line", { end })].filter(Boolean).join(" · ")}
-            </p>
-          ) : null}
-          {gone ? <p className="text-[12px] leading-[18px] text-muted-foreground">{t("scheduleTools.deleted")}</p> : null}
-        </div>
-      </div>
-      {isOwn && !gone ? <Actions id={made.id} task={task ?? null} /> : null}
-    </CommandCardSurface>
-  );
+    Boolean(made?.changed) &&
+    tool.endedAt !== undefined &&
+    listed !== undefined &&
+    listed.updatedAt.getTime() < tool.endedAt - SAVED_WITHIN_MS;
+  const otherTimes = listed !== undefined && asked !== "" && scheduleWords(listed) !== asked;
+  const known = useSchedulesSince(tool.id, made !== null, isOwn && (!listed || older || otherTimes));
+  return {
+    listed,
+    task: made && !(older && !known) ? listed : undefined,
+    gone: made !== null && isOwn && schedules !== null && known && !listed,
+  };
 }
 
-export function ScheduleCard({ tool }: { tool: TimelineToolExecution }) {
+/** `ended`: the answer is over, so nothing of the call can still come. */
+export function ScheduleCard({ tool, ended }: { tool: TimelineToolExecution; ended: boolean }) {
+  const { t } = useTranslation(["chat", "automations"]);
+  const navigate = useNavigate();
+  // A shared view has no tasks context: the schedule is not shared with the chat.
+  const isOwn = useBackgroundTasksContext() !== null;
+  const phase = scheduleCallPhase(tool, ended);
   const made = parseMadeSchedule(tool.result);
-  return made ? <MadeScheduleCard tool={tool} made={made} /> : null;
+  const args = askedArgs(tool.argsText);
+  const creates = tool.name === CREATE_SCHEDULE_TOOL;
+  const id = made?.id ?? word(args, "id");
+  const { listed, task, gone } = useListedSchedule(tool, id, isOwn);
+
+  const asked = askedShape(args);
+  const shape = task ?? asked ?? listed ?? null;
+  const pauses = typeof args?.paused === "boolean" ? args.paused : listed?.status === "paused";
+  const on = task ? task.status === "active" : made ? !made.paused : !pauses;
+  /** When it runs next. Of a time that is only asked for, when it would. */
+  const nextRun = (now: Date): Date | null => {
+    if (!on) return null;
+    if (task) return task.nextRunAt ?? null;
+    if (made) return made.nextRunAt;
+    return asked ? firstRun(asked, now) : (listed?.nextRunAt ?? null);
+  };
+  const now = useNowUntil((at) => {
+    const next = nextRun(at);
+    // The days it names ("Today") are others at midnight.
+    return Math.min((next && untilRun(next, at).changesAt) ?? Infinity, nextMidnight(at));
+  });
+  const next = nextRun(now);
+
+  const title = task
+    ? scheduleName(task)
+    : made?.title ||
+      word(args, "new_title") ||
+      word(args, "title") ||
+      (listed ? scheduleName(listed) : t(creates ? "scheduleCard.newSchedule" : "scheduleCard.schedule"));
+  const end = gone
+    ? t("scheduleTools.deleted")
+    : phase === "declined" || phase === "unfinished"
+      ? `${t(`workCard.${phase}`)} ${t(creates ? "workCard.nothingSaved" : "scheduleCard.unchanged")}`
+      : null;
+  if (end) {
+    return (
+      <CommandCardSwap name="ended">
+        <CommandCardEnded icon={CalendarClock} title={title} line={end} aria-label={title} data-testid="schedule-card" />
+      </CommandCardSwap>
+    );
+  }
+
+  const face = shape && scheduleFace(shape, next, now);
+  const held = !made && asked && listed ? scheduleFace(listed, listed.nextRunAt ?? null, now) : null;
+  const instruction = word(args, "instruction") || listed?.prompt || "";
+  const open = () => navigate(schedulePath(id));
+  return (
+    <CommandCardSwap name="schedule">
+      <CommandCardSurface
+        aria-label={title}
+        data-testid="schedule-card"
+        entrance={phase === "preparing"}
+        press={made && isOwn ? { label: t("scheduleCard.open", { name: title }), onPress: open } : null}
+      >
+        <ScheduleCardHead
+          title={title}
+          phase={phase}
+          status={isOwn ? (task ?? (made ? { status: made.paused ? "paused" : "active", isWaiting: false } : null)) : null}
+        />
+        <ScheduleTimes
+          face={face && held ? { ...face, words: changedWords(face, held) } : face}
+          on={on}
+          now={now}
+          next={next}
+          // An interval counts from the user's yes: there is no moment to name before it.
+          every={!made && asked?.scheduleKind === "interval" ? Number(asked.scheduleSpec?.interval_seconds) : null}
+          first={!made && creates}
+          lastRunAt={task?.lastRunAt ?? null}
+          shared={!isOwn}
+        />
+        <Collapse open={!made}>
+          <ScheduleInstruction
+            text={instruction}
+            writing={phase === "preparing" && tool.state === "input-streaming" && (creates || Boolean(word(args, "instruction")))}
+          />
+        </Collapse>
+        {task ? <ScheduleRunLine task={task} now={now} /> : null}
+        <Collapse open={made !== null && isOwn}>
+          <ScheduleActionsBar task={task ?? null} />
+        </Collapse>
+      </CommandCardSurface>
+    </CommandCardSwap>
+  );
 }

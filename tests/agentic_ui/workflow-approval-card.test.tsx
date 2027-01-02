@@ -4,7 +4,7 @@
  * asked, and what became of their answer.
  *
  * Pinned:
- * - while it waits the whole board is there and nothing on the card is pressed;
+ * - while it waits the whole board is there and the card has nothing but its details;
  * - approved, it is on and says when it runs, and its one action opens it; from
  *   the workflow as it is now, once that was read;
  * - missing something only the user can enter, it says what;
@@ -105,19 +105,20 @@ describe("the phases after the build", () => {
 });
 
 describe("waiting for the approval", () => {
-  it("shows the whole board and has nothing to press", () => {
+  it("shows the whole board and has nothing to press but its details", () => {
     render(view(blockOf(draft("waiting")), undefined));
     const card = screen.getByTestId("workflow-build-card");
     expect(within(card).getByTestId("workflow-build-line")).toHaveTextContent("Waiting for your approval");
     expect(within(card).getAllByTestId("workflow-module")).toHaveLength(3);
-    expect(within(card).getByRole("progressbar")).toHaveTextContent("ChooseAddCheck");
-    expect(within(card).queryAllByRole("button")).toEqual([]);
+    expect(within(card).getByTestId("workflow-card-footer")).toHaveTextContent("Nothing runs until you approve it.");
+    expect(within(card).getAllByRole("button").map((one) => one.getAttribute("aria-label"))).toEqual(["Details"]);
     expect(card).toHaveAttribute("aria-busy", "false");
   });
 
   it("says so for a change", () => {
     render(view(blockOf(build({ stage: "checking", existing: true }), draft("waiting", { existing: true })), undefined));
     expect(screen.getByTestId("workflow-build-line")).toHaveTextContent("Waiting for you to approve the changes");
+    expect(screen.getByTestId("workflow-card-footer")).toHaveTextContent("It runs as before until you approve the changes.");
   });
 });
 
@@ -125,13 +126,15 @@ describe("approved", () => {
   it("is on, says when it runs next, and opens the workflow", async () => {
     render(view(blockOf(draft("approved", { live: true, nextRun: inAnHour() })), "completed"));
     const card = screen.getByTestId("workflow-approved-card");
-    expect(within(card).getByText("Workflow · 3 steps")).toBeInTheDocument();
+    expect(within(card).getByText("· 3 steps")).toBeInTheDocument();
     expect(within(card).getByTestId("workflow-outcome-status")).toHaveTextContent(/^On$/);
     expect(within(card).getByText(/^Next run (today|tomorrow) at /)).toBeInTheDocument();
     noOldActions();
     fireEvent.click(within(card).getByRole("button", { name: "1 assumption" }));
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Close details" }));
-    fireEvent.click(within(card).getByText("Open workflow"));
+    // The whole card opens it; Open is only its picture.
+    expect(within(card).getByText("Open").closest("[aria-hidden]")).not.toBeNull();
+    fireEvent.click(within(card).getByRole("button", { name: "Open Ferry price watch" }));
     expect(screen.getByTestId("where")).toHaveTextContent(workflowPath("wf_1"));
   });
 
@@ -170,7 +173,7 @@ describe("approved", () => {
     expect(screen.getByTestId("workflow-outcome-status")).toHaveTextContent("Not on yet");
     expect(screen.getAllByTestId("workflow-need").map((need) => need.textContent)).toEqual(needs.slice(0, 3));
     expect(screen.getByText("And 2 more.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Open workflow" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open Ferry price watch" })).toBeInTheDocument();
     noOldActions();
   });
 
@@ -184,7 +187,8 @@ describe("approved", () => {
 
   it("has nothing to open in a share", () => {
     render(view(blockOf(draft("approved", { live: true })), "completed", false));
-    expect(screen.queryByRole("button", { name: "Open workflow" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Open/ })).toBeNull();
+    expect(screen.queryByText("Open")).toBeNull();
     expect(getWorkflow).not.toHaveBeenCalled();
   });
 });

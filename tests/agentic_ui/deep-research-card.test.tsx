@@ -48,6 +48,7 @@ import { ResearchRunsContext } from "@/features/chat/lib/researchContext";
 import { CanvasOpenerContext } from "@/features/chat/lib/canvasOpener";
 import { keepInView, readingAnchor } from "@/features/chat/lib/keepInView";
 import { SideDockContext, type SideDock } from "@/shared/lib/sideDock";
+import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 import type { AgentCommandContextValue } from "@/features/chat/hooks/useAgentCommandMode";
 import type { AttachmentOut, MessageOut, ResearchBlock, RunTimeline } from "@/shared/lib/types";
 
@@ -237,8 +238,8 @@ const renderCard = (
 };
 
 describe("the research card", () => {
-  /** Opens the row under the head: the plan, the sources, Details. */
-  const openPlan = (card: HTMLElement) => fireEvent.click(within(card).getByRole("button", { name: "Show the plan" }));
+  /** Deep research's card: the same work, in the other mode. */
+  const deep = (over: Record<string, unknown> = {}) => [...RUNNING, progress({ stage: "reading", mode: "deep", ...over })];
 
   it("shows the work while running: title, time, the question, the live step, how far it is, and Stop", () => {
     const { runs } = renderCard(RUNNING, "live");
@@ -249,7 +250,7 @@ describe("the research card", () => {
     // The newest log line is the one live step.
     expect(within(card).getByTestId("research-line")).toHaveTextContent("Reading eur-lex.europa.eu…");
     expect(within(card).getByTestId("command-card-time")).toHaveTextContent(/^1m 35s$/);
-    expect(within(card).getByTestId("command-card-count")).toHaveTextContent("12 sources");
+    expect(card).toHaveTextContent("Research · 12 sources · 1m 35s");
     // The scene is only for the eye: the question it is at, and the sites found so far.
     const scene = within(card).getByTestId("command-card-scene");
     expect(scene).toHaveAttribute("aria-hidden", "true");
@@ -264,32 +265,32 @@ describe("the research card", () => {
     expect(runs.onStop).toHaveBeenCalledOnce();
   });
 
-  it("opens the plan's questions with their state, the sources and Details", () => {
-    renderCard(RUNNING, "live");
-    const card = screen.getByTestId("research-card");
-    expect(within(card).queryByRole("list")).toBeNull();
-    openPlan(card);
-    const items = within(within(card).getByRole("list", { name: "Plan" })).getAllByRole("listitem");
-    expect(items.map((item) => item.dataset.state)).toEqual(["done", "active", "ahead"]);
-    expect(items[0]).toHaveTextContent("What changed in the EU AI Act timeline?Done");
-    expect(items[2]).toHaveTextContent("What do the regulators say?Not started");
-    expect(items[1]).toHaveAttribute("aria-current", "step");
-    expect(within(card).getByTestId("research-sources-so-far")).toHaveTextContent("12 sources");
-    // The log and the meters live in the details, not on the card.
-    expect(within(card).queryByText("Searching the AI Act's dates")).toBeNull();
-    expect(within(card).queryByRole("meter")).toBeNull();
-    expect(within(card).getByRole("button", { name: "Details" })).toBeInTheDocument();
-  });
-
-  it("keeps one piece live while the report is written", () => {
+  it("keeps one piece live while the report is written, and shows lines in place of the scene", () => {
     renderCard([...RUNNING, progress({ stage: "writing", progress: 0.85 })], "live");
     const card = screen.getByTestId("research-card");
-    openPlan(card);
-    // The question left active is over; one never started stays ahead.
-    expect(within(card).getAllByRole("listitem").map((item) => item.dataset.state)).toEqual(["done", "done", "ahead"]);
     const bar = within(card).getByRole("progressbar");
+    // The question left active is over; one never started stays ahead.
     expect(segmentsOf(bar)).toEqual(["done", "done", "live"]);
     expect(bar).toHaveAttribute("aria-valuenow", "85");
+    expect(within(card).getByTestId("research-lines")).toBeInTheDocument();
+    expect(within(card).queryByTestId("command-card-scene")).toBeNull();
+    expect(within(card).getByTestId("site-stack")).toBeInTheDocument();
+  });
+
+  it("gets every site's icon through our own backend, never from the site", () => {
+    useWorkspaceStore.setState({ isLoggedIn: true, userId: "u", pendingDeletion: null });
+    for (const events of [RUNNING, [...RUNNING, REPORT]]) {
+      renderCard(events, events.includes(REPORT) ? "completed" : "live");
+      const icons = screen.getAllByTestId("site-icon");
+      expect(icons).toHaveLength(3);
+      for (const icon of icons) expect(icon.getAttribute("src")).toMatch(/^\/api\/.*favicon/);
+      cleanup();
+    }
+    useWorkspaceStore.setState({ isLoggedIn: false, userId: null });
+    // Without a session (a share) nothing is asked for: the sites' first letters.
+    renderCard([...RUNNING, REPORT], "completed");
+    expect(screen.queryByTestId("site-icon")).toBeNull();
+    expect(screen.getAllByTestId("site-icon-fallback")).toHaveLength(3);
   });
 
   it("shows each site once, in the order it was found", () => {
@@ -310,7 +311,6 @@ describe("the research card", () => {
   it("has one continuous bar and the live step alone without a plan (a follow-up)", () => {
     renderCard([progress({ stage: "writing", title: "EU AI Act", progress: 0.6 })], "live");
     const card = screen.getByTestId("research-card");
-    openPlan(card);
     expect(within(card).queryByRole("list")).toBeNull();
     const bar = within(card).getByRole("progressbar");
     expect(segmentsOf(bar)).toEqual([]);
@@ -348,31 +348,41 @@ describe("the research card", () => {
     }
   });
 
-  it("is a telescope on the plan's stars for Deep research: the question and its number", () => {
-    renderCard([...RUNNING, progress({ stage: "reading", mode: "deep", progress: 0.3 })], "live");
+  it("is a book for Deep research: the plan with each question's state, the light on the one it studies", () => {
+    const { opener } = renderCard(deep(), "live");
     const card = screen.getByTestId("research-card");
     expect(card).toHaveAccessibleName("Deep research: EU AI Act for SMEs, Researching…");
-    expect(within(card).getByTestId("research-question")).toHaveTextContent("Which obligations apply to SMEs?");
-    expect(within(card).getByTestId("command-card-count")).toHaveTextContent("2 of 3");
+    const items = within(within(card).getByRole("list", { name: "Plan" })).getAllByRole("listitem");
+    expect(items.map((item) => item.dataset.state)).toEqual(["done", "active", "ahead"]);
+    expect(items[0]).toHaveTextContent("What changed in the EU AI Act timeline?Done");
+    expect(items[2]).toHaveTextContent("What do the regulators say?Not started");
+    expect(items[1]).toHaveAttribute("aria-current", "step");
+    expect(within(card).getAllByTestId("research-beam").map((beam) => beam.dataset.on ?? "")).toEqual(["", "true", ""]);
     expect(within(card).getByTestId("research-telescope")).toBeInTheDocument();
-    expect(within(card).getAllByTestId("research-star").map((star) => star.dataset.lit ?? "")).toEqual(["true", "", ""]);
+    // The log and the meters live in the details, one press on the card away.
+    expect(within(card).queryByText("Searching the AI Act's dates")).toBeNull();
+    fireEvent.click(within(card).getByTestId("research-details-surface"));
+    expect(screen.getByTestId("research-details")).toBeInTheDocument();
+    expect(opener).not.toHaveBeenCalled();
   });
 
-  it("gives a Deep research report as its book: every question, all stars lit", () => {
-    const events = [...RUNNING, progress({ stage: "writing", mode: "deep" }), REPORT];
-    renderCard(events, "completed");
+  it("turns the light off while a Deep research writes", () => {
+    renderCard(deep({ stage: "writing" }), "live");
+    expect(screen.getAllByTestId("research-beam").some((beam) => beam.dataset.on)).toBe(false);
+    expect(screen.getAllByRole("listitem").some((item) => item.hasAttribute("aria-current"))).toBe(false);
+  });
+
+  it("gives a Deep research report as its book: every question, what it stands on, Open report", () => {
+    renderCard([...deep({ stage: "writing" }), REPORT], "completed");
     const tile = screen.getByTestId("research-report-tile");
-    expect(within(tile).getByTestId("research-subline")).toHaveTextContent(
-      /^Deep research · 3 questions · 14 sources · 1 still open$/,
-    );
-    const scene = within(tile).getByTestId("command-card-scene");
-    expect(scene).toHaveTextContent("3What do the regulators say?");
-    expect(within(scene).getAllByTestId("research-star").every((star) => star.dataset.lit)).toBe(true);
+    expect(within(tile).getByTestId("research-subline")).toHaveTextContent(/^Deep research\s?·14 sources· 1 still open$/);
+    expect(within(tile).getAllByRole("listitem").map((item) => item.textContent)).toContain("3What do the regulators say?");
+    expect(within(tile).getByText("Open report")).toBeInTheDocument();
   });
 
-  it("says what the report is about beside the book when there was no plan", () => {
+  it("says what the report is about in the book when there was no plan, and its last steps until then", () => {
     renderCard([progress({ stage: "writing", mode: "deep", title: "EU AI Act" }), REPORT], "completed");
-    expect(screen.getByTestId("command-card-scene")).toHaveTextContent("Most SME obligations start in August 2026.");
+    expect(screen.getByTestId("research-gist")).toHaveTextContent("Most SME obligations start in August 2026.");
   });
 
   it("turns into the finished report: its summary, what it holds, Open into the canvas", () => {
@@ -381,8 +391,9 @@ describe("the research card", () => {
     expect(within(tile).getByTestId("research-title")).toHaveTextContent("EU AI Act for SMEs");
     expect(within(tile).getByTestId("research-subline")).toHaveTextContent(/^Research · 14 sources · 1 still open$/);
     expect(within(tile).queryByTestId("research-flag")).toBeNull();
-    expect(within(tile).getByTestId("research-sheet")).toHaveTextContent("Most SME obligations start in August 2026.");
-    expect(within(tile).getByTestId("command-card-scene")).toHaveAttribute("aria-hidden", "true");
+    expect(within(tile).getByTestId("research-gist")).toHaveTextContent("Most SME obligations start in August 2026.");
+    // The sites it stands on, one over the other, then how many more there are.
+    expect(within(tile).getByTestId("site-stack")).toHaveTextContent("+11");
     fireEvent.click(within(tile).getByRole("button", { name: "Open report: EU AI Act for SMEs" }));
     expect(opener).toHaveBeenCalledWith("/conversation/output/eu-ai-act.md", expect.any(HTMLElement));
   });
@@ -391,7 +402,8 @@ describe("the research card", () => {
     const bare = custom("RESEARCH_REPORT", { ...(REPORT.value as object), gist: "", openQuestions: [] });
     renderCard([bare], "completed");
     expect(screen.getByTestId("research-subline")).toHaveTextContent(/^Research · 14 sources$/);
-    expect(screen.getByTestId("research-sheet")).toHaveTextContent(/^$/);
+    expect(screen.queryByTestId("research-gist")).toBeNull();
+    expect(screen.getByTestId("research-lines")).toHaveTextContent(/^$/);
   });
 
   it("downloads the report's file where the answer has it and a handler, else shows no button", () => {
@@ -446,7 +458,7 @@ describe("the research card", () => {
     const turn = { followUp: false, previousTitle: null, supersededBy: "updated" } as unknown as CardOptions["turn"];
     renderCard([...RUNNING, REPORT], "completed", vi.fn(), { turn });
     expect(screen.queryByTestId("research-report-tile")).toBeNull();
-    expect(screen.getByTestId("research-superseded")).toHaveTextContent("An earlier version of “EU AI Act for SMEs”");
+    expect(screen.getByTestId("research-superseded")).toHaveTextContent("EU AI Act for SMEsEarlier version, the new report is below");
   });
 
   it("marks a partial report and names the budget that ended it", () => {
@@ -535,8 +547,7 @@ describe("the details sheet", () => {
       [{ kind: "mcp", name: "tavily" }, "tavily (connector)"],
     ] as const) {
       renderCard([progress({ stage: "searching", title: "EU AI Act", mode: "research", searchSource: source })], "live");
-      fireEvent.click(screen.getByRole("button", { name: "Show the plan" }));
-      await act(async () => fireEvent.click(screen.getByRole("button", { name: "Details" })));
+      await act(async () => fireEvent.click(screen.getByRole("button", { name: "Details of “EU AI Act”" })));
       const sheet = await screen.findByTestId("research-details");
       expect(within(sheet).getByTestId("research-search-source")).toHaveTextContent(label);
       await act(async () => fireEvent.click(within(sheet).getByRole("tab", { name: /Activity/ })));

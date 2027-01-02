@@ -216,17 +216,17 @@ The outline is one element beside `<body>`, in the top layer and in a closed sha
 
 | State | When | What it shows |
 | --- | --- | --- |
-| building | not ready, the run is live | the newest lines of the code being written, and over their corner the page as far as it is written; the title and the time, what is done now, Stop, and the files with their lines |
-| ready | ready, no later version | the same card: that sheet opens to the edges and the real page in small fades in; what it shows of the user's, or how many files it has, Open, download |
+| building | not ready, the run is live | on top the files as tabs, each with its lines; the newest lines of the code being written, and over their corner the page as far as it is written; over its foot a bar of glass with the title, the time, what is done now, and Stop |
+| ready | ready, no later version | the same card in the same size: the sheet opens to the edges and the real page in small fades in; the bar stays, with what the page shows of the user's or how many files it has, download, and Open where Stop was. Pressing the card anywhere opens the page (one button under its content, `CommandCardSurface`'s `press`) |
 | stopped | not ready, the run is over | "Stopped before the page was ready" |
 | earlier | a later version is on this branch | one quiet row that opens its own version |
 | plain | no `LivePagesContext` (a public share) | title and counts, no page, no actions |
 
-**While it is written**, the row under the title names its newest three files, each with its growing number of lines, several at once when the agent writes them side by side. Only the newest lines of code are drawn, without highlighting. A file that has not said its path yet is held back from the thoughts, so no row comes and goes under the card. **Stop** is the composer's Stop: it ends the whole answer.
+**While it is written**, the tabs name its newest three files (two on a phone), each with its growing number of lines, several at once when the agent writes them side by side. Only the newest lines of code are drawn, without highlighting. A file that has not said its path yet is held back from the thoughts, so no row comes and goes under the card. **Stop** (a small round button, named "Stop") is the composer's Stop: it ends the whole answer.
 
 **The page beside its code** (`features/chat/lib/pageSketch.ts`) is a drawing, not the page: nothing of the page runs or loads before it is ready. The pieces of `index.html` that are written so far (its top, up to six boxes, which of them have a title or a picture) and the colours its CSS gives them, variables followed. Only a plain colour is taken from the CSS, never an address. When nothing can be drawn (a page its script builds, a small change inside a file) the code has the whole width.
 
-**The steps** (`features/chat/lib/livePageSteps.ts`), which that row opens, come from the answer's own tool calls between the two events: uploads looked at or read, files written in the page's folder. `TimelineSequence` leaves those calls out of the thoughts. Commands, and calls that failed or were refused, stay there. `start_page` and `present_page` send no tool events, so "Check the page" is inferred: nothing is being written and every file `index.html` names is there.
+**The steps** (`features/chat/lib/livePageSteps.ts`), which the tabs open over the code, come from the answer's own tool calls between the two events: uploads looked at or read, files written in the page's folder. `TimelineSequence` leaves those calls out of the thoughts. Commands, and calls that failed or were refused, stay there. `start_page` and `present_page` send no tool events, so "Check the page" is inferred: nothing is being written and every file `index.html` names is there.
 
 **The address** (`useLivePageAddress`) is asked for once per version and shared by the card and the panel. It lives in the query cache only: never in our URL, in storage or in a log. It is renewed 5 minutes before it expires. Only a path under `/api/v1/pages/live/` is ever put in a frame.
 

@@ -386,12 +386,26 @@ class BuildLogLine(_CardModel):
     text: str = Field(min_length=1, max_length=MAX_CARD_LOG_CHARS)
 
 
+class BuildStepUses(_CardModel):
+    """What a step works with, as far as it is known: when it starts, its tool, its model or the host it
+    reads. Never who it sends something to, nor anything else of its settings."""
+
+    cron: Optional[str] = Field(default=None, max_length=128)
+    every_seconds: Optional[int] = Field(default=None, alias="everySeconds", ge=1)
+    run_at: Optional[str] = Field(default=None, alias="runAt", max_length=128)
+    #: The tool's full name, its connector's prefix included.
+    tool: Optional[str] = Field(default=None, max_length=128)
+    model: Optional[str] = Field(default=None, max_length=128)
+    host: Optional[str] = Field(default=None, max_length=128)
+
+
 class BuildGraphNode(_CardModel):
     """A step of the draft as the card's mini graph draws it."""
 
     id: str = Field(max_length=64)
     kind: str = Field(max_length=64)
     label: str = Field(default="", max_length=120)
+    uses: Optional[BuildStepUses] = None
 
 
 class BuildGraphEdge(_CardModel):
@@ -403,7 +417,7 @@ class BuildGraphEdge(_CardModel):
 
 
 class BuildGraph(_CardModel):
-    """The draft's shape: steps and connections only, never their config."""
+    """The draft's shape: steps, what each works with, and connections, never their config."""
 
     nodes: List[BuildGraphNode] = Field(default_factory=list, max_length=50)
     edges: List[BuildGraphEdge] = Field(default_factory=list, max_length=200)

@@ -2,8 +2,9 @@
  * The talk between agents one step apart (plan 56), as the conversation shows
  * it: which tool steps leave the chain of thought to become rows of their own
  * (a message sent, a look into a session), and what a look found, read from
- * the tool's plain text. A conversation the agent started (plan 57) and a schedule
- * it made leave it the same way. Pure; the rows are `message_parts/AgentTalk.tsx`,
+ * the tool's plain text. A conversation the agent started (plan 57) leaves it the
+ * same way, and so does a schedule, from the moment its call is being written.
+ * Pure; the rows are `message_parts/AgentTalk.tsx`,
  * `message_parts/StartedConversationRow.tsx` and `message_parts/ScheduleCard.tsx`.
  */
 import { asToolArgs, parseToolArgs } from "@/features/chat/lib/toolPresentation";
@@ -12,7 +13,7 @@ import type {
 } from "@/shared/lib/types";
 
 import { parseStartedConversation, START_CONVERSATION_TOOL } from "./conversationTools";
-import { CREATE_SCHEDULE_TOOL, parseMadeSchedule, UPDATE_SCHEDULE_TOOL } from "./scheduleTools";
+import { isScheduleCall } from "./scheduleCall";
 import { stepFailed } from "./toolOutcome";
 
 export const MESSAGE_AGENT_TOOL = "message_agent";
@@ -22,20 +23,19 @@ export const isSubagentCheck = (tool: string): boolean => CHECK_SUBAGENT_TOOLS.i
 
 const startedBy = (item: TimelineToolExecution) =>
   item.name === START_CONVERSATION_TOOL ? parseStartedConversation(item.result) : null;
-const scheduleBy = (item: TimelineToolExecution) =>
-  item.name === CREATE_SCHEDULE_TOOL || item.name === UPDATE_SCHEDULE_TOOL ? parseMadeSchedule(item.result) : null;
 
 /**
  * A step that reads as a row: it went through. One still being written, waiting
  * for the user, turned down or failed stays a step of its thinking block, which
- * already says all of that.
+ * already says all of that. A schedule's card says it itself.
  */
 const isTalkStep = (item: ThinkingBlock["items"][number]): item is TimelineToolExecution =>
   item.kind === "tool" &&
-  (item.name === MESSAGE_AGENT_TOOL || isSubagentCheck(item.name) || Boolean(startedBy(item) ?? scheduleBy(item))) &&
-  item.state === "output-available" &&
-  (!item.approval || item.approval.status === "approved") &&
-  !stepFailed(item);
+  (isScheduleCall(item) ||
+    ((item.name === MESSAGE_AGENT_TOOL || isSubagentCheck(item.name) || startedBy(item) !== null) &&
+      item.state === "output-available" &&
+      (!item.approval || item.approval.status === "approved") &&
+      !stepFailed(item)));
 
 // Kept per block: the fold copies a block only when it changes, so an unchanged
 // one gives the same parts back and its steps do not render again.
@@ -59,11 +59,12 @@ function splitThinking(block: ThinkingBlock): TimelineBlock[] {
       continue;
     }
     close(item.startedAt);
-    startedAt = item.endedAt;
+    // One that was turned down never ended.
+    startedAt = item.endedAt ?? item.startedAt;
     parts.push(
       startedBy(item)
         ? { kind: "started_conversation", id: `started:${item.id}`, tool: item }
-        : scheduleBy(item)
+        : isScheduleCall(item)
           ? { kind: "schedule", id: `schedule:${item.id}`, tool: item }
           : { kind: "agent_talk", id: `talk:${item.id}`, tool: item },
     );

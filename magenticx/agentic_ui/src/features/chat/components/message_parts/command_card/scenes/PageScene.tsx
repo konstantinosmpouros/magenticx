@@ -13,10 +13,11 @@ import { AnimatePresence, motion } from "framer-motion";
 import { cn } from "@/shared/lib/utils";
 import { EASE_ENTER } from "@/shared/lib/motion/panels";
 import { MAX_SKETCH_PIECES, type PageSketch, type PageSketchColours } from "@/features/chat/lib/pageSketch";
-import { SCENE_HEIGHT } from "../CommandCard";
 import { useCardTransition } from "../cardMotion";
 
-/** The width the page is laid out at (px), as its preview is. */
+/** The height of the page's card (px): the scene is the whole of it. */
+export const PAGE_CARD_HEIGHT = 300;
+/** The width the drawing is laid out at (px). */
 const PAGE_WIDTH = 1280;
 /** How large the sheet is beside the code. */
 const SHEET_SCALE = 0.64;
@@ -84,7 +85,7 @@ const Drawn = memo(function Drawn({ sketch, scale }: { sketch: PageSketch; scale
   return (
     <div
       className="absolute left-0 top-0 origin-top-left"
-      style={{ width: PAGE_WIDTH, height: SCENE_HEIGHT / scale, transform: `scale(${scale})` }}
+      style={{ width: PAGE_WIDTH, height: PAGE_CARD_HEIGHT / scale, transform: `scale(${scale})` }}
       data-testid="live-page-sketch"
     >
       <Pieces sketch={sketch} colours={PLAIN} />
@@ -102,13 +103,13 @@ const Drawn = memo(function Drawn({ sketch, scale }: { sketch: PageSketch; scale
   );
 });
 
-/** The newest lines of the code, numbered where their place in the file is known. */
+/** The newest lines of the code, clear of the bar under them, numbered where their place in the file is known. */
 function Code({ code, codeLine }: { code: string; codeLine: number | null }) {
   const rows = code.replace(/\n$/, "").split("\n").slice(-CODE_ROWS);
   const first = codeLine === null ? null : codeLine - rows.length + 1;
   return (
     <div
-      className="relative flex h-full w-full flex-col justify-end pb-3 pl-4 [mask-image:linear-gradient(transparent,black_40px)]"
+      className="relative flex h-full w-full flex-col justify-end pb-[88px] pl-4 [mask-image:linear-gradient(transparent,black_40px)]"
       data-testid={code ? "live-page-code" : undefined}
     >
       {rows.map((row, index) => {
@@ -176,7 +177,8 @@ export function PageScene({
         transition={transition({ duration: 0.4, ease: EASE_ENTER })}
       >
         {shown ? <Drawn sketch={shown} scale={scale} /> : null}
-        {page}
+        {/* One pixel short: at a fractional screen scale a frame is drawn a line further than what lies over it. */}
+        {page ? <div className="absolute inset-x-0 bottom-px top-0 overflow-hidden">{page}</div> : null}
       </motion.div>
     </div>
   );

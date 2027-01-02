@@ -1,263 +1,186 @@
 /**
- * Deep research's scene, at night in every theme: each question of the plan is
- * a star, and a telescope turns to the one being looked into; the stars behind
- * it light up and are joined, and every source is one more small star in the
- * sky. At the end the same figure is stamped on a bound report, beside what it
- * asked.
+ * The sky on the cover of a Deep research's book, at night in every theme: one
+ * small star for every source it has read, and while it works a telescope turned
+ * to the question it studies, in the contents beside the cover.
+ *
+ * Its light falls evenly: it starts at the lens, widens, and ends on the cover's
+ * edge exactly as tall as that question's row and as strong as the row's own
+ * light, for the first row as for the last. So nothing of it passes the row,
+ * the edge or the card's corner. Each row has a light of its own, and one fades
+ * into the next while the telescope turns: only opacity and a rotation move.
+ *
+ * On a phone the contents are under the cover, not beside it: there the
+ * telescope stands still at the cover's end, without a light, and the row says by
+ * itself that it is the one.
  *
  * The telescope's turn lasts 1.1 s, longer than the 0.4 s our motion keeps to:
  * a deliberate exception. A question takes minutes, a turn comes once for
  * each, and a heavy instrument that snaps round is not one.
  */
-import { useMemo } from "react";
+import { useId } from "react";
 import { motion } from "framer-motion";
 
-import { cn } from "@/shared/lib/utils";
+import { BOOK, MAX_ROWS, rowHeight } from "@/features/chat/lib/researchBook";
 import { EASE_ENTER } from "@/shared/lib/motion/panels";
-import type { ResearchQuestion } from "@/features/chat/lib/researchView";
-import { SCENE_HEIGHT } from "../CommandCard";
 import { useCardTransition } from "../cardMotion";
 
 const SLOW = { duration: 1.1, ease: [0.45, 0, 0.2, 1] as const };
 const SETTLE = { duration: 0.4, ease: EASE_ENTER };
 
-/** The figure of six stars (parts of the scene); fewer questions take some of them, from end to end. */
-const FIGURE = [
-  [0.35, 0.62],
-  [0.45, 0.27],
-  [0.58, 0.5],
-  [0.69, 0.2],
-  [0.81, 0.46],
-  [0.92, 0.2],
-] as const;
-/** The plan's own limit; questions past it would share a star, so they are left to the details. */
-const MAX_STARS = FIGURE.length;
 /** More small stars than this say nothing more. */
-const MAX_SOURCES = 60;
+const MAX_STARS = 60;
 
-const BOOK = { x: 28, y: 15, width: 108, height: 144 };
-/** The telescope's joint. */
-const JOINT_Y = 116;
-
-/** Where a source's small star stands, from its number alone: it never moves, and every render agrees. */
-function sourceStar(index: number) {
-  const part = (salt: number) => {
-    const value = Math.sin(index * 127.1 + salt * 311.7) * 43758.5453;
-    return value - Math.floor(value);
-  };
-  return { x: 0.03 + part(1) * 0.94, y: 0.05 + part(2) * 0.72, r: 0.5 + part(3) * 0.6 };
+/** A number from 0 to 1 that is always the same for the same star: it never moves, and every render agrees. */
+function part(index: number, salt: number): number {
+  const value = Math.sin(index * 127.1 + salt * 311.7) * 43758.5453;
+  return value - Math.floor(value);
 }
 
-export function DeepResearchScene({
-  width,
-  title,
-  questions,
+/** The cover's stars, never on its words, where one reads as an accent. */
+const STARS = Array.from({ length: 400 }, (_, index) => ({
+  x: 6 + part(index, 1) * 164,
+  y: 8 + part(index, 2) * 292,
+  r: 0.5 + part(index, 3) * 0.7,
+}))
+  .filter(({ x, y }) => !(y < 62 && x < 66) && !(y > 62 && y < 186 && x < 150) && !(y > 240 && x < 146))
+  .slice(0, MAX_STARS);
+
+/** The telescope's joint on the cover, and its lens: how far out, and half as wide. */
+const JOINT = { x: 130, y: 216 };
+const LENS = { at: 24, half: 6 };
+/** How it stands when it looks at no row (degrees). */
+const RESTING = -52;
+
+/** The telescope at the origin, pointing right. */
+const Tube = () => (
+  <>
+    <path d="M-15 -3.6L21 -5.8V5.8L-15 3.6Z" className="fill-[hsl(var(--night-ink))]" />
+    <rect x="20" y="-7" width="5" height="14" rx="1.5" className="fill-[hsl(var(--night-star))]" />
+    <rect x="-22" y="-2.2" width="8" height="4.4" rx="1" className="fill-[hsl(var(--night-ink)/0.8)]" />
+    <circle r="2.6" className="fill-[hsl(var(--night-sky))]" />
+  </>
+);
+
+/** Its three legs, from the joint at the origin down. */
+const Legs = () => (
+  <path
+    d="M0 2L-13 34M0 2L13 34M0 2V33"
+    className="stroke-[hsl(var(--night-ink)/0.75)]"
+    strokeWidth="2"
+    strokeLinecap="round"
+  />
+);
+
+/** The light on one row: from the two ends of the lens to the row's two ends on the cover's edge. */
+function beam(index: number, height: number) {
+  const top = BOOK.top + index * height;
+  const middle = top + height / 2;
+  const turn = Math.atan2(middle - JOINT.y, BOOK.cover - JOINT.x);
+  const lens = (side: 1 | -1) =>
+    `${JOINT.x + LENS.at * Math.cos(turn) - side * LENS.half * Math.sin(turn)} ${JOINT.y + LENS.at * Math.sin(turn) + side * LENS.half * Math.cos(turn)}`;
+  return {
+    angle: (turn * 180) / Math.PI,
+    path: `M${lens(-1)}L${BOOK.cover} ${top}V${top + height}L${lens(1)}Z`,
+    from: { x: JOINT.x + LENS.at * Math.cos(turn), y: JOINT.y + LENS.at * Math.sin(turn) },
+    to: { x: BOOK.cover, y: middle },
+  };
+}
+
+export function BookSky({
   sources,
-  gist,
-  ready,
+  rows,
+  aim,
 }: {
-  width: number;
-  title: string;
-  questions: readonly ResearchQuestion[];
   sources: number;
-  /** In place of the questions beside the report, when it had no plan. */
-  gist: string;
-  ready: boolean;
+  /** How many questions the contents have. */
+  rows: number;
+  /** The row it studies; null: it looks no more, and the telescope is gone. */
+  aim: number | null;
 }) {
   const transition = useCardTransition();
-  const stars = questions.slice(0, MAX_STARS);
-  const count = stars.length;
-  const at = (index: number) => {
-    const [x, y] = FIGURE[count === 1 ? 2 : Math.round((index * (MAX_STARS - 1)) / (count - 1))];
-    return { x: x * width, y: y * SCENE_HEIGHT };
-  };
-  const active = stars.findIndex(({ status }) => status === "active");
-  const ahead = stars.findIndex(({ status }) => status === "pending");
-  // Writing: none is looked into any more, and it rests on the last.
-  const studied = active >= 0 ? active : ahead >= 0 ? ahead : count - 1;
-  const aim = count ? at(studied) : { x: 0.58 * width, y: 0.3 * SCENE_HEIGHT };
-  const joint = { x: Math.round(width * 0.14), y: JOINT_Y };
-  const angle = (Math.atan2(aim.y - joint.y, aim.x - joint.x) * 180) / Math.PI;
-  const reach = Math.hypot(aim.x - joint.x, aim.y - joint.y) - 30;
-  const lit = (index: number) => ready || stars[index].status === "done";
-  const stamp = (BOOK.width - 30) / (width * 0.57);
-
-  const sky = useMemo(() => Array.from({ length: MAX_SOURCES }, (_, index) => sourceStar(index)), []);
-  const now = !ready && active >= 0 ? at(active) : null;
+  const id = useId();
+  const height = rowHeight(rows);
+  const beams = Array.from({ length: Math.min(rows, MAX_ROWS) }, (_, index) => beam(index, height));
+  const stars = STARS.slice(0, sources);
+  const star = ({ r }: { r: number }) => ({
+    className: "fill-[hsl(var(--night-ink))]",
+    initial: { opacity: 0 },
+    animate: { opacity: 0.25 + r * 0.35 },
+    transition: transition(SLOW),
+  });
   return (
-    <div className="absolute inset-0 bg-[linear-gradient(180deg,hsl(var(--night-sky))_20%,hsl(var(--night-sky-end)))]">
-      <motion.svg
-        className="absolute inset-0"
-        width={width}
-        height={SCENE_HEIGHT}
-        initial={false}
-        animate={{ opacity: ready ? 0.12 : 1 }}
-        transition={transition(SETTLE)}
+    <>
+      <svg
+        aria-hidden
+        className="absolute left-0 top-0 hidden [@container(min-width:25rem)]:block"
+        width={BOOK.cover}
+        height={BOOK.height}
+        fill="none"
+        data-testid="research-sky"
       >
-        {sky.slice(0, sources).map(({ x, y, r }, index) => (
-          <motion.circle
-            key={index}
-            cx={x * width}
-            cy={y * SCENE_HEIGHT}
-            r={r}
-            className="fill-[hsl(var(--night-ink))]"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 0.3 + r * 0.35 }}
-            transition={transition(SLOW)}
-          />
+        {stars.map((one, index) => (
+          <motion.circle key={index} cx={one.x} cy={one.y} r={one.r} {...star(one)} />
         ))}
-      </motion.svg>
-
-      {/* The hill, the telescope and its line of sight. */}
+        {beams.map(({ path, from, to }, index) => (
+          <g key={index}>
+            <linearGradient id={`${id}${index}`} x1={from.x} y1={from.y} x2={to.x} y2={to.y} gradientUnits="userSpaceOnUse">
+              <stop stopColor="hsl(var(--night-star))" stopOpacity="0.4" />
+              <stop offset="1" stopColor="hsl(var(--night-star))" stopOpacity="0.26" />
+            </linearGradient>
+            <motion.path
+              d={path}
+              fill={`url(#${id}${index})`}
+              initial={false}
+              animate={{ opacity: index === aim ? 1 : 0 }}
+              transition={transition({ ...SETTLE, delay: index === aim ? 0.45 : 0 })}
+              data-testid="research-beam"
+              data-on={index === aim || undefined}
+            />
+          </g>
+        ))}
+      </svg>
       <motion.div
-        className="absolute inset-0"
+        aria-hidden
+        className="absolute hidden h-0 w-0 [@container(min-width:25rem)]:block"
+        style={{ left: JOINT.x, top: JOINT.y }}
         initial={false}
-        animate={ready ? { opacity: 0, y: 24 } : { opacity: 1, y: 0 }}
+        animate={{ opacity: aim === null ? 0 : 1 }}
         transition={transition(SETTLE)}
       >
-        <svg className="absolute inset-0" width={width} height={SCENE_HEIGHT} fill="none">
-          <path
-            d={`M0 158 Q ${width * 0.16} 146 ${width * 0.42} 163 T ${width} 166 V ${SCENE_HEIGHT} H0Z`}
-            className="fill-[hsl(var(--night-sky))]"
-          />
-          <path
-            d={`M${joint.x} ${joint.y + 3}L${joint.x - 15} 157M${joint.x} ${joint.y + 3}L${joint.x + 15} 157M${joint.x} ${joint.y + 3}V156`}
-            className="stroke-[hsl(var(--night-ink)/0.75)]"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
+        <svg className="absolute overflow-visible" width="1" height="1" fill="none">
+          <Legs />
         </svg>
         <motion.div
           className="absolute h-0 w-0"
-          style={{ left: joint.x, top: joint.y }}
           initial={false}
-          animate={{ rotate: angle }}
+          animate={{ rotate: beams[aim ?? beams.length - 1]?.angle ?? RESTING }}
           transition={transition(SLOW)}
           data-testid="research-telescope"
         >
-          <motion.span
-            className="absolute left-[30px] top-[-9px] h-[18px] w-[100px] origin-left bg-[linear-gradient(90deg,hsl(var(--night-star)/0.34),hsl(var(--night-star)/0.1))] [clip-path:polygon(0_22%,100%_0,100%_100%,0_78%)]"
-            initial={false}
-            animate={{ scaleX: reach / 100 }}
-            transition={transition(SLOW)}
-          />
           <svg className="absolute overflow-visible" width="1" height="1">
-            <path d="M-17 -4L25 -6.5V6.5L-17 4Z" className="fill-[hsl(var(--night-ink))]" />
-            <rect x="24" y="-8" width="6" height="16" rx="1.5" className="fill-[hsl(var(--night-star))]" />
-            <rect x="-25" y="-2.5" width="9" height="5" rx="1" className="fill-[hsl(var(--night-ink)/0.8)]" />
-            <rect x="-7" y="-10.5" width="17" height="3" rx="1.5" className="fill-[hsl(var(--night-ink)/0.8)]" />
-            <circle r="3" cy="1" className="fill-[hsl(var(--night-sky))]" />
+            <Tube />
           </svg>
         </motion.div>
       </motion.div>
-
-      {/* The bound report. */}
-      <motion.div
-        className="absolute"
-        style={{ left: BOOK.x, top: BOOK.y, width: BOOK.width, height: BOOK.height }}
-        initial={false}
-        animate={ready ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }}
-        transition={transition(SETTLE)}
+      <svg
+        aria-hidden
+        className="absolute bottom-0 right-0 [@container(min-width:25rem)]:hidden"
+        width="104"
+        height="150"
+        fill="none"
       >
-        <span className="absolute inset-0 translate-x-[9px] translate-y-[5px] rounded-[3px] bg-[color-mix(in_srgb,hsl(var(--night-cover))_70%,hsl(var(--night-sky)))] shadow-[0_14px_26px_-6px_hsl(var(--scrim)/0.8)]" />
-        <span className="absolute bottom-px left-2 right-[-7px] top-1 rounded-r-[2px] bg-[repeating-linear-gradient(90deg,hsl(var(--night-ink))_0_1px,hsl(var(--night-ink)/0.72)_1px_2px)]" />
-        <span className="absolute inset-0 rounded-[3px] bg-[hsl(var(--night-cover))]" />
-        {/* The fold of the binding. */}
-        <span className="absolute inset-y-0 left-0 w-[9px] rounded-l-[3px] bg-[linear-gradient(90deg,hsl(var(--night-sky)/0.55)_0_7px,transparent_7px_8px,hsl(var(--night-sky)/0.4)_8px_9px)]" />
-        <p className="absolute left-[18px] right-2 top-3 line-clamp-4 font-serif text-[13px] leading-[17px] text-[hsl(var(--night-ink))] [overflow-wrap:anywhere]">
-          {ready ? title : null}
-        </p>
-      </motion.div>
-
-      {/* The questions: stars, joined as they are answered; at the end the figure is on the cover. */}
-      <motion.div
-        className="absolute inset-0 origin-top-left"
-        initial={false}
-        animate={
-          ready
-            ? {
-                x: BOOK.x + 18 - FIGURE[0][0] * width * stamp,
-                y: BOOK.y + 100 - 0.2 * SCENE_HEIGHT * stamp,
-                scale: stamp,
-              }
-            : { x: 0, y: 0, scale: 1 }
-        }
-        transition={transition(SETTLE)}
-      >
-        {now ? (
-          // An element of its own over the sky, so its breathing is the compositor's work alone.
-          <span
-            className="card-loop card-breathe absolute -ml-[13px] -mt-[13px] h-[26px] w-[26px] rounded-full bg-[hsl(var(--night-star)/0.35)]"
-            style={{ left: now.x, top: now.y }}
-          />
-        ) : null}
-        <svg className="absolute inset-0 overflow-visible" width={width} height={SCENE_HEIGHT} fill="none">
-          {stars.map(({ id }, index) => {
-            if (!index) return null;
-            const a = at(index - 1);
-            const b = at(index);
-            const joined = ready || (lit(index - 1) && (lit(index) || index === active));
-            return (
-              <motion.line
-                key={id}
-                x1={a.x}
-                y1={a.y}
-                x2={b.x}
-                y2={b.y}
-                className="stroke-[hsl(var(--night-star))]"
-                strokeWidth={ready ? 3.5 : 1.25}
-                initial={false}
-                animate={{ opacity: joined ? 0.7 : 0 }}
-                transition={transition(SLOW)}
-              />
-            );
-          })}
-          {stars.map(({ id }, index) => {
-            const { x, y } = at(index);
-            return (
-              <g key={id} transform={`translate(${x} ${y})`} data-testid="research-star" data-lit={lit(index) || undefined}>
-                <circle
-                  r={ready ? 8 : 5}
-                  className="fill-[hsl(var(--night-sky))] stroke-[hsl(var(--night-ink)/0.75)]"
-                  strokeWidth={ready ? 3 : 1.25}
-                />
-                <motion.circle
-                  r={ready ? 9 : 5.5}
-                  className="fill-[hsl(var(--night-star))]"
-                  initial={false}
-                  animate={{ opacity: lit(index) ? 1 : index === active ? 0.55 : 0 }}
-                  transition={transition(SLOW)}
-                />
-              </g>
-            );
-          })}
-        </svg>
-      </motion.div>
-
-      <motion.div
-        className="absolute right-5 top-0 flex h-full flex-col justify-center font-serif text-[13px] leading-[19px] text-[hsl(var(--night-ink))]"
-        style={{ left: BOOK.x + BOOK.width + 30 }}
-        initial={false}
-        animate={{ opacity: ready ? 1 : 0 }}
-        transition={transition({ duration: 0.3, delay: ready ? 0.15 : 0 })}
-      >
-        {!ready ? null : count ? (
-          stars.map(({ id, text }, index) => (
-            <p
-              key={id}
-              className={cn(
-                "flex items-baseline gap-2.5 py-[3px]",
-                index < count - 1 && "border-b border-[hsl(var(--night-ink)/0.16)]",
-              )}
-            >
-              <span className="w-2 shrink-0 tabular-nums text-[hsl(var(--night-star))]">{index + 1}</span>
-              <span className="min-w-0 flex-1 truncate">{text}</span>
-            </p>
-          ))
-        ) : (
-          <p className="line-clamp-6 [overflow-wrap:anywhere]">{gist}</p>
-        )}
-      </motion.div>
-    </div>
+        {stars.slice(0, MAX_STARS / 2).map((one, index) => (
+          <motion.circle key={index} cx={4 + part(index, 1) * 94} cy={4 + part(index, 2) * 142} r={one.r} {...star(one)} />
+        ))}
+        <motion.g initial={false} animate={{ opacity: aim === null ? 0 : 1 }} transition={transition(SETTLE)}>
+          <g transform="translate(62 96)">
+            <Legs />
+            <g transform={`rotate(${RESTING})`}>
+              <Tube />
+            </g>
+          </g>
+        </motion.g>
+      </svg>
+    </>
   );
 }

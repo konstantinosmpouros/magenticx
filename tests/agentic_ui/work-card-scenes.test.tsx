@@ -6,8 +6,12 @@
  * - the page's sketch: its top and its pieces in the order written, half-written
  *   code included, nothing for a page its script builds; only plain colours are
  *   taken from its style, never an address or a second declaration;
- * - the workflow's board: named modules for a short one, small ones for a long
- *   or branching one, every step inside the board whatever its width;
+ * - the workflow's board: words under the steps while they can be read, in two
+ *   rows if need be, tiles alone for a longer or branchier one, every step and
+ *   its words inside the board and apart whatever its width, every line from
+ *   one step's edge to the other's;
+ * - what is said of a step: the real thing it works with, else its kind;
+ * - the telescope's light ends exactly on the row it studies, whichever it is;
  * - a card off screen stands still, and its clock with it.
  */
 import { act, render, screen } from "@testing-library/react";
@@ -15,8 +19,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CommandCardSurface } from "@/features/chat/components/message_parts/command_card/CommandCard";
 import { CommandCardClock } from "@/features/chat/components/message_parts/command_card/CommandCardParts";
+import { BookSky } from "@/features/chat/components/message_parts/command_card/scenes/DeepResearchScene";
 import { MAX_SKETCH_PIECES, pageSketch } from "@/features/chat/lib/pageSketch";
+import { BOOK, MAX_ROWS, rowHeight } from "@/features/chat/lib/researchBook";
 import { workflowBoard } from "@/features/chat/lib/workflowBoard";
+import { stepFact } from "@/features/chat/lib/workflowStepFact";
 
 describe("the page's sketch", () => {
   it("has the top and the pieces that are written so far", () => {
@@ -79,29 +86,101 @@ describe("the workflow's board", () => {
     edges: Array.from({ length: count }, (_, i) => [{ source: "a", target: `b${i}` }, { source: `b${i}`, target: "z" }]).flat(),
   });
 
-  it("names the steps of a short workflow and keeps a place for the next", () => {
-    expect(workflowBoard(chain(0), 438, 176)).toMatchObject({ named: true, modules: [], next: expect.any(Object) });
-    expect(workflowBoard(chain(3), 438, 176)).toMatchObject({ named: true, next: expect.any(Object) });
-    expect(workflowBoard(chain(4), 438, 176)).toMatchObject({ named: true, next: null });
-    expect(workflowBoard(fan(2), 438, 176).named).toBe(true);
+  const WIDE = 438;
+  const PHONE = 356;
+
+  it("puts words under the steps while they can be read, and keeps a place for the next", () => {
+    expect(workflowBoard(chain(0), WIDE, 176)).toMatchObject({ modules: [], next: expect.any(Object) });
+    expect(workflowBoard(chain(3), WIDE, 176)).toMatchObject({ caption: { lines: 4 }, next: expect.any(Object) });
+    for (const [spec, width, lines] of [
+      [chain(5), WIDE, 4],
+      [chain(4), PHONE, 4],
+      // More than one row has room for: a second one, with shorter words.
+      [chain(8), WIDE, 2],
+      [chain(8), PHONE, 2],
+      [fan(2), PHONE, 2],
+    ] as const) {
+      expect(workflowBoard(spec, width, 176).caption).toMatchObject({ lines });
+    }
+    for (const spec of [chain(14), fan(3)]) expect(workflowBoard(spec, WIDE, 176).caption).toBeNull();
+  });
+
+  it("reads a second row from the left, like the first", () => {
+    const { modules } = workflowBoard(chain(8), WIDE, 176);
+    expect(modules.slice(4).map(({ x }) => x)).toEqual(modules.slice(0, 4).map(({ x }) => x));
+    expect(modules[4]!.y).toBeGreaterThan(modules[0]!.y);
   });
 
   it("shows every step of any workflow whole, apart from the others, on a phone too", () => {
     for (const spec of [chain(1), chain(4), chain(5), chain(9), chain(14), chain(30), fan(2), fan(3), fan(8), fan(20)]) {
-      for (const width of [300, 356, 438]) {
-        const board = workflowBoard(spec, width, 176);
-        expect(board.modules).toHaveLength(spec.nodes.length);
-        for (const [index, { x, y }] of board.modules.entries()) {
-          expect(x).toBeGreaterThanOrEqual(0);
+      for (const width of [300, PHONE, WIDE]) {
+        const { size, caption, modules, wires } = workflowBoard(spec, width, 176);
+        expect(modules).toHaveLength(spec.nodes.length);
+        const reach = Math.max(size, caption?.width ?? 0);
+        const low = size + (caption ? 5 + caption.lines * 15 : 0);
+        for (const [index, { x, y }] of modules.entries()) {
+          const left = x + size / 2 - reach / 2;
+          expect(left).toBeGreaterThanOrEqual(0);
+          expect(left + reach).toBeLessThanOrEqual(width);
           expect(y).toBeGreaterThanOrEqual(0);
-          expect(x + board.width).toBeLessThanOrEqual(width);
-          expect(y + board.height).toBeLessThanOrEqual(176);
-          for (const other of board.modules.slice(index + 1)) {
-            const apart = Math.abs(other.x - x) >= board.width || Math.abs(other.y - y) >= board.height;
-            expect(apart).toBe(true);
+          expect(y + low).toBeLessThanOrEqual(176);
+          for (const other of modules.slice(index + 1)) {
+            expect(Math.abs(other.x - x) >= reach || Math.abs(other.y - y) >= low).toBe(true);
           }
         }
-        expect(board.wires).toHaveLength(spec.edges.length);
+        expect(wires).toHaveLength(spec.edges.length);
+        // Each line starts and ends on the edge of a tile.
+        for (const { ports } of wires) {
+          for (const port of ports) {
+            const on = modules.some(
+              ({ x, y }) =>
+                (Math.abs(port.y - y - size / 2) < 0.01 && Math.min(Math.abs(port.x - x), Math.abs(port.x - x - size)) < 0.01) ||
+                (Math.abs(port.x - x - size / 2) < 0.01 && Math.min(Math.abs(port.y - y), Math.abs(port.y - y - size)) < 0.01),
+            );
+            expect(on).toBe(true);
+          }
+        }
+      }
+    }
+  });
+});
+
+describe("what is said of a step", () => {
+  const node = (kind: string, uses?: Record<string, unknown>) => ({ id: "a", kind, label: "x", uses });
+  const gmail = { serverName: "Gmail", logo: null, site: "gmail.com", tool: "send", readOnly: false, destructive: false };
+
+  it("is the real thing it works with", () => {
+    expect(stepFact(node("trigger.schedule", { cron: "30 8 * * 1" }), null)).toEqual({ text: "08:30", mark: null });
+    expect(stepFact(node("fetch", { host: "www.ferryhopper.com" }), null).text).toBe("ferryhopper.com");
+    expect(stepFact(node("llm", { model: "openai:gpt-5.4-mini" }), null).text).toBe("gpt-5.4-mini");
+    expect(stepFact(node("tool", { tool: "gmail__send" }), () => gmail as never)).toEqual({
+      text: "Gmail",
+      mark: { logo: null, site: "gmail.com" },
+    });
+  });
+
+  it("is its kind when there is nothing more to say: an older answer, a share", () => {
+    expect(stepFact(node("trigger.schedule"), null)).toEqual({ text: "Schedule", mark: null });
+    expect(stepFact(node("tool", { tool: "gmail__send" }), null)).toEqual({ text: "Tool", mark: null });
+    expect(stepFact(node("trigger.schedule", { runAt: "nonsense" }), null).text).toBe("Schedule");
+    expect(stepFact(node("something.new"), null).text).toBe("Step");
+  });
+});
+
+describe("the telescope's light", () => {
+  it("ends on the two edges of the row it studies, the first as the last, and never leaves the cover", () => {
+    for (let rows = 1; rows <= MAX_ROWS; rows += 1) {
+      for (let aim = 0; aim < rows; aim += 1) {
+        const { container, unmount } = render(<BookSky sources={3} rows={rows} aim={aim} />);
+        const lit = [...container.querySelectorAll('[data-testid="research-beam"][data-on="true"]')];
+        expect(lit).toHaveLength(1);
+        const path = lit[0]!.matches("path") ? lit[0]! : lit[0]!.querySelector("path")!;
+        const [lensX, lensY, edge, top, bottom, otherX, otherY] = path.getAttribute("d")!.match(/-?\d+(\.\d+)?/g)!.map(Number);
+        expect([edge, top, bottom]).toEqual([BOOK.cover, BOOK.top + aim * rowHeight(rows), BOOK.top + (aim + 1) * rowHeight(rows)]);
+        expect(bottom).toBeLessThanOrEqual(BOOK.height);
+        for (const x of [lensX!, otherX!]) expect(x).toBeLessThan(BOOK.cover);
+        for (const y of [lensY!, otherY!]) expect(y > 0 && y < BOOK.height).toBe(true);
+        unmount();
       }
     }
   });

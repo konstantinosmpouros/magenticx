@@ -1321,8 +1321,6 @@
     "stopBuilding": "Bauen stoppen",
     "stop": "Stoppen",
     "activity": "Aktivität",
-    "noteWaiting": "Beantworte die Fragen unten, um den Bau zu starten.",
-    "openDetails": "Details öffnen",
     "endedAria": "Workflow {{title}}: {{phase}}",
     "details": "Details",
     "newWorkflow": "Neuer Workflow",
@@ -1375,9 +1373,7 @@
     "changesLoading": "Änderungen werden geladen…"
   },
   "workCard": {
-    "showPlan": "Plan anzeigen",
     "showSteps": "Schritte anzeigen",
-    "nOf": "{{n}} von {{count}}",
     "stage": {
       "choose": "Wählen",
       "add": "Hinzufügen",
@@ -1408,7 +1404,29 @@
     "declined": "Nicht freigegeben.",
     "nothingSaved": "Es wurde nichts gespeichert.",
     "staysAsWas": "Der Workflow bleibt, wie er war.",
-    "deleted": "Dieser Workflow wurde gelöscht: “{{name}}”."
+    "deleted": "Dieser Workflow wurde gelöscht: “{{name}}”.",
+    "stop": "Stoppen",
+    "openAria": "{{name}} öffnen",
+    "kind": {
+      "trigger": "Start",
+      "schedule": "Zeitplan",
+      "after": "Nach Workflow",
+      "fetch": "Webseite",
+      "tool": "Tool",
+      "agent": "Agent",
+      "llm": "KI-Modell",
+      "code": "Code",
+      "condition": "Ja oder nein",
+      "router": "Auswahl",
+      "loop": "Schleife",
+      "approval": "Deine Freigabe",
+      "wait": "Warten",
+      "join": "Auf alle warten",
+      "notify": "Nachricht",
+      "transform": "Werte",
+      "end": "Ende",
+      "unknown": "Schritt"
+    }
   },
   "planUi": {
     "plan": "Plan",
@@ -1498,7 +1516,6 @@
     "detailsButton": "Details",
     "openDraft": "Entwurf öffnen",
     "newResearch": "Neue Recherche",
-    "earlierVersion": "Eine frühere Fassung von „{{title}}“ — der überarbeitete Bericht steht unten",
     "openQuestions_one": "Offene Frage ({{count}})",
     "openQuestions_other": "Offene Fragen ({{count}})",
     "details": {
@@ -1534,8 +1551,6 @@
       "answered": "Im Chat beantwortet, kein Bericht"
     },
     "openReport": "Bericht öffnen",
-    "questionCount_one": "{{count}} Frage",
-    "questionCount_other": "{{count}} Fragen",
     "stillOpen_one": "{{count}} noch offen",
     "stillOpen_other": "{{count}} noch offen",
     "openReportAria": "Bericht öffnen: {{title}}",
@@ -1551,7 +1566,8 @@
     },
     "searchSource": {
       "mcp": "{{name}} (Konnektor)"
-    }
+    },
+    "earlierLine": "Frühere Version, der neue Bericht steht unten"
   },
   "sideDock": {
     "label": "Seitenleiste"
@@ -1806,5 +1822,27 @@
       "notify": "Benachrichtigungen",
       "automations": "Automatisierungen"
     }
+  },
+  "scheduleCard": {
+    "newSchedule": "Neuer Zeitplan",
+    "schedule": "Zeitplan",
+    "saving": "Wird gespeichert…",
+    "unchanged": "Der Zeitplan bleibt, wie er war.",
+    "open": "{{name}} öffnen",
+    "again": "Immer wieder",
+    "againAllDay": "Immer wieder, den ganzen Tag",
+    "was": "{{words}}, vorher: {{before}}",
+    "firstRun": "Erste Ausführung",
+    "nextRun": "Nächste Ausführung",
+    "noNextRun": "Keine nächste Ausführung",
+    "last": "Zuletzt {{day}}",
+    "today": "Heute",
+    "tomorrow": "morgen",
+    "due": "jeden Moment",
+    "runningSince": "Läuft gerade, seit {{when}}",
+    "openToWatch": "Öffnen, um zuzusehen",
+    "waits": "Wartet auf deine Antwort",
+    "openToAnswer": "Jetzt antworten",
+    "failedAt": "Letzte Ausführung fehlgeschlagen · {{when}}"
   }
 }

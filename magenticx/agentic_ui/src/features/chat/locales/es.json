@@ -1371,8 +1371,6 @@
     "stopBuilding": "Dejar de crear",
     "stop": "Detener",
     "activity": "Actividad",
-    "noteWaiting": "Responde a las preguntas de abajo para empezar a crearlo.",
-    "openDetails": "Abrir detalles",
     "endedAria": "Flujo de trabajo {{title}}: {{phase}}",
     "details": "Detalles",
     "newWorkflow": "Nuevo flujo de trabajo",
@@ -1426,9 +1424,7 @@
     "changesLoading": "Cargando los cambios…"
   },
   "workCard": {
-    "showPlan": "Mostrar el plan",
     "showSteps": "Mostrar los pasos",
-    "nOf": "{{n}} de {{count}}",
     "stage": {
       "choose": "Elegir",
       "add": "Añadir",
@@ -1461,7 +1457,29 @@
     "declined": "No aprobado.",
     "nothingSaved": "No se ha guardado nada.",
     "staysAsWas": "El flujo de trabajo sigue como estaba.",
-    "deleted": "Este flujo de trabajo se ha eliminado: «{{name}}»."
+    "deleted": "Este flujo de trabajo se ha eliminado: «{{name}}».",
+    "stop": "Detener",
+    "openAria": "Abrir {{name}}",
+    "kind": {
+      "trigger": "Inicio",
+      "schedule": "Horario",
+      "after": "Tras un flujo",
+      "fetch": "Página web",
+      "tool": "Herramienta",
+      "agent": "Agente",
+      "llm": "Modelo de IA",
+      "code": "Código",
+      "condition": "Sí o no",
+      "router": "Elección",
+      "loop": "Repetición",
+      "approval": "Tu aprobación",
+      "wait": "Espera",
+      "join": "Esperar a todos",
+      "notify": "Mensaje",
+      "transform": "Valores",
+      "end": "Fin",
+      "unknown": "Paso"
+    }
   },
   "planUi": {
     "plan": "Plan",
@@ -1553,7 +1571,6 @@
     "detailsButton": "Detalles",
     "openDraft": "Abrir borrador",
     "newResearch": "Nueva investigación",
-    "earlierVersion": "Una versión anterior de «{{title}}» — el informe revisado está abajo",
     "openQuestions_one": "Pregunta abierta ({{count}})",
     "openQuestions_other": "Preguntas abiertas ({{count}})",
     "openQuestions_many": "Preguntas abiertas ({{count}})",
@@ -1590,9 +1607,6 @@
       "answered": "Respondida en el chat, sin informe"
     },
     "openReport": "Abrir informe",
-    "questionCount_one": "{{count}} pregunta",
-    "questionCount_other": "{{count}} preguntas",
-    "questionCount_many": "{{count}} preguntas",
     "stillOpen_one": "{{count}} aún abierta",
     "stillOpen_other": "{{count}} aún abiertas",
     "stillOpen_many": "{{count}} aún abiertas",
@@ -1609,7 +1623,8 @@
     },
     "searchSource": {
       "mcp": "{{name}} (conector)"
-    }
+    },
+    "earlierLine": "Versión anterior, el informe nuevo está abajo"
   },
   "sideDock": {
     "label": "Panel lateral"
@@ -1901,5 +1916,27 @@
       "notify": "Notificaciones",
       "automations": "Automatizaciones"
     }
+  },
+  "scheduleCard": {
+    "newSchedule": "Nueva programación",
+    "schedule": "Programación",
+    "saving": "Guardando…",
+    "unchanged": "La programación queda como estaba.",
+    "open": "Abrir {{name}}",
+    "again": "Una y otra vez",
+    "againAllDay": "Una y otra vez, todo el día",
+    "was": "{{words}}, antes: {{before}}",
+    "firstRun": "Primera ejecución",
+    "nextRun": "Próxima ejecución",
+    "noNextRun": "Sin próxima ejecución",
+    "last": "Última: {{day}}",
+    "today": "Hoy",
+    "tomorrow": "mañana",
+    "due": "en cualquier momento",
+    "runningSince": "En ejecución desde: {{when}}",
+    "openToWatch": "Ábrela para verla",
+    "waits": "Espera tu respuesta",
+    "openToAnswer": "Ábrela para responder",
+    "failedAt": "La última ejecución falló · {{when}}"
   }
 }

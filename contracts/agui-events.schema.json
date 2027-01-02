@@ -2,7 +2,7 @@
   "$defs": {
     "BuildGraph": {
       "additionalProperties": false,
-      "description": "The draft's shape: steps and connections only, never their config.",
+      "description": "The draft's shape: steps, what each works with, and connections, never their config.",
       "properties": {
         "nodes": {
           "items": {
@@ -78,6 +78,17 @@
           "maxLength": 120,
           "title": "Label",
           "type": "string"
+        },
+        "uses": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BuildStepUses"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -107,6 +118,92 @@
         "text"
       ],
       "title": "BuildLogLine",
+      "type": "object"
+    },
+    "BuildStepUses": {
+      "additionalProperties": false,
+      "description": "What a step works with, as far as it is known: when it starts, its tool, its model or the host it\nreads. Never who it sends something to, nor anything else of its settings.",
+      "properties": {
+        "cron": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cron"
+        },
+        "everySeconds": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Everyseconds"
+        },
+        "runAt": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Runat"
+        },
+        "tool": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tool"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "host": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Host"
+        }
+      },
+      "title": "BuildStepUses",
       "type": "object"
     },
     "ChartSeries": {

@@ -13,7 +13,7 @@ A schedule sends an instruction to an agent at a time you choose: every morning,
 
 Tell any agent what should happen, and when: "every weekday at 8, find the news about solar energy and write me a brief". Or type `/schedule`. It asks for what is missing, then shows you the schedule: when it runs, its next runs, and the whole instruction. Nothing is made until you choose **Allow**, in every [approval mode](/docs/guide/approvals).
 
-A card then shows the schedule, with **Open**, **Run now** and **Pause**. In the same way you can ask what runs by itself, or ask to change, pause or delete a schedule.
+A card then shows when it runs, its next run and whether it is on, with **Open**, **Run now** and **Pause**. Press anywhere on it to open the schedule. When a run begins by itself, the card says **Running**. In the same way you can ask what runs by itself, or ask to change, pause or delete a schedule.
 
 If you ask for fixed steps, or say the word workflow, the agent builds a [workflow](/docs/guide/workflows) instead.
 

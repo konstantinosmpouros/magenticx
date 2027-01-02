@@ -9,7 +9,7 @@
     "ariaLine": "Página interativa: {{title}}. {{line}}",
     "openAria": "Abrir a página: {{title}}",
     "openEarlierAria": "Abrir a versão anterior: {{title}}",
-    "stopAria": "Parar a página: {{title}}"
+    "noFiles": "Ainda sem arquivos"
   },
   "count": {
     "files_one": "{{count}} arquivo",

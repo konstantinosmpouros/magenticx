@@ -589,6 +589,7 @@ function foldWorkflowBuild(session: Session, event: RawEvent): void {
         id: node.id,
         kind: node.kind,
         ...(node.label ? { label: node.label } : {}),
+        ...(node.uses ? { uses: node.uses } : {}),
       })),
       edges: data.graph.edges.map((edge) => ({
         source: edge.source,

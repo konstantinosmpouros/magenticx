@@ -3,8 +3,9 @@
 Pinned here: a run by hand goes the way a fire goes, but leaves the clock alone
 and is refused while another run is going; every run is in the history, also one
 that could not start, and a background result's answer is none; a schedule's row
-is about its newest run that has a conversation; its conversations leave Recent
-only for a client that asks; and deleting it frees them, or takes them along.
+is about its newest run that has a conversation; its screens are told when the
+scheduler starts a run, when it waits, goes on and ends; its conversations leave
+Recent only for a client that asks; and deleting it frees them, or takes them along.
 """
 from __future__ import annotations
 
@@ -17,8 +18,10 @@ import pytest_asyncio
 from fastapi import HTTPException, status
 from sqlalchemy import event, select
 
+import engine.automation.schedule_fires as schedule_fires
 import engine.automation.scheduled_tasks as scheduled_tasks
 import engine.conversations.runtime_reaps as runtime_reaps
+import engine.inference.runs.finish as run_finish
 import engine.inference.start as inference_start
 from core.auth.session import require_csrf_protection
 from core.database import (
@@ -33,8 +36,10 @@ from core.database import (
 )
 from core.settings import settings
 from engine.conversations.conversations import clone_branch_to_conversation
+from engine.conversations.live_rows import tell_screens_of_run
 from engine.inference.channel import conversation_channel, rows_key
 from engine.inference.runs.manager import inference_run_manager
+from engine.inference.runs.runtime import InferenceRunRuntime
 
 NOW = datetime.now(UTC).replace(tzinfo=None)
 NEXT = datetime(2999, 1, 1)
@@ -243,6 +248,41 @@ async def test_a_fire_is_in_the_history_and_so_is_one_that_was_skipped(api, sche
     # Its row still leads to the run that is going.
     last = (await told())[-1]["task"]
     assert (last["lastRunStatus"], last["lastRunConversationId"]) == ("skipped", runs[1]["conversationId"])
+
+
+async def test_the_screens_follow_a_run_the_scheduler_starts(
+    schedule, session_factory, launched, told, monkeypatch
+):
+    """Nobody pressed anything: a schedule's card elsewhere turns to Running by these frames alone."""
+    monkeypatch.setattr(schedule_fires, "SessionLocal", session_factory)
+    monkeypatch.setattr(run_finish, "SessionLocal", session_factory)
+    due = NOW - timedelta(seconds=5)
+    task_id = await schedule(next_run_at=due)
+
+    async def last() -> dict:
+        return [frame["task"] for frame in await told() if frame["type"] == "scheduled_task"][-1]
+
+    assert (await scheduled_tasks.run_due_scheduled_tasks()).claimed == 1
+    [run_id] = launched
+    begun = await last()
+    assert (begun["id"], begun["status"], begun["lastRunStatus"], begun["isWaiting"]) == (
+        task_id, "active", "running", False)
+    assert begun["liveStatus"] in ("queued", "running") and begun["lastRunMessageId"] == run_id
+    # Its clock has moved on already: the next run, not the one that began.
+    assert datetime.fromisoformat(begun["nextRunAt"]).replace(tzinfo=None) > NOW
+    assert datetime.fromisoformat(begun["lastRunAt"]).replace(tzinfo=None) >= NOW
+
+    with monkeypatch.context() as paused:
+        paused.setattr(inference_run_manager, "pending_interrupts", lambda _run_id: 1)
+        await tell_screens_of_run(run_id, session_factory, waiting=True)
+        assert (await last())["isWaiting"] is True
+    await tell_screens_of_run(run_id, session_factory)
+    assert (await last())["isWaiting"] is False
+
+    await run_finish._mark_run_failed(run_id, InferenceRunRuntime(), "The model did not answer.")
+    await run_finish._run_finished(run_id)
+    ended = await last()
+    assert (ended["liveStatus"], ended["status"], ended["nextRunAt"]) == ("failed", "active", begun["nextRunAt"])
 
 
 async def test_a_fire_that_cannot_start_gives_the_schedule_up(api, schedule, session_factory):

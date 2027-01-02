@@ -13,7 +13,7 @@ A live page is a small website that an agent makes for you in a chat: a trip wit
 
 Attach the files that belong in it and say what you want: "make a page of our week on Naxos from these photos, with the costs from the Excel".
 
-A card appears in the answer. While the agent writes, it shows the code and, over it, the page taking shape. Choose the line with the files to see the steps. The square stops the whole answer. When the page is ready, the card shows it in small.
+A card appears in the answer. While the agent writes, it shows the code and, over it, the page taking shape. Choose the line with the files to see the steps. The small round **Stop** button ends the whole answer, like the one in the message box. When the page is ready, the card shows it in small.
 
 ## Open it
 

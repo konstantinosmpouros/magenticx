@@ -52,6 +52,7 @@ from harness.agui.events import (
 )
 from harness.memory import get_memory_pool, has_memory_pool
 from harness.tools.conversations.client import ConversationCaller
+from harness.tools.workflow_builder.board import graph_of
 from harness.tools.workflow_builder.names import FINISH_TOOL_NAME, PATCH_TOOL_NAME
 from harness.tools.workflow_builder.options import StepOptions
 from harness.workflows.spec import WorkflowSpec, normalize_spec
@@ -124,20 +125,6 @@ def visible_here(row: Mapping[str, Any], conversation_id: str) -> bool:
         row.get("origin") == "agent" and row.get("status") == "draft"
         and row.get("source_conversation_id") != conversation_id
     )
-
-
-def graph_of(draft: Mapping[str, Any]) -> dict[str, Any]:
-    """The card's mini graph: step ids, kinds and labels, and the connections — never configs."""
-    nodes = [
-        {"id": str(node.get("id"))[:64], "kind": str(node.get("kind"))[:64], "label": str(node.get("label") or "")[:120]}
-        for node in draft.get("nodes") or [] if isinstance(node, dict)
-    ][:50]
-    edges = [
-        {"source": str(edge.get("source"))[:64], "target": str(edge.get("target"))[:64],
-         **({"branch": str(edge["branch"])[:32]} if edge.get("branch") else {})}
-        for edge in draft.get("edges") or [] if isinstance(edge, dict)
-    ][:200]
-    return {"nodes": nodes, "edges": edges}
 
 
 @dataclass
@@ -507,7 +494,6 @@ __all__ = [
     "Build",
     "EditedMeanwhile",
     "WorkflowBuilds",
-    "graph_of",
     "issue_dicts",
     "visible_here",
     "workflow_builds_for",

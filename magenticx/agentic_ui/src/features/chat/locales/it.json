@@ -1371,8 +1371,6 @@
     "stopBuilding": "Ferma la creazione",
     "stop": "Ferma",
     "activity": "Attività",
-    "noteWaiting": "Rispondi alle domande qui sotto per avviare la creazione.",
-    "openDetails": "Apri dettagli",
     "endedAria": "Workflow {{title}}: {{phase}}",
     "details": "Dettagli",
     "newWorkflow": "Nuovo workflow",
@@ -1426,9 +1424,7 @@
     "changesLoading": "Caricamento delle modifiche…"
   },
   "workCard": {
-    "showPlan": "Mostra il piano",
     "showSteps": "Mostra i passaggi",
-    "nOf": "{{n}} di {{count}}",
     "stage": {
       "choose": "Scelta",
       "add": "Aggiunta",
@@ -1461,7 +1457,29 @@
     "declined": "Non approvato.",
     "nothingSaved": "Non è stato salvato nulla.",
     "staysAsWas": "Il workflow resta com’era.",
-    "deleted": "Questo workflow è stato eliminato: “{{name}}”."
+    "deleted": "Questo workflow è stato eliminato: “{{name}}”.",
+    "stop": "Interrompi",
+    "openAria": "Apri {{name}}",
+    "kind": {
+      "trigger": "Avvio",
+      "schedule": "Orario",
+      "after": "Dopo un workflow",
+      "fetch": "Pagina web",
+      "tool": "Strumento",
+      "agent": "Agente",
+      "llm": "Modello IA",
+      "code": "Codice",
+      "condition": "Sì o no",
+      "router": "Scelta",
+      "loop": "Ripetizione",
+      "approval": "La tua approvazione",
+      "wait": "Attesa",
+      "join": "Attendi tutti",
+      "notify": "Messaggio",
+      "transform": "Valori",
+      "end": "Fine",
+      "unknown": "Passo"
+    }
   },
   "planUi": {
     "plan": "Piano",
@@ -1553,7 +1571,6 @@
     "detailsButton": "Dettagli",
     "openDraft": "Apri bozza",
     "newResearch": "Nuova ricerca",
-    "earlierVersion": "Una versione precedente di «{{title}}» — il report rivisto è più sotto",
     "openQuestions_one": "Domanda aperta ({{count}})",
     "openQuestions_other": "Domande aperte ({{count}})",
     "openQuestions_many": "Domande aperte ({{count}})",
@@ -1590,9 +1607,6 @@
       "answered": "Risposta in chat, nessun report"
     },
     "openReport": "Apri report",
-    "questionCount_one": "{{count}} domanda",
-    "questionCount_other": "{{count}} domande",
-    "questionCount_many": "{{count}} domande",
     "stillOpen_one": "{{count}} ancora aperta",
     "stillOpen_other": "{{count}} ancora aperte",
     "stillOpen_many": "{{count}} ancora aperte",
@@ -1609,7 +1623,8 @@
     },
     "searchSource": {
       "mcp": "{{name}} (connettore)"
-    }
+    },
+    "earlierLine": "Versione precedente, il nuovo rapporto è più sotto"
   },
   "sideDock": {
     "label": "Pannello laterale"
@@ -1901,5 +1916,27 @@
       "notify": "Notifiche",
       "automations": "Automazioni"
     }
+  },
+  "scheduleCard": {
+    "newSchedule": "Nuova pianificazione",
+    "schedule": "Pianificazione",
+    "saving": "Salvataggio…",
+    "unchanged": "La pianificazione resta com’era.",
+    "open": "Apri {{name}}",
+    "again": "Di continuo",
+    "againAllDay": "Di continuo, tutto il giorno",
+    "was": "{{words}}, prima: {{before}}",
+    "firstRun": "Prima esecuzione",
+    "nextRun": "Prossima esecuzione",
+    "noNextRun": "Nessuna prossima esecuzione",
+    "last": "Ultima: {{day}}",
+    "today": "Oggi",
+    "tomorrow": "domani",
+    "due": "da un momento all’altro",
+    "runningSince": "In esecuzione ora, da: {{when}}",
+    "openToWatch": "Apri per seguirla",
+    "waits": "Attende la tua risposta",
+    "openToAnswer": "Apri per rispondere",
+    "failedAt": "Ultima esecuzione non riuscita · {{when}}"
   }
 }

@@ -1,12 +1,13 @@
 /**
- * The workflow's scene: its steps are modules that land on a board and are
- * wired to each other, each in its kind's colour (`shared/lib/workflowKinds`),
- * with a signal passing through while it is built. Whole, it waits unlit for
- * the user's approval; on, it is a lit circuit. A step the agent tries on its
- * own lights up, then says with a tick or a cross how it went. A long or
- * branching workflow shows small modules, always all of them
- * (`lib/workflowBoard`): when one more step makes the board smaller, the
- * modules shrink to their new places and their names give way to icons.
+ * The workflow's scene: each step a tile with its kind's icon, or its
+ * connector's own logo, its name under it and the one thing it works with
+ * (`lib/workflowStepFact`), wired to the next with a small port at each end.
+ * Steps land on the board as they are added, and a signal passes through the
+ * wires while it is built. Whole, it waits unlit for the user's approval; on, its
+ * wires are lit. A step the agent tries on its own lights up, then says with a
+ * tick or a cross how it went. A workflow too long or too branched for its words
+ * shows the tiles alone, always all of them (`lib/workflowBoard`): the card's
+ * line names the step at work, and the details have them all by name.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties } from "react";
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion, type Transition } from "framer-motion";
@@ -16,74 +17,70 @@ import type { WorkflowBuildBlock, WorkflowBuildGraph, WorkflowStepTestStatus } f
 import { EASE_ENTER } from "@/shared/lib/motion/panels";
 import { cn } from "@/shared/lib/utils";
 import { kindMeta } from "@/shared/lib/workflowKinds";
-import { workflowBoard } from "@/features/chat/lib/workflowBoard";
-import { SCENE_HEIGHT } from "../CommandCard";
+import { useMcpToolOriginOf } from "@/features/chat/lib/mcpToolOriginContext";
+import { workflowBoard, type WorkflowBoard } from "@/features/chat/lib/workflowBoard";
+import { stepFact, type StepFact } from "@/features/chat/lib/workflowStepFact";
+import { ServerMark } from "../../tool_views/ServerMark";
 import { useCardOnScreen, useCardTransition } from "../cardMotion";
 
 /** `building`: steps are added or checked; `whole`: nothing is missing and nothing runs; `on`: it is saved. */
 export type WorkflowBoardState = "building" | "whole" | "on";
 
+/** The board's height (px). */
+export const BOARD_HEIGHT = 176;
+
 /** Steps added together land one after the other (s apart), and are all there soon however many. */
 const LAND_EVERY = 0.12;
 const LAND_WITHIN = 0.9;
-/** The modules that are there making room for the next ones, which land after it. */
+/** The tiles that are there making room for the next ones, which land after it. */
 const MOVE: Transition = { duration: 0.34, ease: EASE_ENTER };
 const ROOM_MADE = 0.22;
-/** A module this small has no room for an icon: its colour says the kind. */
+/** A tile this small has no room for an icon: its colour says the kind. */
 const ICON_FROM = 15;
+const PORT_R = 2.75;
 
 /** A wire's turn in the signal (s), in `styles/cards.css`. */
 const turn = (at: number, every: number) => ({ "--card-at": `${(at * every).toFixed(2)}s` }) as CSSProperties;
 
 const EMPTY: WorkflowBuildGraph = { nodes: [], edges: [] };
 
-/** The dot of a module: full once it stands, a ring while it is added or tried, a tick or a cross after its test. */
-function StepDot({ named, width, now, test }: { named: boolean; width: number; now: boolean; test?: WorkflowStepTestStatus }) {
+/** How the agent's test of a step went, at the tile's corner: a shape, not only a colour. */
+function TestMark({ size, test }: { size: number; test?: WorkflowStepTestStatus }) {
   const transition = useCardTransition();
   const result = test === "passed" || test === "failed" ? test : null;
-  if (!named && !result) return null;
   const Mark = result === "failed" ? X : Check;
-  const size = named ? 14 : Math.min(14, Math.max(9, width * 0.4));
+  const edge = Math.min(16, Math.max(9, size * 0.4));
   return (
     <AnimatePresence initial={false}>
-      <motion.span
-        key={result ?? "dot"}
-        initial={{ opacity: 0, scale: 0.4 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.4 }}
-        transition={transition({ duration: 0.22, ease: EASE_ENTER })}
-        className={cn(
-          "absolute grid place-items-center rounded-full",
-          result === "passed" && "bg-success text-background",
-          result === "failed" && "bg-destructive text-destructive-foreground",
-          result && !named && "ring-2 ring-background",
-        )}
-        style={named ? { right: 6, top: 6, width: size, height: size } : { right: -size / 3, top: -size / 3, width: size, height: size }}
-        data-testid={result ? "workflow-step-test" : undefined}
-        data-result={result ?? undefined}
-      >
-        {result ? (
-          <Mark strokeWidth={3.5} style={{ width: size * 0.68, height: size * 0.68 }} />
-        ) : (
-          <span
-            className={cn(
-              "h-[7px] w-[7px] rounded-full",
-              now ? "border-[1.5px] border-[hsl(var(--wf-accent))]" : "bg-[hsl(var(--wf-accent))]",
-            )}
-          />
-        )}
-      </motion.span>
+      {result ? (
+        <motion.span
+          key={result}
+          initial={{ opacity: 0, scale: 0.4 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.4 }}
+          transition={transition({ duration: 0.22, ease: EASE_ENTER })}
+          className={cn(
+            "absolute grid place-items-center rounded-full ring-2 ring-background",
+            result === "passed" ? "bg-success text-background" : "bg-destructive text-destructive-foreground",
+          )}
+          style={{ right: -edge / 3, top: -edge / 3, width: edge, height: edge }}
+          data-testid="workflow-step-test"
+          data-result={result}
+        >
+          <Mark strokeWidth={3.5} style={{ width: edge * 0.66, height: edge * 0.66 }} />
+        </motion.span>
+      ) : null}
     </AnimatePresence>
   );
 }
 
-type ModuleProps = {
+type BoardStepProps = {
   node: WorkflowBuildGraph["nodes"][number];
+  fact: StepFact;
   x: number;
   y: number;
-  width: number;
-  height: number;
-  named: boolean;
+  size: number;
+  caption: WorkflowBoard["caption"];
   /** It lands on the board, `wait` seconds from now; else it is simply there. */
   lands: boolean;
   wait: number;
@@ -95,30 +92,27 @@ type ModuleProps = {
 };
 
 /**
- * One step on the board. It is drawn in its final size and moved and scaled to
- * it from where it was, so a board that grows never lays the page out again.
+ * One step on the board. Its tile is drawn in its final size and moved and
+ * scaled to it from where it was, so a board that grows never lays the page out
+ * again.
  */
-function BoardModule({ node, x, y, width, height, named, lands, wait, now, wrong, test }: ModuleProps) {
+function BoardStep({ node, fact, x, y, size, caption, lands, wait, now, wrong, test }: BoardStepProps) {
   const transition = useCardTransition();
   const { accent, icon: Icon } = kindMeta(node.kind);
-  const scaleX = useMotionValue(1);
-  const scaleY = useMotionValue(1);
-  const size = useRef({ width, height });
+  const scale = useMotionValue(1);
+  const drawn = useRef(size);
   useLayoutEffect(() => {
-    const was = size.current;
-    if (was.width === width && was.height === height) return;
-    size.current = { width, height };
-    scaleX.set((was.width * scaleX.get()) / width);
-    scaleY.set((was.height * scaleY.get()) / height);
-    animate(scaleX, 1, transition(MOVE));
-    animate(scaleY, 1, transition(MOVE));
-  }, [width, height, scaleX, scaleY, transition]);
+    if (drawn.current === size) return;
+    scale.set((drawn.current * scale.get()) / size);
+    drawn.current = size;
+    animate(scale, 1, transition(MOVE));
+  }, [size, scale, transition]);
   const testing = test === "running";
-  const radius = Math.min(12, width / 3);
+  const radius = size * 0.28;
   return (
     <motion.div
-      className="absolute left-0 top-0 origin-top-left"
-      style={{ "--wf-accent": accent, width, height, scaleX, scaleY } as Record<string, unknown>}
+      className="absolute left-0 top-0"
+      style={{ "--wf-accent": accent, width: size, height: size } as Record<string, unknown>}
       initial={false}
       animate={{ x, y }}
       transition={transition(MOVE)}
@@ -127,66 +121,83 @@ function BoardModule({ node, x, y, width, height, named, lands, wait, now, wrong
       data-troubled={wrong || undefined}
       data-test={test}
     >
-      <motion.div
-        className={cn(
-          "absolute inset-0 bg-card bg-[linear-gradient(hsl(var(--wf-accent)/0.13),hsl(var(--wf-accent)/0.13))] transition-shadow duration-200",
-          wrong
-            ? "shadow-[0_0_0_2px_hsl(var(--warning)),0_3px_10px_-4px_hsl(var(--scrim)/0.4)]"
-            : now
-              ? "shadow-[0_0_0_2px_hsl(var(--wf-accent)),0_3px_10px_-4px_hsl(var(--scrim)/0.4)]"
-              : "shadow-[0_0_0_1px_hsl(var(--wf-accent)/0.42),0_3px_10px_-4px_hsl(var(--scrim)/0.4)]",
-        )}
-        style={{ borderRadius: radius }}
-        initial={lands ? { opacity: 0, scale: 1.14 } : false}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={transition({ type: "spring", stiffness: 520, damping: 26, delay: wait })}
-      >
-        {/* Its light while it is tried: a layer of its own, so only its opacity moves. */}
-        <span
+      <motion.div className="absolute inset-0 origin-top-left" style={{ scale }}>
+        <motion.div
           className={cn(
-            "absolute inset-0 transition-opacity duration-200",
-            testing ? "opacity-100" : "opacity-0",
+            "absolute inset-0 grid place-items-center bg-card transition-shadow duration-200",
+            wrong
+              ? "shadow-[0_0_0_2px_hsl(var(--warning)),0_4px_10px_-5px_hsl(var(--scrim)/0.45)]"
+              : test === "failed"
+                ? "shadow-[0_0_0_1.5px_hsl(var(--destructive)),0_4px_10px_-5px_hsl(var(--scrim)/0.45)]"
+                : now || testing
+                  ? "shadow-[0_0_0_1.5px_hsl(var(--wf-accent)),0_4px_10px_-5px_hsl(var(--scrim)/0.45)]"
+                  : "shadow-[0_0_0_1px_hsl(var(--foreground)/0.16),0_4px_10px_-5px_hsl(var(--scrim)/0.45)]",
           )}
+          style={{ borderRadius: radius }}
+          initial={lands ? { opacity: 0, scale: 1.14 } : false}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={transition({ type: "spring", stiffness: 520, damping: 26, delay: wait })}
         >
           <span
-            className={cn(
-              "absolute inset-0 bg-[hsl(var(--wf-accent)/0.2)] shadow-[0_0_0_2px_hsl(var(--wf-accent)),0_0_18px_2px_hsl(var(--wf-accent)/0.6)]",
-              testing && "card-loop card-glow",
-            )}
+            className={cn("absolute inset-0", size < ICON_FROM ? "bg-[hsl(var(--wf-accent)/0.5)]" : "bg-[hsl(var(--wf-accent)/0.09)]")}
             style={{ borderRadius: radius }}
           />
-        </span>
-        <AnimatePresence initial={false}>
-          {named ? (
-            <motion.span
-              key="named"
-              className="absolute inset-0"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1, transition: transition({ duration: 0.2, delay: 0.14 }) }}
-              exit={{ opacity: 0, transition: transition({ duration: 0.1 }) }}
-            >
-              <Icon className="absolute left-2 top-2 h-[18px] w-[18px] text-[color-mix(in_srgb,hsl(var(--wf-accent))_74%,hsl(var(--foreground)))]" />
-              <span className="absolute inset-x-2 top-[31px] line-clamp-2 text-xs leading-[14px] text-foreground [overflow-wrap:anywhere]">
-                {node.label || node.id}
-              </span>
-            </motion.span>
-          ) : width >= ICON_FROM ? (
-            <motion.span
-              key="icon"
-              className="absolute inset-0 grid place-items-center"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1, transition: transition({ duration: 0.2, delay: 0.14 }) }}
-              exit={{ opacity: 0, transition: transition({ duration: 0.1 }) }}
-            >
-              <Icon
-                className="text-[color-mix(in_srgb,hsl(var(--wf-accent))_74%,hsl(var(--foreground)))]"
-                style={{ width: width * 0.46, height: width * 0.46 }}
-              />
-            </motion.span>
+          {/* Its light while it is tried: a layer of its own, so only its opacity moves. */}
+          <span className={cn("absolute inset-0 transition-opacity duration-200", testing ? "opacity-100" : "opacity-0")}>
+            <span
+              className={cn(
+                "absolute inset-0 bg-[hsl(var(--wf-accent)/0.16)] shadow-[0_0_16px_2px_hsl(var(--wf-accent)/0.55)]",
+                testing && "card-loop card-glow",
+              )}
+              style={{ borderRadius: radius }}
+            />
+          </span>
+          {fact.mark ? (
+            <span className="relative grid [&>span]:size-full" style={{ width: size * 0.56, height: size * 0.56 }}>
+              <ServerMark logo={fact.mark.logo} site={fact.mark.site} />
+            </span>
+          ) : size >= ICON_FROM ? (
+            <Icon
+              className="relative text-[color-mix(in_srgb,hsl(var(--wf-accent))_74%,hsl(var(--foreground)))]"
+              strokeWidth={1.9}
+              style={{ width: size * 0.48, height: size * 0.48 }}
+            />
           ) : null}
-        </AnimatePresence>
-        <StepDot named={named} width={width} now={now || testing} test={test} />
+        </motion.div>
+        <TestMark size={size} test={test} />
       </motion.div>
+      <AnimatePresence initial={false}>
+        {caption ? (
+          <motion.span
+            key={caption.lines}
+            className={cn(
+              "absolute flex flex-col overflow-hidden text-center [hyphens:auto] [overflow-wrap:break-word]",
+              caption.lines > 2 ? "text-[13px] leading-4" : "text-xs leading-[15px]",
+            )}
+            // Whole lines only: where the name takes them all, the fact under it is left out, never cut.
+            style={{
+              width: caption.width,
+              left: (size - caption.width) / 2,
+              top: size + (caption.lines > 2 ? 8 : 5),
+              maxHeight: caption.lines * (caption.lines > 2 ? 16 : 15),
+            }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1, transition: transition({ duration: 0.2, delay: 0.1 + wait }) }}
+            exit={{ opacity: 0, transition: transition({ duration: 0.1 }) }}
+          >
+            <span className="line-clamp-2 shrink-0 font-medium text-foreground">{node.label || node.id}</span>
+            <span
+              className={cn(
+                "shrink-0 text-xs text-muted-foreground",
+                caption.lines > 2 ? "line-clamp-2 leading-4" : "truncate leading-[15px]",
+              )}
+              data-testid="workflow-step-fact"
+            >
+              {fact.text}
+            </span>
+          </motion.span>
+        ) : null}
+      </AnimatePresence>
     </motion.div>
   );
 }
@@ -211,9 +222,10 @@ export function WorkflowScene({
   const reduce = useReducedMotion() ?? false;
   const onScreen = useCardOnScreen();
   const transition = useCardTransition();
+  const originOf = useMcpToolOriginOf();
   const spec = graph ?? EMPTY;
   const building = state === "building";
-  const board = useMemo(() => workflowBoard(spec, width, SCENE_HEIGHT), [spec, width]);
+  const board = useMemo(() => workflowBoard(spec, width, BOARD_HEIGHT), [spec, width]);
   const nodes = useMemo(() => new Map(spec.nodes.map((node) => [node.id, node])), [spec]);
 
   // The board before this change: the steps after its own land in turn, once those that were there made room.
@@ -229,42 +241,34 @@ export function WorkflowScene({
   const sawBefore = useRef(state !== "on");
   const newest = adding ? spec.nodes[spec.nodes.length - 1]?.id : undefined;
   const signal = building ? "card-signal" : state === "on" && sawBefore.current ? "card-signal-once" : null;
+  const lit = state === "on";
+  const drawing = { width, height: BOARD_HEIGHT, fill: "none" };
 
   return (
-    <div className="absolute inset-0 bg-background bg-[radial-gradient(hsl(var(--muted-foreground)/0.24)_1px,transparent_1.2px)] [background-position:4px_4px] [background-size:16px_16px]">
+    <div className="absolute inset-0">
       <AnimatePresence initial={false}>
         {board.wires.map((wire) => (
           <motion.div
             // A wire that runs elsewhere now gives way to the new one.
             key={`${wire.id} ${wire.path}`}
             className="absolute inset-0"
-            style={{ "--wf-accent": kindMeta(nodes.get(wire.from)?.kind ?? "").accent } as Record<string, unknown>}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1, transition: transition({ duration: 0.25, delay: 0.1 + room }) }}
             exit={{ opacity: 0, transition: transition({ duration: 0.1 }) }}
           >
             <svg
+              {...drawing}
               className={cn(
-                "absolute inset-0 transition-[stroke,opacity] duration-300 motion-reduce:transition-none",
-                state === "on" ? "stroke-[hsl(var(--wf-accent))] opacity-85" : "stroke-muted-foreground opacity-50",
+                "absolute inset-0 transition-[stroke] duration-300 motion-reduce:transition-none",
+                lit ? "stroke-primary" : "stroke-[hsl(var(--muted-foreground)/0.55)]",
               )}
-              width={width}
-              height={SCENE_HEIGHT}
-              fill="none"
             >
-              <path d={wire.path} strokeWidth="2" />
+              <path d={wire.path} strokeWidth="1.5" />
             </svg>
             {signal && onScreen && !reduce ? (
               // A drawing of its own, so that only its opacity moves and nothing is painted again.
-              <svg
-                key={signal}
-                className={cn("card-loop absolute inset-0 stroke-[hsl(var(--wf-accent))]", signal)}
-                style={turn(wire.turn, building ? 0.22 : 0.14)}
-                width={width}
-                height={SCENE_HEIGHT}
-                fill="none"
-              >
-                <path d={wire.path} strokeWidth={building ? 3 : 5} strokeLinecap="round" />
+              <svg key={signal} {...drawing} className={cn("card-loop absolute inset-0 stroke-primary", signal)} style={turn(wire.turn, building ? 0.22 : 0.14)}>
+                <path d={wire.path} strokeWidth={building ? 2.5 : 4} strokeLinecap="round" />
               </svg>
             ) : null}
           </motion.div>
@@ -272,8 +276,8 @@ export function WorkflowScene({
         {building && board.next ? (
           <motion.span
             key={`next ${board.next.x} ${board.next.y}`}
-            className="absolute rounded-xl border-[1.5px] border-dashed border-muted-foreground/45"
-            style={{ left: board.next.x, top: board.next.y, width: board.width, height: board.height }}
+            className="absolute rounded-[11px] border-[1.5px] border-dashed border-muted-foreground/45"
+            style={{ left: board.next.x, top: board.next.y, width: board.size, height: board.size }}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1, transition: transition({ duration: 0.25, delay: 0.1 }) }}
             exit={{ opacity: 0, transition: transition({ duration: 0.15 }) }}
@@ -281,14 +285,14 @@ export function WorkflowScene({
         ) : null}
       </AnimatePresence>
       {board.modules.map(({ id, x, y }, index) => (
-        <BoardModule
+        <BoardStep
           key={id}
           node={nodes.get(id)!}
+          fact={stepFact(nodes.get(id)!, originOf)}
           x={x}
           y={y}
-          width={board.width}
-          height={board.height}
-          named={board.named}
+          size={board.size}
+          caption={board.caption}
           lands={building && !reduce}
           wait={index < before ? 0 : room + Math.min((index - before) * LAND_EVERY, LAND_WITHIN)}
           now={id === newest}
@@ -296,6 +300,25 @@ export function WorkflowScene({
           test={tests?.[id]}
         />
       ))}
+      {/* The ports sit on the tiles' edges, so they are drawn over them. */}
+      {board.size >= ICON_FROM ? (
+        <AnimatePresence initial={false}>
+          {board.wires.map((wire) => (
+            <motion.svg
+              key={`${wire.id} ${wire.path}`}
+              {...drawing}
+              className={cn("absolute inset-0 fill-background", lit ? "stroke-primary" : "stroke-muted-foreground")}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1, transition: transition({ duration: 0.25, delay: 0.1 + room }) }}
+              exit={{ opacity: 0, transition: transition({ duration: 0.1 }) }}
+            >
+              {wire.ports.map(({ x, y }, end) => (
+                <circle key={end} cx={x} cy={y} r={PORT_R} strokeWidth="1.5" />
+              ))}
+            </motion.svg>
+          ))}
+        </AnimatePresence>
+      ) : null}
     </div>
   );
 }

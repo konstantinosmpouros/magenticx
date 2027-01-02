@@ -232,6 +232,31 @@ function describeDays(f: CronFields): string | null {
   return i18n.t("common:schedule.everyNamed", { days: joinWords(f.weekdays.map((d) => dayName(d, "short"))) });
 }
 
+/** How often an expression runs when it is only that: every `minutes`, all day and every day, `at` minutes past the hour. */
+function cronSpan(f: CronFields): { minutes: number; at: number } | null {
+  if (!f.dayStar || !f.weekdayStar || f.months.length !== 12) return null;
+  const allHours = f.hours.length === 24;
+  const minuteStep = f.minutes.length === 60 ? 1 : isStepFrom(f.minutes, 0, 59);
+  if (allHours && minuteStep) return { minutes: minuteStep, at: 0 };
+  const hourStep = allHours ? 1 : isStepFrom(f.hours, 0, 23);
+  return hourStep && f.minutes.length === 1 ? { minutes: hourStep * 60, at: f.minutes[0]! } : null;
+}
+
+/**
+ * The one thing a card can say in large of a cron expression: its time of the
+ * day, with its days in words, or how often it runs. Null when it has several
+ * times, or days with no short wording.
+ */
+export function cronHeadline(expr: string): { time: string; days: string } | { minutes: number; at: number } | null {
+  const f = parseCron(expr);
+  if (!f) return null;
+  const span = cronSpan(f);
+  // Every 45 minutes is :00 and :45 to cron: no single span between two runs.
+  if (span) return (span.minutes < 60 ? 60 : 1440) % span.minutes === 0 ? span : null;
+  const days = f.hours.length === 1 && f.minutes.length === 1 ? describeDays(f) : null;
+  return days ? { time: clock(f.hours[0]!, f.minutes[0]!), days } : null;
+}
+
 /**
  * A cron expression in plain words, or null when it has no short wording
  * (the caller then shows the expression itself).
@@ -239,23 +264,19 @@ function describeDays(f: CronFields): string | null {
 export function humanizeCron(expr: string): string | null {
   const f = parseCron(expr);
   if (!f) return null;
-  const allHours = f.hours.length === 24;
-  const allMinutes = f.minutes.length === 60;
 
   // Sub-daily cadences: "Every 15 minutes", "Every hour at :30", "Every 2 hours".
-  if (f.dayStar && f.weekdayStar && f.months.length === 12) {
-    if (allMinutes && allHours) return i18n.t("common:schedule.everyMinute");
-    const minuteStep = isStepFrom(f.minutes, 0, 59);
-    if (allHours && minuteStep) return i18n.t("common:schedule.everyMinutes", { count: minuteStep });
-    if (allHours && f.minutes.length === 1)
-      return f.minutes[0] === 0
-        ? i18n.t("common:schedule.everyHour")
-        : i18n.t("common:schedule.everyHourAt", { minute: pad(f.minutes[0]!) });
-    const hourStep = isStepFrom(f.hours, 0, 23);
-    if (hourStep && f.minutes.length === 1)
-      return f.minutes[0]
-        ? i18n.t("common:schedule.everyHoursAt", { count: hourStep, minute: pad(f.minutes[0]) })
-        : i18n.t("common:schedule.everyHours", { count: hourStep });
+  const span = cronSpan(f);
+  if (span) {
+    if (span.minutes === 1) return i18n.t("common:schedule.everyMinute");
+    if (span.minutes < 60) return i18n.t("common:schedule.everyMinutes", { count: span.minutes });
+    const minute = pad(span.at);
+    if (span.minutes === 60)
+      return span.at ? i18n.t("common:schedule.everyHourAt", { minute }) : i18n.t("common:schedule.everyHour");
+    const count = span.minutes / 60;
+    return span.at
+      ? i18n.t("common:schedule.everyHoursAt", { count, minute })
+      : i18n.t("common:schedule.everyHours", { count });
   }
 
   if (f.minutes.length !== 1 || f.hours.length > 4) return null;
@@ -363,7 +384,8 @@ export function timeZoneOptions(current?: string | null): string[] {
 
 const tzFormatters = new Map<string, Intl.DateTimeFormat>();
 
-function tzParts(date: Date, timeZone: string) {
+/** A moment as the clock and the calendar of `timeZone` show it. */
+export function tzParts(date: Date, timeZone: string) {
   let fmt = tzFormatters.get(timeZone);
   if (!fmt) {
     fmt = new Intl.DateTimeFormat("en-US", {

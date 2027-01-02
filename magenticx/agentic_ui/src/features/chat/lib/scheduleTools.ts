@@ -33,7 +33,8 @@ const DAY_MS = 86_400_000;
 /** Said on the card only above this: every run spends. */
 const MANY_RUNS_A_DAY = 24;
 
-const inZone = (summary: string, timezone: string | null): string =>
+/** Words with the zone they are read in, when one is given. */
+export const inZone = (summary: string, timezone: string | null): string =>
   timezone ? i18n.t("common:schedule.withTimezone", { summary, timezone }) : summary;
 
 /** A schedule's times in words, with their zone when it is not the reader's; "At set times" where no short words say them. */

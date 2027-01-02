@@ -9,7 +9,7 @@
     "ariaLine": "Live page: {{title}}. {{line}}",
     "openAria": "Open the page: {{title}}",
     "openEarlierAria": "Open the earlier version: {{title}}",
-    "stopAria": "Stop making the page: {{title}}"
+    "noFiles": "No files yet"
   },
   "count": {
     "files_one": "{{count}} file",

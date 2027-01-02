@@ -24,7 +24,6 @@ import type {
   Workflow,
   WorkflowBuildBlock,
   WorkflowBuildDraft,
-  WorkflowBuildLogLine,
   WorkflowBuildStage,
 } from "@/shared/lib/types";
 
@@ -145,23 +144,6 @@ const STAGE_LABEL_KEYS = {
 /** The card's status line: "Building workflow · Adding steps" / "Updating · Checking it". */
 export function stageLabel(stage: WorkflowBuildStage): string {
   return i18n.t(STAGE_LABEL_KEYS[stage]);
-}
-
-/** How many log lines the card shows; "Open details" shows them all. */
-const CARD_LOG_LINES = 3;
-
-type CardLogLine = WorkflowBuildLogLine & { key: string; finished: boolean };
-
-/**
- * The card's activity log: the newest `CARD_LOG_LINES` lines, each finished
- * but the newest while the build runs (it pulses), every one once it ended.
- */
-export function recentLog(block: WorkflowBuildBlock, running: boolean, size = CARD_LOG_LINES): CardLogLine[] {
-  const start = Math.max(0, block.log.length - size);
-  return block.log.slice(start).map((line, offset) => {
-    const index = start + offset;
-    return { ...line, key: `${index}:${line.ts}`, finished: !running || index < block.log.length - 1 };
-  });
 }
 
 /** "1 issue to fix" / "3 issues to fix"; null when there are none. */

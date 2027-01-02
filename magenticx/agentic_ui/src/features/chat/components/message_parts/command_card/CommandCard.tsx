@@ -1,22 +1,16 @@
 /**
- * The surface of a work card in the chat: Live page, Research, Deep research
- * and Workflow. All four are the same card, and change in place from the work
- * to its result, so nothing jumps:
+ * The surface of a work card in the chat: Live page, Research, Deep research,
+ * Workflow and Schedule. Each has a look of its own (the page under glass, a
+ * sheet of paper, a book's cover with its contents, a board, a timetable); this
+ * is what they share: the frame, its width, its entrance, the buttons, and
+ * that a card with something to open is pressed anywhere.
  *
- * - a scene on top ({@link CommandCardScene}), the only part that is each
- *   card's own (`scenes/`): the page built over its code, the sites gathering
- *   round a question, a telescope on the star it studies, modules wired on a
- *   board;
- * - the head: Orbi with the card's mark while it works, the mark on its tile
- *   once it is over, the title, one line, Stop (`CommandCardHead`);
- * - one row: how far it is, then what you can do with the result.
- *
- * A work that ended with nothing to show is the head and its actions alone.
- * The parts are in `CommandCardParts.tsx`. Written here because no ready-made
- * component is a card that shows work and then its result; the buttons are the
- * shared `Button`.
+ * A card keeps its size and its places from the first moment to the result, so
+ * nothing under it jumps. The parts are in `CommandCardParts.tsx`, what is drawn
+ * in `scenes/`. Written here because no ready-made component is a card that
+ * shows work and then its result; the buttons are the shared `Button`.
  */
-import { useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef, type MouseEvent, type ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 
 import { cn } from "@/shared/lib/utils";
@@ -27,14 +21,31 @@ import { CardOnScreenContext, useOnScreen } from "./cardMotion";
 /** Every card's width (px) on a wide screen, so the chat's cards line up; on a phone it is the message's. */
 const WIDTH = "w-[440px]";
 
+/** What pressing the card does, anywhere on it. */
+export type CommandCardPress = {
+  /** The accessible name: what opens. */
+  label: string;
+  onPress: (event: MouseEvent<HTMLElement>) => void;
+  testId?: string;
+};
+
+/**
+ * The card. With a `press` it is one button laid under its content: the content
+ * lets a click through to it, and the other buttons on the card take theirs
+ * back. So there is one tab stop for the card and one per other action, and never
+ * a button inside a button. What the card shows as its main action is then a
+ * {@link CommandCardCue}.
+ */
 export function CommandCardSurface({
   entrance = false,
+  press,
   className,
   children,
   ...rest
 }: Omit<ComponentPropsWithoutRef<"section">, "onAnimationStart" | "onDrag" | "onDragStart" | "onDragEnd"> & {
   /** Come in on mount: the work has just begun. */
   entrance?: boolean;
+  press?: CommandCardPress | null;
 }) {
   const reduce = useReducedMotion() ?? false;
   const box = useRef<HTMLElement>(null);
@@ -54,7 +65,23 @@ export function CommandCardSurface({
         )}
         {...rest}
       >
-        {children}
+        {press ? (
+          <button
+            type="button"
+            aria-label={press.label}
+            onClick={press.onPress}
+            className="peer absolute inset-0 cursor-pointer rounded-[inherit] outline-none"
+            data-testid={press.testId}
+          />
+        ) : null}
+        <div className={cn("relative", press && "pointer-events-none [&_:is(a,button)]:pointer-events-auto")}>{children}</div>
+        {/* Hover, press and focus are drawn over the content: a page or a board would hide them. */}
+        {press ? (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-0 rounded-[inherit] ring-inset transition-colors duration-150 peer-hover:bg-foreground/[0.035] peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-active:bg-foreground/[0.07]"
+          />
+        ) : null}
       </motion.section>
     </CardOnScreenContext.Provider>
   );
@@ -76,23 +103,36 @@ export function CommandCardButton({ quiet = false, className, ...props }: Button
   );
 }
 
+const CUE = {
+  primary: PRIMARY + " bg-primary text-primary-foreground",
+  secondary: "h-9 shrink-0 rounded-full bg-secondary px-4 text-[13px] font-medium text-secondary-foreground",
+  plain: "h-8 shrink-0 rounded-full px-3.5 text-[13px] font-semibold text-foreground",
+} as const;
+
+/** What a press of the card does, drawn as a button but not one: the card is the button, with the accessible name. */
+export function CommandCardCue({ look = "primary", children }: { look?: keyof typeof CUE; children: ReactNode }) {
+  return (
+    <span aria-hidden className={cn("inline-flex items-center justify-center whitespace-nowrap", CUE[look])}>
+      {children}
+    </span>
+  );
+}
+
 /** What a scene is drawn for until its band has been measured: the card's width without its border. */
 const SCENE_WIDTH = 438;
 
-/** The height of every scene (px); `h-44` below. */
-export const SCENE_HEIGHT = 176;
-
 /**
- * The band on top. Its scene is drawn for the width the band really has, so
- * nothing in it is stretched or cut on a phone. Decoration only: what it shows
- * is also said in words under it.
+ * The part of a card that is drawn. Its scene gets the width the band really
+ * has, so nothing in it is stretched or cut on a phone; the height is the band's
+ * class. Decoration only: what it shows is also said in words on the card.
  */
 export function CommandCardScene({
   className,
   testId = "command-card-scene",
   children,
 }: {
-  className?: string;
+  /** With the band's height. */
+  className: string;
   testId?: string;
   children: (width: number) => ReactNode;
 }) {
@@ -111,7 +151,7 @@ export function CommandCardScene({
     <div
       ref={box}
       aria-hidden
-      className={cn("relative h-44 select-none overflow-hidden", className)}
+      className={cn("relative select-none overflow-hidden", className)}
       data-testid={testId}
     >
       {children(width)}

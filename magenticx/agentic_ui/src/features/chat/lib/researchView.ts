@@ -295,22 +295,14 @@ export function researchQuestionNumber(questions: readonly ResearchQuestion[]): 
 }
 
 /**
- * The finished card's one line: "Research · 14 sources · 1 still open". What is
- * still open is the report's own list. The plan's statuses are not read for
- * it: the service closes them when the work ends, so a question a budget cut
- * short reads done there, and one the agent never marked reads skipped.
+ * What a finished report left open: "1 still open", or null. It is the report's
+ * own list. The plan's statuses are not read for it: the service closes them
+ * when the work ends, so a question a budget cut short reads done there, and one
+ * the agent never marked reads skipped.
  */
-export function researchReportLine(block: Pick<ResearchBlock, "mode" | "plan">, report: ResearchReport): string {
-  const questions = block.mode === "deep" ? (block.plan?.questions.length ?? 0) : 0;
-  const open = report.openQuestions.length;
-  return [
-    researchModeLabel(block.mode),
-    questions ? i18n.t("chat:research.questionCount", { count: questions }) : null,
-    i18n.t("chat:research.sourceCount", { count: report.sourceCount }),
-    open ? i18n.t("chat:research.stillOpen", { count: open }) : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+export function researchStillOpen(report: Pick<ResearchReport, "openQuestions">): string | null {
+  const count = report.openQuestions.length;
+  return count ? i18n.t("chat:research.stillOpen", { count }) : null;
 }
 
 /**

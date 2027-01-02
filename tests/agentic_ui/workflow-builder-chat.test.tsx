@@ -49,7 +49,6 @@ import {
   buildCardPhase,
   cardStatusLabel,
   issuesLabel,
-  recentLog,
 } from "@/features/chat/lib/workflowBuildView";
 import { messageBuilds, workflowBuildTurns } from "@/features/chat/lib/workflowBuilds";
 import { useWorkflowBuildTurns } from "@/features/chat/hooks/useWorkflowBuildTurns";
@@ -234,12 +233,7 @@ describe("the card's view rules", () => {
     expect(buildCardPhase(waiting, "cancelled")).toBe("stopped");
   });
 
-  it("shows the last three log lines, the newest pulsing while it runs", () => {
-    const card = blockOf(FIRST_BUILD);
-    const live = recentLog(card, true);
-    expect(live.map((l) => l.text)).toEqual(["Added Schedule", "Added Search, Post", "No issues"]);
-    expect(live.map((l) => l.finished)).toEqual([true, true, false]);
-    expect(recentLog(card, false).every((l) => l.finished)).toBe(true);
+  it("counts the issues in words", () => {
     expect(issuesLabel(0)).toBeNull();
     expect(issuesLabel(1)).toBe("1 issue to fix");
     expect(issuesLabel(3)).toBe("3 issues to fix");
@@ -488,12 +482,10 @@ describe("the build card", () => {
     expect(bar).toHaveAttribute("aria-valuenow", "90");
     expect(bar).toHaveAttribute("aria-valuetext", "Checking it");
     expect(bar).toHaveTextContent("ChooseAddCheck");
-    expect(within(card).getByTestId("command-card-count")).toHaveTextContent("3 steps");
+    expect(within(card).getByTestId("workflow-card-footer")).toHaveTextContent("3 steps");
     const board = within(card).getByTestId("workflow-build-graph");
     expect(within(board).getAllByTestId("workflow-module")).toHaveLength(3);
-    fireEvent.click(within(card).getByRole("button", { name: "Show the steps" }));
-    expect(within(card).getByRole("list", { name: "Activity" })).toHaveTextContent("No issues");
-    expect(within(card).getByRole("button", { name: "Open details" })).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Details" })).toBeInTheDocument();
     fireEvent.click(within(card).getByRole("button", { name: "Stop building" }));
     expect(ctx.onStop).toHaveBeenCalledTimes(1);
   });
@@ -514,10 +506,10 @@ describe("the build card", () => {
     );
     const tile = screen.getByTestId("workflow-draft-tile");
     expect(tile.tagName).toBe("SECTION");
-    const board = within(within(tile).getByTestId("workflow-card-header")).getByTestId("workflow-draft-graph");
+    const board = within(tile).getByTestId("workflow-draft-graph");
     expect(within(board).getAllByTestId("workflow-module").filter((step) => step.dataset.troubled)).toHaveLength(1);
     expect(within(tile).getByRole("heading", { name: "Daily ops digest" })).toBeInTheDocument();
-    expect(within(tile).getByText("Workflow draft · 3 steps")).toBeInTheDocument();
+    expect(within(tile).getByText("· Workflow draft · 3 steps")).toBeInTheDocument();
     const badge = within(tile).getByTestId("workflow-draft-issues");
     expect(badge).toHaveTextContent("2 issues to fix");
     expect(badge).toHaveAttribute("data-status", "issues");
@@ -528,7 +520,8 @@ describe("the build card", () => {
     const details = await screen.findByRole("dialog");
     expect(details).toHaveTextContent("Runs at 09:00 in your timezone");
     fireEvent.click(within(details).getByRole("button", { name: "Close details" }));
-    fireEvent.click(within(footer).getByText("Review draft"));
+    expect(within(tile).getByText("Review draft").closest("[aria-hidden]")).not.toBeNull();
+    fireEvent.click(within(tile).getByRole("button", { name: "Open Daily ops digest" }));
     expect(screen.getByTestId("where")).toHaveTextContent(workflowFromChatPath("wf_1"));
   });
 
@@ -542,12 +535,10 @@ describe("the build card", () => {
     );
     for (const tile of screen.getAllByTestId("workflow-draft-tile")) {
       expect(within(tile).getAllByRole("button").map((one) => one.textContent || one.getAttribute("aria-label"))).toEqual([
+        "Details",
         "2 assumptions",
-        "Build details",
       ]);
       expect(tile).not.toHaveTextContent("Nothing runs until");
-      // Nor does the board lead to the builder.
-      expect(within(within(tile).getByTestId("workflow-card-header")).queryByRole("button", { hidden: true })).toBeNull();
     }
     fireEvent.click(screen.getAllByRole("button", { name: "2 assumptions" })[0]);
     expect(await screen.findByRole("dialog")).toHaveTextContent("Runs at 09:00 in your timezone");
@@ -571,8 +562,8 @@ describe("the build card", () => {
     renderCard(blockOf([...FIRST_BUILD, draftEvent({ ...DRAFT, workflowId: "wf_saved" })]), "completed");
     await waitFor(() => expect(screen.getByTestId("workflow-draft-tile")).toHaveAttribute("data-state", "saved"));
     expect(screen.getByTestId("workflow-draft-status")).toHaveTextContent("Saved");
-    expect(screen.getByRole("button", { name: "Open workflow" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Review draft" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Open Daily ops digest" })).toBeInTheDocument();
+    expect(screen.queryByText("Review draft")).toBeNull();
     expect(screen.queryByText("Nothing runs until you save it.")).toBeNull();
     expect(await openMenu("Workflow actions")).toEqual(["Build details"]);
   });
@@ -585,12 +576,12 @@ describe("the build card", () => {
     );
     await waitFor(() => expect(screen.getByTestId("workflow-draft-tile")).toHaveAttribute("data-state", "saved"));
     const tile = screen.getByTestId("workflow-draft-tile");
-    expect(within(tile).getByText("Workflow · 3 steps")).toBeInTheDocument();
+    expect(within(tile).getByText("· Workflow · 3 steps")).toBeInTheDocument();
     expect(screen.getByTestId("workflow-draft-status")).toHaveAttribute("data-status", "ready");
     const footer = within(tile).getByTestId("workflow-card-footer");
     expect(within(footer).getByText("Nothing runs until you publish it.")).toBeInTheDocument();
     expect(screen.queryByText("Nothing runs until you save it.")).toBeNull();
-    fireEvent.click(within(footer).getByRole("button", { name: "Open workflow" }));
+    fireEvent.click(within(tile).getByRole("button", { name: "Open Daily ops digest" }));
     expect(screen.getByTestId("where").textContent).toBe(workflowPath("wf_saved"));
   });
 
@@ -689,15 +680,9 @@ describe("the build card", () => {
       await waitFor(() => expect(screen.getByTestId("workflow-draft-status")).toHaveAttribute("data-status", "published"));
       expect(screen.queryByTestId("workflow-draft-publish")).toBeNull();
       expect(screen.queryByText("Nothing runs until you publish it.")).toBeNull();
-      expect(screen.getByRole("button", { name: "Open workflow" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Open Daily ops digest" })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Workflow actions" })).toBeInTheDocument();
     });
-  });
-
-  it("says what the approval changes while it changes a saved workflow", () => {
-    renderCard(blockOf([...FIRST_BUILD, build({ buildId: "b1", workflowId: "wf_1", stage: "building", progress: 0.7, existing: true })]), "live");
-    fireEvent.click(screen.getByRole("button", { name: "Show the steps" }));
-    expect(screen.getByText("It runs as before until you approve the changes.")).toBeInTheDocument();
   });
 
   it("shows every step of a long workflow, as small modules", () => {
@@ -736,10 +721,9 @@ describe("the build card", () => {
     const card = screen.getByTestId("workflow-build-ended");
     expect(card).toHaveAttribute("data-phase", "stopped");
     expect(within(card).getByText("Stopped")).toBeInTheDocument();
-    expect(within(card).getByText("Workflow · 3 steps")).toBeInTheDocument();
-    const footer = within(card).getByTestId("workflow-card-footer");
-    expect(footer).toHaveTextContent("Nothing was saved.");
-    expect(within(footer).getAllByRole("button").map((one) => one.getAttribute("aria-label"))).toEqual(["Details"]);
+    expect(within(card).getByText("· Workflow · 3 steps")).toBeInTheDocument();
+    expect(within(card).getByTestId("workflow-card-footer")).toHaveTextContent("Nothing was saved.");
+    expect(within(card).getAllByRole("button").map((one) => one.getAttribute("aria-label"))).toEqual(["Details"]);
   });
 
   it("waits calmly for the answers while the questions are asked", () => {

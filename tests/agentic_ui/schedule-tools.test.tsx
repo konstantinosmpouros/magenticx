@@ -2,11 +2,9 @@
 /**
  * The agent's tools for the user's schedules: the approval card says everything
  * in plain words (never a cron expression, an id or a tool name) and shows the
- * instruction whole; what went through is a card that follows the schedule as it
- * is now; an end can be seen and taken away on the edit form.
+ * instruction whole (the schedule's own card is `schedule-card.test.tsx`); an end can be seen and taken away on the edit form.
  */
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes, useParams } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // The markdown renderer pulls in KaTeX's stylesheet, which Node cannot import.
@@ -23,7 +21,6 @@ vi.mock("@/shared/lib/api", async (original) => ({
 
 import { ScheduleDialogs } from "@/features/automations/components/ScheduleDialogs";
 import { scheduleEnd } from "@/features/automations/lib/rows";
-import { AgentRunTimeline } from "@/features/chat/components/AgentRunTimeline";
 import { ApprovalDetailPanel } from "@/features/chat/components/approval_parts/ApprovalDetailPanel";
 import { ToolStepBody } from "@/features/chat/components/message_parts/ToolCallViews";
 import { approvalSentence, isLongApprovalDetail, presentApprovalAction } from "@/features/chat/lib/approvalActions";
@@ -32,8 +29,6 @@ import { parseScheduleList } from "@/features/chat/lib/scheduleTools";
 import { failureText } from "@/features/chat/lib/toolOutcome";
 import { toolMeta, toolTitle } from "@/features/chat/lib/toolPresentation";
 import { workSummary } from "@/features/chat/lib/workSummary";
-import { BackgroundTasksContext, foldTimeline, type BackgroundTasksContextValue } from "@/features/inference";
-import { createTaskTree } from "@/features/inference/taskTree";
 import { browserTimezone, cronTooOften } from "@/shared/lib/schedule";
 import type { TimelineToolExecution } from "@/shared/lib/types";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
@@ -167,145 +162,6 @@ describe("the step", () => {
     expect(parseScheduleList(text)).toEqual([{ id: "s1", title: "News | world" }]);
     expect(parseScheduleList("The user has no schedules.")).toEqual([]);
     expect(parseScheduleList("It could not be done right now.")).toBeNull();
-  });
-});
-
-describe("the card of a schedule it made", () => {
-  // A call of its own per test: the card asks for the list once per call.
-  let calls = 0;
-  const ENDED = Date.parse("2027-01-02T08:00:00Z");
-  const told = { status: "created", id: "t1", title: "News", time_zone: HERE, state: "active", next_runs: ["Monday 2031-01-06 08:00"] };
-  const answerOf = (name: string, args: unknown, result: unknown) => {
-    const toolCallId = `call-${++calls}`;
-    return foldTimeline(
-      [
-        { type: "TOOL_CALL_START", toolCallId, toolCallName: name, timestamp: ENDED - 1_000 },
-        { type: "TOOL_CALL_ARGS", toolCallId, delta: JSON.stringify(args) },
-        { type: "TOOL_CALL_RESULT", toolCallId, content: JSON.stringify(result), timestamp: ENDED },
-        { type: "TEXT_MESSAGE_CONTENT", messageId: "m", delta: "It is set." },
-      ],
-      { status: "completed" },
-    );
-  };
-  const Page = () => <p>schedule {useParams().id}</p>;
-  const show = (own: boolean, timeline = answerOf("create_schedule", news, told)) => {
-    const tasks = { tree: createTaskTree("c") } as unknown as BackgroundTasksContextValue;
-    const answer = <AgentRunTimeline timeline={timeline} runId="m" isStreaming={false} expandedThinking={{}} onToggleThinking={() => {}} />;
-    return render(
-      <MemoryRouter initialEntries={["/"]}>
-        <Routes>
-          <Route path="/" element={own ? <BackgroundTasksContext.Provider value={tasks}>{answer}</BackgroundTasksContext.Provider> : answer} />
-          <Route path="/schedules/:id" element={<Page />} />
-        </Routes>
-      </MemoryRouter>,
-    );
-  };
-  const hold = (...tasks: ReturnType<typeof scheduleTask>[]) => act(() => useWorkspaceStore.setState({ scheduledTasks: tasks }));
-
-  it("says what the schedule is now, and pauses it", async () => {
-    const task = scheduleTask({ title: "World news", scheduleSpec: { cron_expr: "0 9 * * *" }, timezone: HERE });
-    hold(task);
-    api.update.mockResolvedValue({ ...task, status: "paused" });
-    show(true);
-    expect(screen.getByText("World news")).toBeTruthy();
-    expect(screen.getByText("Every day at 09:00")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Resume" })).toBeTruthy());
-    expect(api.update).toHaveBeenCalledWith("u1", "t1", { status: "paused" });
-  });
-
-  it("opens the schedule", () => {
-    hold(scheduleTask());
-    show(true);
-    fireEvent.click(screen.getByRole("button", { name: "Open" }));
-    expect(screen.getByText("schedule t1")).toBeTruthy();
-  });
-
-  it("says what was made until the list knows it, and asks for the list once", async () => {
-    let arrive = (_: unknown[]) => {};
-    api.list.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
-    hold();
-    const made = answerOf("create_schedule", news, told);
-    const first = show(true, made);
-    expect(screen.queryByText("Deleted")).toBeNull();
-    expect(screen.getByText("Every weekday at 08:00")).toBeTruthy();
-    expect(screen.getByText(/^Next run .*08:00/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Run now" })).toBeDisabled();
-    // Shown again meanwhile (another chat and back): the same read answers both.
-    first.unmount();
-    show(true, made);
-    expect(api.list).toHaveBeenCalledTimes(1);
-    await act(async () => arrive([scheduleTask({ title: "News now" })]));
-    expect(screen.getByText("News now")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Run now" })).toBeEnabled();
-    expect(api.list).toHaveBeenCalledTimes(1);
-  });
-
-  it("says it was deleted once a later read does not have it, with nothing left to press", async () => {
-    api.list.mockResolvedValue([]);
-    hold();
-    show(true);
-    expect(await screen.findByText("Deleted")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Run now" })).toBeNull();
-    // Nor when it leaves the list afterwards is anything read again.
-    expect(api.list).toHaveBeenCalledTimes(1);
-  });
-
-  it("keeps what was made on the card when the list could not be read", async () => {
-    api.list.mockRejectedValue(new Error("503"));
-    hold();
-    show(true);
-    await act(async () => {});
-    expect(screen.queryByText("Deleted")).toBeNull();
-    expect(screen.getByText("Every weekday at 08:00")).toBeTruthy();
-    expect(api.list).toHaveBeenCalledTimes(1);
-  });
-
-  describe("after a change", () => {
-    const at = (hour: number, savedAt: number) =>
-      scheduleTask({ title: "News", scheduleSpec: { cron_expr: `0 ${hour} * * 1-5` }, timezone: HERE, updatedAt: new Date(savedAt) });
-    const change = { id: "t1", title: "News", when: { cron: "0 9 * * 1-5", timezone: HERE } };
-    const changed = () => answerOf("update_schedule", change, { ...told, status: "updated", next_runs: ["Monday 2031-01-06 09:00"] });
-
-    it("never shows the old times, and takes the new ones from the list", async () => {
-      let arrive = (_: unknown[]) => {};
-      api.list.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
-      hold(at(8, ENDED - 60_000));
-      show(true, changed());
-      expect(screen.queryByText("Every weekday at 08:00")).toBeNull();
-      expect(screen.getByText("Every weekday at 09:00")).toBeTruthy();
-      expect(api.list).toHaveBeenCalledTimes(1);
-      await act(async () => arrive([at(9, ENDED - 100)]));
-      expect(screen.getByText("Every weekday at 09:00")).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Run now" })).toBeEnabled();
-    });
-
-    it("takes the live frame's word without a read", () => {
-      hold(at(9, ENDED - 100));
-      show(true, changed());
-      expect(screen.getByText("Every weekday at 09:00")).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Run now" })).toBeEnabled();
-      expect(api.list).not.toHaveBeenCalled();
-    });
-
-    it("says the times of a change that came after it", async () => {
-      const now = at(10, ENDED + 60_000);
-      api.list.mockResolvedValue([{ ...now }]);
-      hold(now);
-      show(true, changed());
-      expect(screen.getByText("Every weekday at 10:00")).toBeTruthy();
-      await act(async () => {});
-      expect(screen.getByText("Every weekday at 10:00")).toBeTruthy();
-      expect(api.list).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  it("only tells what was asked where the chat is shared", () => {
-    hold(scheduleTask());
-    show(false);
-    expect(screen.getByText("News")).toBeTruthy();
-    expect(screen.getByText("Every weekday at 08:00")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Open" })).toBeNull();
   });
 });
 

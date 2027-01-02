@@ -282,7 +282,26 @@ const WORKFLOW_BUILD_STAGES = ["asking", "planning", "building", "checking", "ap
 
 const WorkflowBuildGraphSchema = z.object({
   nodes: z
-    .array(z.object({ id: z.string(), kind: z.string(), label: z.string().nullish() }))
+    .array(
+      z.object({
+        id: z.string(),
+        kind: z.string(),
+        label: z.string().nullish(),
+        // Since 2027-01; what it cannot read it leaves out, so the board is still drawn.
+        uses: z
+          .object({
+            cron: z.string().max(128),
+            everySeconds: z.number().int().positive(),
+            runAt: z.string().max(128),
+            tool: z.string().max(128),
+            model: z.string().max(128),
+            host: z.string().max(128),
+          })
+          .partial()
+          .nullish()
+          .catch(null),
+      }),
+    )
     .max(200),
   edges: z
     .array(z.object({ source: z.string(), target: z.string(), branch: z.string().nullish() }))

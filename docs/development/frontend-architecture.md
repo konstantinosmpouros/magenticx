@@ -454,14 +454,19 @@ src/
 - **Work cards and agent-command modes** (plan 06 P0). Live page, Research, Deep
   research and Workflow are one card in the chat
   (`features/chat/components/message_parts/command_card/`), 440 px wide, that changes in
-  place from the work to its result. `CommandCard.tsx` is the surface and the band on
-  top; `CommandCardParts.tsx` what is under it (`CommandCardHead`, `CommandCardWork`: the
-  row that says how far it is and opens the steps, `CommandCardActions`, `CommandCardSteps`,
-  `CommandCardSwap`); `OpenSurface.tsx` a card clicked whole. Each card's own character is
-  only its **scene** in the band (`scenes/`: `PageScene`, `ResearchScene`,
-  `DeepResearchScene`, `WorkflowScene`), which gets the band's measured width and is
-  decoration: everything it shows is also said in words. The mark is one gold symbol on a
-  dark tile for all four. **Motion:** the surface watches whether it is on screen
+  place from the work to its result and keeps its size. Each has a look of its own: a
+  browser window (Live page), a sheet of paper (Research), a book (Deep research), a
+  board (Workflow). They share the parts, not the layout. `CommandCard.tsx` is the surface,
+  the buttons and the measured room for a scene; `CommandCardParts.tsx` what stands in
+  more than one of them (`CommandCardFace`, `CommandCardHead`, `CommandCardStop`, the time,
+  a notice, `CommandCardEnded`: the one row of a card nothing came of). **A card that opens
+  something** is pressed whole: `press` on the surface lays one real button under the
+  content, buttons inside stay siblings over it, and what looks like its button
+  (`CommandCardCue`) is a picture, hidden from a screen reader, so nothing is nested.
+  What is drawn in a card is its **scene** (`scenes/`: `PageScene`, `ResearchScene`,
+  `DeepResearchScene`, `WorkflowScene`), decoration: everything it shows is also said in
+  words. The face of a working card is Orbi (`shared/ui/companion.tsx`), in the artwork
+  of the user's theme; over, it is one gold symbol on a dark tile for all four. **Motion:** the surface watches whether it is on screen
   (`cardMotion.ts`); off screen, or with reduced motion, `useCardTransition` lands every
   change at once, `.card-loop` animations (`styles/cards.css`) and Orbi stop, and the clock
   does not tick. Only transform and opacity move, each loop on an element of its own, so a
@@ -471,11 +476,14 @@ src/
   `useResearchMode` (Research, Deep research) is its config; `useComposerCommandModes` keeps one mode on at a
   time and feeds `ChatInputBar`'s `commandModes`). It stays in `features/chat`:
   only the chat uses it. Deep Research's card (plan 06 P2) is
-  `message_parts/ResearchCard.tsx` with `ResearchDetails` and
-  `ResearchParts`; its view rules are `features/chat/lib/researchView.ts`,
+  `message_parts/ResearchCard.tsx`, which chooses `research_card/ResearchPaper` or
+  `ResearchBook`, with `ResearchDetails` and `ResearchParts`; its view rules are `features/chat/lib/researchView.ts`,
   its ticking time `features/chat/hooks/useResearchElapsed.ts`. A live page's card is
   `message_parts/LivePageCard.tsx` (its steps in `features/chat/lib/livePageSteps.ts`, the
-  drawing of the page in `features/chat/lib/pageSketch.ts`). The research card reads
+  drawing of the page in `features/chat/lib/pageSketch.ts`). A schedule's is
+  `message_parts/ScheduleCard.tsx` with `ScheduleCardParts.tsx` (its words in
+  `features/chat/lib/scheduleFace.ts`, the call while it is written in
+  `features/chat/lib/scheduleCall.ts`; docs/flows/scheduled-tasks.md). The research card reads
   its place in the conversation through `ResearchRunsContext`
   (`features/chat/lib/researchContext.ts`, provided by `useChatWorkspace` like
   `WorkflowBuildsContext`). Its plan rows use AI Elements `Task`, adapted in

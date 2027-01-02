@@ -1321,8 +1321,6 @@
     "stopBuilding": "Stop building",
     "stop": "Stop",
     "activity": "Activity",
-    "noteWaiting": "Answer the questions below to start the build.",
-    "openDetails": "Open details",
     "endedAria": "Workflow {{title}}: {{phase}}",
     "details": "Details",
     "newWorkflow": "New workflow",
@@ -1375,9 +1373,7 @@
     "changesLoading": "Loading the changes…"
   },
   "workCard": {
-    "showPlan": "Show the plan",
     "showSteps": "Show the steps",
-    "nOf": "{{n}} of {{count}}",
     "stage": {
       "choose": "Choose",
       "add": "Add",
@@ -1408,7 +1404,29 @@
     "declined": "Not approved.",
     "nothingSaved": "Nothing was saved.",
     "staysAsWas": "The workflow stays as it was.",
-    "deleted": "This workflow was deleted: “{{name}}”."
+    "deleted": "This workflow was deleted: “{{name}}”.",
+    "stop": "Stop",
+    "openAria": "Open {{name}}",
+    "kind": {
+      "trigger": "Start",
+      "schedule": "Schedule",
+      "after": "After a workflow",
+      "fetch": "Web page",
+      "tool": "Tool",
+      "agent": "Agent",
+      "llm": "AI model",
+      "code": "Code",
+      "condition": "Yes or no",
+      "router": "Choice",
+      "loop": "Repeat",
+      "approval": "Your approval",
+      "wait": "Wait",
+      "join": "Wait for all",
+      "notify": "Message",
+      "transform": "Values",
+      "end": "End",
+      "unknown": "Step"
+    }
   },
   "planUi": {
     "plan": "Plan",
@@ -1498,7 +1516,6 @@
     "detailsButton": "Details",
     "openDraft": "Open draft",
     "newResearch": "New research",
-    "earlierVersion": "An earlier version of “{{title}}” — the revised report is below",
     "openQuestions_one": "Open question ({{count}})",
     "openQuestions_other": "Open questions ({{count}})",
     "details": {
@@ -1534,8 +1551,6 @@
       "answered": "Answered in chat, no report"
     },
     "openReport": "Open report",
-    "questionCount_one": "{{count}} question",
-    "questionCount_other": "{{count}} questions",
     "stillOpen_one": "{{count}} still open",
     "stillOpen_other": "{{count}} still open",
     "openReportAria": "Open report: {{title}}",
@@ -1551,7 +1566,8 @@
     },
     "searchSource": {
       "mcp": "{{name}} (connector)"
-    }
+    },
+    "earlierLine": "Earlier version, the new report is below"
   },
   "sideDock": {
     "label": "Side panel"
@@ -1806,5 +1822,27 @@
       "notify": "Notifications",
       "automations": "Automations"
     }
+  },
+  "scheduleCard": {
+    "newSchedule": "New schedule",
+    "schedule": "Schedule",
+    "saving": "Saving…",
+    "unchanged": "The schedule stays as it was.",
+    "open": "Open {{name}}",
+    "again": "Again and again",
+    "againAllDay": "Again and again, all day",
+    "was": "{{words}}, was {{before}}",
+    "firstRun": "First run",
+    "nextRun": "Next run",
+    "noNextRun": "No next run",
+    "last": "Last {{day}}",
+    "today": "Today",
+    "tomorrow": "tomorrow",
+    "due": "any moment now",
+    "runningSince": "Running now, since {{when}}",
+    "openToWatch": "Open to watch it",
+    "waits": "Waits for your answer",
+    "openToAnswer": "Open to answer",
+    "failedAt": "Last run failed · {{when}}"
   }
 }

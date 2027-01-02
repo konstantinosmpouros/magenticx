@@ -9,7 +9,7 @@
     "ariaLine": "Ζωντανή σελίδα: {{title}}. {{line}}",
     "openAria": "Άνοιγμα της σελίδας: {{title}}",
     "openEarlierAria": "Άνοιγμα της προηγούμενης έκδοσης: {{title}}",
-    "stopAria": "Διακοπή της σελίδας: {{title}}"
+    "noFiles": "Κανένα αρχείο ακόμη"
   },
   "count": {
     "files_one": "{{count}} αρχείο",

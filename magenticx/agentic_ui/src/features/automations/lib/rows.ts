@@ -48,7 +48,7 @@ export function scheduleCadence(task: ScheduledTask): string {
 }
 
 /** Whole days from today to a moment: 0 today, 1 tomorrow, -1 yesterday. */
-const daysFrom = (now: Date, date: Date): number =>
+export const daysFrom = (now: Date, date: Date): number =>
   Math.round(
     (new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime() -
       new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) /
@@ -57,7 +57,7 @@ const daysFrom = (now: Date, date: Date): number =>
 
 const timeOf = (date: Date): string => clock(date.getHours(), date.getMinutes());
 
-const dayOf = (date: Date, now: Date): string =>
+export const dayOf = (date: Date, now: Date): string =>
   formatDate(date, {
     weekday: "short",
     day: "numeric",

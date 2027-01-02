@@ -373,8 +373,9 @@ export type StartedConversationBlock = {
 };
 
 /**
- * A schedule the agent created or changed, drawn as its card. Made when an
- * answer is drawn (`withAgentTalk`), never by the fold.
+ * A schedule the agent creates or changes, drawn as its card from the moment
+ * the call is being written. Made when an answer is drawn (`withAgentTalk`),
+ * never by the fold.
  */
 export type ScheduleBlock = {
   kind: "schedule";
@@ -396,9 +397,23 @@ export type UserInterjectionBlock = {
 /** Where a workflow build is (plan 50 §3.8.5, `WORKFLOW_BUILD.stage`). */
 export type WorkflowBuildStage = "asking" | "planning" | "building" | "checking" | "approving" | "done" | "failed";
 
-/** The draft's shape as the build card draws it: kinds and links, no config. */
+/**
+ * What a step works with, as far as its kind has such a thing and it is known:
+ * when it starts (one of three), its tool (the full name, as the agent calls it),
+ * its model, the host it reads. Absent in answers from before 2027.
+ */
+export type WorkflowStepUses = {
+  cron?: string;
+  everySeconds?: number;
+  runAt?: string;
+  tool?: string;
+  model?: string;
+  host?: string;
+};
+
+/** The draft's shape as the build card draws it: kinds, what they use, and links; no config. */
 export type WorkflowBuildGraph = {
-  nodes: { id: string; kind: string; label?: string }[];
+  nodes: { id: string; kind: string; label?: string; uses?: WorkflowStepUses }[];
   edges: { source: string; target: string; branch?: string }[];
 };
 

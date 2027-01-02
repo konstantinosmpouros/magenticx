@@ -2,11 +2,14 @@
  * One workflow build in the chat (plan 50 R10): not a stream of turns but ONE
  * card (`WorkflowCard`), from its first step to the workflow that runs. While
  * the build goes: the steps landing on the board, the one being tried lit, the
- * title and the time, what it does, Stop, and the three stages (Choose, Add,
- * Check), which open the last lines of its log and "Open details". Then the
- * whole board waits for the user's approval, asked by the usual approval card
- * below: nothing is pressed here. What came of it is `WorkflowOutcome`: on, saved
- * but missing something, not approved, or ended before it could be asked. While
+ * title and the time, what it does, Details and Stop, and the three stages
+ * (Choose, Add, Check). Then the whole board waits for the user's approval, asked
+ * by the usual approval card below: nothing is approved here. What came of it:
+ * **on**, with when it runs next, or saved and not on yet, with what only the user
+ * can enter (pressing the card opens the workflow); stopped or failed, the steps
+ * switched off; not approved, or ended before the user was asked, in one row that
+ * says nothing was saved. Nothing on the card saves or publishes: the approval was
+ * all of it. While
  * the agent waits on its questions (answered in the chat's ask-user takeover) it
  * says so, calmly. An answer in words alone draws nothing. A card a later answer
  * replaced steps back to one line.
@@ -26,11 +29,11 @@
  * takeover, as for any agent.
  */
 import { useTranslation } from "react-i18next";
-import { useMemo, useState } from "react";
-import { Check, Workflow as WorkflowIcon } from "lucide-react";
+import { useMemo, useState, type ComponentPropsWithoutRef } from "react";
+import { Check, Hand, PanelRight, Workflow as WorkflowIcon } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
-import type { WorkflowBuildBlock, WorkflowDraftTileState } from "@/shared/lib/types";
+import type { WorkflowBuildBlock, WorkflowBuildDraft, WorkflowDraftTileState } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
 import { discardAgentWorkflow, discardWorkflowChanges, publishWorkflow } from "@/shared/lib/api";
 import { ApiError } from "@/shared/lib/http";
@@ -47,7 +50,6 @@ import {
   buildCardPhase,
   cardProgress,
   cardStatusLabel,
-  recentLog,
   stageLabel,
   standingDraft,
   stepInTest,
@@ -55,19 +57,22 @@ import {
   troubledSteps,
   type BuildRunStatus,
 } from "@/features/chat/lib/workflowBuildView";
-import { CommandCardButton } from "./command_card/CommandCard";
+import { draftStanding, type WorkflowTileChanges } from "@/features/chat/lib/workflowDraftStanding";
+import { CommandCardCue } from "./command_card/CommandCard";
 import {
   CommandCardClock,
-  CommandCardHead,
-  CommandCardSteps,
+  CommandCardEnded,
+  CommandCardIconButton,
+  CommandCardNotice,
   CommandCardStop,
   CommandCardSwap,
-  CommandCardWork,
 } from "./command_card/CommandCardParts";
 import { WorkflowBuildDetails } from "./WorkflowBuildDetails";
-import { WorkflowCard, WorkflowStatusNotice } from "./WorkflowCard";
-import { ApprovedActions, EndedActions, OutcomeHead, UnsavedHead } from "./WorkflowOutcome";
-import { WorkflowDraftActions, WorkflowDraftHead, type WorkflowTileChanges } from "./WorkflowDraftTile";
+import { WorkflowAssumptions, WorkflowCard, WorkflowDetailsButton, WorkflowStatusNotice } from "./WorkflowCard";
+import { WorkflowDraftActions, WorkflowDraftFoot } from "./WorkflowDraftTile";
+
+/** What is missing is said in this many sentences; the rest are counted, and the workflow's page has them all. */
+const NEEDS_SHOWN = 3;
 
 /** The build in three words, and the stages of the log each stands for (past the last: all three are done). */
 const STAGES = ["choose", "add", "check"] as const;
@@ -81,107 +86,21 @@ const STAGE_AT: Record<WorkflowBuildBlock["stage"], number> = {
   failed: 2,
 };
 
-/** What is happening while it builds: the step it tries, the newest line of its log, or what it waits for. */
-function BuildHead({
-  block,
-  step,
-  title,
-  updating,
-  waiting,
-  approving,
-  onStop,
-}: {
-  block: WorkflowBuildBlock;
-  /** The step being tried, as the board shows it. */
-  step: string | null;
-  title: string;
-  updating: boolean;
-  /** On its questions. */
-  waiting: boolean;
-  /** On the user's approval. */
-  approving: boolean;
-  onStop: (() => void) | null;
-}) {
+/** How far the build is: its stage of the three, and how many steps there are. */
+function BuildStages({ block }: { block: WorkflowBuildBlock }) {
   const { t } = useTranslation("chat");
-  const last = block.log[block.log.length - 1];
-  const paused = waiting || approving;
-  return (
-    <CommandCardHead
-      icon={WorkflowIcon}
-      state={paused ? "wait" : "work"}
-      title={title}
-      time={paused ? null : <CommandCardClock startedAt={block.log[0]?.ts ?? null} />}
-      line={
-        approving
-          ? t(block.existing ? "workCard.approvingChange" : "workCard.approving")
-          : waiting
-            ? cardStatusLabel("waiting")
-            : step
-              ? t("workCard.testing", { step })
-              : (last?.text ?? stageLabel(block.stage))
-      }
-      lineTestId="workflow-build-line"
-      notice={updating && !paused ? <WorkflowStatusNotice status="updating" testId="workflow-build-status" /> : null}
-      action={onStop ? <CommandCardStop label={t("wfCard.stopBuilding")} onStop={onStop} /> : null}
-    />
-  );
-}
-
-/** How far the build is: its stage of the three; it opens the last lines of the log and the details. */
-function BuildWork({
-  block,
-  waiting,
-  approving,
-  onDetails,
-}: {
-  block: WorkflowBuildBlock;
-  waiting: boolean;
-  /** All is done and the user is asked below: there is nothing to press here. */
-  approving: boolean;
-  onDetails: () => void;
-}) {
-  const { t } = useTranslation("chat");
-  const at = STAGE_AT[approving ? "approving" : block.stage];
+  const at = STAGE_AT[block.stage];
   const steps = block.graph?.nodes.length ?? 0;
-  const note = waiting ? "wfCard.noteWaiting" : block.existing ? "workCard.noteApproveChange" : "workCard.noteApprove";
   return (
-    <CommandCardWork
-      label={t("workCard.showSteps")}
-      // The stages need a phone's whole row; the board shows how many steps there are.
-      // Its room is kept from the start, so the stages stay where they are.
-      count={
-        <span className="hidden min-w-14 text-right [@container(min-width:25rem)]:inline-block">
-          {steps ? stepsLabel(steps) : null}
-        </span>
-      }
-      steps={
-        approving ? null : <>
-          <CommandCardSteps
-            label={t("wfCard.activity")}
-            steps={recentLog(block, true).map((line) => ({
-              id: line.key,
-              text: line.text,
-              state: line.finished ? "done" : "active",
-              stateLabel: t(`research.planStatus.${line.finished ? "done" : "active"}`),
-            }))}
-          />
-          <div className="flex items-center justify-between gap-3 pt-1 text-xs leading-4 text-muted-foreground">
-            <span>{t(note)}</span>
-            <CommandCardButton quiet onClick={onDetails} className="-mr-3.5">
-              {t("wfCard.openDetails")}
-            </CommandCardButton>
-          </div>
-        </>
-      }
-    >
+    <>
       <span
-        className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden text-[13px]"
+        className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden"
         role="progressbar"
         aria-label={t("wfCard.buildProgress")}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(cardProgress(block) * 100)}
-        aria-valuetext={stageLabel(approving ? "approving" : block.stage)}
+        aria-valuetext={stageLabel(block.stage)}
       >
         {STAGES.map((stage, index) => (
           <span key={stage} className={cn("flex min-w-0 items-center gap-2", index > 0 && "flex-1")}>
@@ -222,7 +141,65 @@ function BuildWork({
           </span>
         ))}
       </span>
-    </CommandCardWork>
+      {/* The stages need a phone's whole row; the board shows how many steps there are. Its room is kept from the start. */}
+      <span className="hidden min-w-14 text-right tabular-nums [@container(min-width:25rem)]:block" data-testid="command-card-count">
+        {steps ? stepsLabel(steps) : null}
+      </span>
+    </>
+  );
+}
+
+/** A draft from before the one approval, on the card. */
+function DraftCard({
+  draft,
+  state,
+  changes,
+  onOpen,
+  onDiscard,
+  onDetails,
+  ...rest
+}: Pick<ComponentPropsWithoutRef<typeof WorkflowCard>, "graph" | "tests"> & {
+  draft: WorkflowBuildDraft;
+  state: WorkflowDraftTileState;
+  changes?: WorkflowTileChanges;
+  onOpen?: () => void;
+  onDiscard?: () => Promise<void>;
+  onDetails: () => void;
+}) {
+  const { t } = useTranslation("chat");
+  const shown = { draft, state, changes };
+  const { existing, updating, saved, settled } = draftStanding(shown);
+  const errors = draft.issues.filter((issue) => issue.severity === "error").length;
+  const open = errors > 0 ? "issues" : "ready";
+  const done = changes?.outcome === "reverted" ? "reverted" : "published";
+  const status = updating ? "updating" : saved ? "saved" : settled ? done : open;
+  const kind = t(state === "saved" || existing ? "wfCard.workflow" : "wfCard.draft");
+  return (
+    <WorkflowCard
+      {...rest}
+      board="on"
+      troubled={troubledSteps(draft)}
+      sceneTestId="workflow-draft-graph"
+      aria-label={t("wfCard.tileAria", { kind: t("wfCard.workflow"), name: draft.name })}
+      data-testid="workflow-draft-tile"
+      data-state={state}
+      press={onOpen ? { label: t("workCard.openAria", { name: draft.name }), onPress: onOpen, testId: "workflow-open" } : null}
+      head={{
+        state: "over",
+        title: draft.name,
+        // Once it is settled the card's strip says what it is.
+        line: saved || settled ? undefined : `· ${t("wfCard.caption", { kind, steps: stepsLabel(draft.steps) })}`,
+        notice: (
+          <WorkflowStatusNotice
+            status={status}
+            errors={errors}
+            testId={status === "issues" ? "workflow-draft-issues" : "workflow-draft-status"}
+          />
+        ),
+      }}
+      actions={<WorkflowDraftActions {...shown} onOpen={onOpen} onDiscard={onDiscard} onDetails={onDetails} />}
+      foot={<WorkflowDraftFoot {...shown} own={onOpen !== undefined} onDetails={onDetails} />}
+    />
   );
 }
 
@@ -233,7 +210,7 @@ export function WorkflowBuildCard({
   block: WorkflowBuildBlock;
   run: BuildRunStatus;
 }) {
-  const { t } = useTranslation("chat");
+  const { t } = useTranslation(["chat", "common"]);
   const navigate = useNavigate();
   const compact = useIsMobile();
   const { toast } = useToast();
@@ -385,6 +362,8 @@ export function WorkflowBuildCard({
   const showDetails = () => setDetailsOpen(true);
   const steps = draft?.steps ?? block.graph?.nodes.length ?? 0;
   const tried = { tests, graph: block.graph };
+  const caption = steps ? t("wfCard.caption", { kind: t("wfCard.workflow"), steps: stepsLabel(steps) }) : t("wfCard.workflow");
+  const nothingChanged = (existing: boolean) => t(existing ? "workCard.staysAsWas" : "workCard.nothingSaved");
   let name = "card";
   let body;
   if (draft && turn?.supersededBy === "updated" && !ended) {
@@ -410,102 +389,123 @@ export function WorkflowBuildCard({
   } else if (draft && phase === "approved") {
     const standing = approvedStanding(draft, block.graph, current, new Date());
     const on = standing.status !== "needs" && standing.status !== "needsChange";
+    const needs = on ? [] : (draft.needs ?? []);
+    const more = needs.length - NEEDS_SHOWN;
     body = (
       <WorkflowCard
         {...tried}
         board={on ? "on" : "whole"}
-        working={false}
         sceneTestId="workflow-build-graph"
-        onOpen={open}
         aria-label={t("wfCard.tileAria", { kind: t("wfCard.workflow"), name: draft.name })}
         data-testid="workflow-approved-card"
         data-state={standing.status}
-        head={<OutcomeHead title={draft.name} steps={steps} status={standing.status} />}
-        row={
-          <ApprovedActions
-            runs={standing.runs}
-            needs={on ? [] : (draft.needs ?? [])}
-            assumptions={draft.assumptions.length}
-            onOpen={open}
-            onDetails={showDetails}
-          />
+        press={open ? { label: t("workCard.openAria", { name: draft.name }), onPress: open, testId: "workflow-open" } : null}
+        head={{
+          state: "over",
+          title: draft.name,
+          line: `· ${stepsLabel(steps)}`,
+          notice: <WorkflowStatusNotice status={standing.status} testId="workflow-outcome-status" />,
+        }}
+        actions={
+          <>
+            <WorkflowDetailsButton alone={!open} onDetails={showDetails} />
+            {open ? <CommandCardCue look="plain">{t("common:actions.open")}</CommandCardCue> : null}
+          </>
+        }
+        foot={
+          <>
+            <span className="min-w-44 flex-1">
+              {needs.length
+                ? needs.slice(0, NEEDS_SHOWN).map((need) => (
+                    <span key={need} className="block text-foreground [overflow-wrap:anywhere]" data-testid="workflow-need">
+                      {need}
+                    </span>
+                  ))
+                : (standing.runs ?? caption)}
+              {more > 0 ? <span className="block">{t("workCard.moreNeeds", { count: more })}</span> : null}
+            </span>
+            <WorkflowAssumptions count={draft.assumptions.length} onDetails={showDetails} />
+          </>
         }
       />
     );
   } else if (draft && (phase === "declined" || phase === "unfinished")) {
+    name = "unsaved";
     body = (
-      <WorkflowCard
-        {...tried}
-        board={null}
-        working={false}
-        sceneTestId="workflow-build-graph"
+      <CommandCardEnded
         aria-label={t("wfCard.tileAria", { kind: t("wfCard.workflow"), name: draft.name })}
         data-testid="workflow-unsaved-card"
         data-phase={phase}
-        head={
-          <UnsavedHead
-            title={draft.name}
-            reason={phase}
-            existing={draft.existing === true}
-            onDetails={phase === "unfinished" ? showDetails : undefined}
-          />
+        icon={WorkflowIcon}
+        title={draft.name}
+        line={`${t(`workCard.${phase}`)} ${nothingChanged(draft.existing === true)}`}
+        lineTestId="workflow-outcome-status"
+        // One that was never asked about can still be looked into.
+        action={
+          phase === "unfinished" ? (
+            <CommandCardIconButton icon={PanelRight} label={t("wfCard.details")} title={t("wfCard.details")} onClick={showDetails} />
+          ) : null
         }
-        row={null}
       />
     );
   } else if (draft && phase === "tile") {
     body = (
-      <WorkflowCard
+      <DraftCard
         {...tried}
-        board="on"
-        working={false}
-        troubled={troubledSteps(draft)}
-        sceneTestId="workflow-draft-graph"
+        draft={draft}
+        state={tileState}
+        changes={changes}
         onOpen={open}
-        aria-label={t("wfCard.tileAria", { kind: t("wfCard.workflow"), name: draft.name })}
-        data-testid="workflow-draft-tile"
-        data-state={tileState}
-        head={<WorkflowDraftHead draft={draft} state={tileState} changes={changes} />}
-        row={
-          <WorkflowDraftActions
-            draft={draft}
-            state={tileState}
-            changes={changes}
-            onOpen={open}
-            onDiscard={discard}
-            onDetails={showDetails}
-          />
-        }
+        onDiscard={discard}
+        onDetails={showDetails}
       />
     );
   } else if (phase === "building" || phase === "waiting" || phase === "approving") {
     const waiting = phase === "waiting";
     const approving = phase === "approving";
+    const paused = waiting || approving;
+    const step = stepInTest(tried);
+    const live = step ? t("workCard.testing", { step }) : (block.log[block.log.length - 1]?.text ?? stageLabel(block.stage));
+    // What waits for an answer is answered below, not stopped here.
+    const stop = approving ? null : (builds?.onStop ?? null);
     body = (
       <WorkflowCard
         {...tried}
         board={approving ? "whole" : "building"}
         adding={block.stage === "building"}
-        working
         sceneTestId="workflow-build-graph"
-        aria-label={t(waiting || approving ? "wfCard.ariaWaiting" : updating ? "wfCard.ariaUpdating" : "wfCard.ariaBuilding", { title })}
-        aria-busy={!waiting && !approving}
+        aria-label={t(paused ? "wfCard.ariaWaiting" : updating ? "wfCard.ariaUpdating" : "wfCard.ariaBuilding", { title })}
+        aria-busy={!paused}
         data-testid="workflow-build-card"
         data-stage={block.stage}
-        data-waiting={waiting || approving || undefined}
-        head={
-          <BuildHead
-            block={block}
-            step={stepInTest(tried)}
-            title={title}
-            updating={updating}
-            waiting={waiting}
-            approving={approving}
-            // What waits for an answer is answered below, not stopped here.
-            onStop={approving ? null : (builds?.onStop ?? null)}
-          />
+        data-waiting={paused || undefined}
+        head={{
+          state: paused ? "wait" : "work",
+          title,
+          time: paused ? null : <CommandCardClock startedAt={block.log[0]?.ts ?? null} />,
+          line: paused ? undefined : live,
+          lineTestId: "workflow-build-line",
+          notice: paused ? (
+            <CommandCardNotice icon={Hand} tone="warning" data-testid="workflow-build-line" className="min-w-0 shrink">
+              {approving ? t(block.existing ? "workCard.approvingChange" : "workCard.approving") : cardStatusLabel("waiting")}
+            </CommandCardNotice>
+          ) : updating ? (
+            <WorkflowStatusNotice status="updating" testId="workflow-build-status" />
+          ) : null,
+        }}
+        actions={
+          <>
+            <WorkflowDetailsButton alone={!stop} onDetails={showDetails} />
+            {stop ? <CommandCardStop look="plain" label={t("wfCard.stopBuilding")} onStop={stop} /> : null}
+          </>
         }
-        row={<BuildWork block={block} waiting={waiting} approving={approving} onDetails={showDetails} />}
+        foot={
+          approving ? (
+            <span className="flex-1">{t(block.existing ? "workCard.noteApproveChange" : "workCard.noteApprove")}</span>
+          ) : (
+            <BuildStages block={block} />
+          )
+        }
       />
     );
   } else if (phase === "stopped" || phase === "failed") {
@@ -513,13 +513,19 @@ export function WorkflowBuildCard({
       <WorkflowCard
         {...tried}
         board="whole"
-        working={false}
+        off
         sceneTestId="workflow-build-graph"
         aria-label={t("wfCard.endedAria", { title, phase: cardStatusLabel(phase) })}
         data-testid="workflow-build-ended"
         data-phase={phase}
-        head={<OutcomeHead title={title} steps={steps} status={phase} />}
-        row={<EndedActions existing={block.existing === true} onDetails={showDetails} />}
+        head={{
+          state: "over",
+          title,
+          line: `· ${caption}`,
+          notice: <WorkflowStatusNotice status={phase} testId="workflow-outcome-status" />,
+        }}
+        actions={<WorkflowDetailsButton alone onDetails={showDetails} />}
+        foot={<span className="flex-1">{nothingChanged(block.existing === true)}</span>}
       />
     );
   } else {

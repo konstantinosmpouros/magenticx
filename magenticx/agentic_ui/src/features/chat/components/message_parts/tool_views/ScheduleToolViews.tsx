@@ -1,6 +1,6 @@
 /**
  * What the steps about the user's schedules open to: what a create or a change
- * asked for (one that went through is a card of the conversation), which were
+ * that failed had asked for (any other is a card of the conversation), which were
  * deleted and which were left alone, and the ones a list found.
  */
 import { useTranslation } from "react-i18next";
@@ -19,7 +19,7 @@ import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 
 const LIST = "scrollbar-muted max-h-60 space-y-1 overflow-y-auto border-l border-border pl-3 text-[13px] leading-5";
 
-/** A create or a change that waits, was refused or failed: what it would set. */
+/** A create or a change that failed: what it would have set. */
 export function ScheduleAskedView({ tool, args }: { tool: TimelineToolExecution; args: ToolArgs }) {
   const { t } = useTranslation("chat");
   const times = askedTimes(args);

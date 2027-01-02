@@ -71,6 +71,8 @@ def m(agents_service):
         names=module("harness.tools.workflow_builder.names"),
         rules=module("harness.tools.workflow_builder.rules"),
         session=module("harness.tools.workflow_builder.session"),
+        board=module("harness.tools.workflow_builder.board"),
+        events=module("harness.agui.events"),
         options=module("harness.tools.workflow_builder.options"),
         tool=module("harness.tools.workflow_builder.tool"),
         examples=module("harness.tools.workflow_builder.examples"),
@@ -347,6 +349,27 @@ async def test_a_patch_creates_the_agent_draft_once_and_lays_it_out(m, fake_stor
     assert cards[-1]["stage"] == "building" and cards[-1]["workflowId"] == result["workflowId"]
     assert {n["id"] for n in cards[1]["graph"]["nodes"]} == {"manual", "set", "end"}
     assert "config" not in json.dumps(cards)  # the card never carries a step's config
+
+
+@pytest.mark.parametrize(("kind", "config", "uses"), [
+    ("trigger.schedule", {"schedule_kind": "cron", "schedule_spec": {"cron_expr": " 0 9 * * * "}}, {"cron": "0 9 * * *"}),
+    ("trigger.schedule", {"schedule_kind": "interval", "schedule_spec": {"interval_seconds": 3600}}, {"everySeconds": 3600}),
+    ("trigger.schedule", {"schedule_spec": "0 9 * * *"}, {}),
+    ("fetch", {"url": "https://ann:secret@www.ferries.example/api/key-123?token=abc"}, {"host": "www.ferries.example"}),
+    ("fetch", {"url": "https://{{inputs.site}}/prices"}, {}),
+    ("fetch", {"url": "http://[broken"}, {}),
+    ("tool", {"tool": {"name": "gmail__send_email"}, "args": {"to": "ann@example.com", "body": "secret"}}, {"tool": "gmail__send_email"}),
+    ("tool", {"tool": {"name": "x" * 129}}, {}),
+    ("llm", {"model": "openai:gpt-x", "prompt": "secret"}, {"model": "openai:gpt-x"}),
+    ("notify", {"message": "secret"}, {}),
+    ("llm", None, {}),
+])
+def test_the_card_says_what_a_step_works_with_and_nothing_else_of_it(m, kind, config, uses):
+    """The graph is saved with the answer and shared with it: no argument, recipient, prompt or rest of an address."""
+    graph = m.board.graph_of({"nodes": [{"id": "a", "kind": kind, "label": "A", "config": config}]})
+    assert graph["nodes"] == [{"id": "a", "kind": kind, "label": "A", **({"uses": uses} if uses else {})}]
+    sent = m.events.BuildGraph.model_validate(graph).model_dump(by_alias=True, exclude_none=True)
+    assert sent["nodes"] == graph["nodes"]
 
 
 async def test_a_bad_operation_changes_nothing(m, fake_store):

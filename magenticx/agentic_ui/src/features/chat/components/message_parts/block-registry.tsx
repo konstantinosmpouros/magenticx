@@ -183,7 +183,7 @@ export const BLOCK_REGISTRY: Record<
   agent_message: (block, ctx) => <AgentMessageRow block={block as AgentMessageBlock} ownerTaskId={ctx.ownerTaskId} />,
   agent_talk: (block, ctx) => <AgentTalkRow tool={(block as AgentTalkBlock).tool} ownerTaskId={ctx.ownerTaskId} />,
   started_conversation: (block) => <StartedConversationRow tool={(block as StartedConversationBlock).tool} />,
-  schedule: (block) => <ScheduleCard tool={(block as ScheduleBlock).tool} />,
+  schedule: (block, ctx) => <ScheduleCard tool={(block as ScheduleBlock).tool} ended={ctx.runStatus !== "live"} />,
   // The message that made a finished task go on: from the agent that started it.
   task_input: (block, ctx) => (
     <AgentMessageRow
