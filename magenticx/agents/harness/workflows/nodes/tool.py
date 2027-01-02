@@ -10,9 +10,9 @@ access bundle fetched from the bridge for this workflow run (``POST
 
 Only tools the owner can use without a conversation are reachable:
 
-* MCP — the tools of the servers in the owner's own registry, by their
-  model-facing name. There is no MCP catalogue to check a spec against, so the
-  name is resolved when the step runs, and a missing one fails the step
+* MCP — the tools of the servers in the owner's own registry, by their full
+  name (``gmail__send_message``, ``utils.mcp_tool_names``). There is no MCP
+  catalogue to check a spec against, so the name is resolved when the step runs, and a missing one fails the step
   (``tool_unavailable``). **Choosing the tool is the permission to run it**: the
   step never asks, not even for one that always asks in a chat (sending a mail).
   A tool the user switched off, or a connector on Read only, is not in the bundle;
@@ -51,6 +51,7 @@ from harness.workflows.output_shape import JsonSchema
 from utils.mcp_access import fetch_background_mcp_access
 from utils.mcp_approvals import NOBODY_TO_ASK
 from utils.mcp_sessions import open_mcp_sessions
+from utils.mcp_tool_names import full_name, tools_named
 
 #: Native tools a workflow may call (see the module docstring for why so few).
 WORKFLOW_NATIVE_TOOLS = frozenset({"search_past_conversations"})
@@ -191,11 +192,17 @@ class ToolNode(WorkflowNode):
         async with open_mcp_sessions(bundle, owner=ctx.run.owner_user_id) as mcp_tools:
             if not mcp_tools.available:
                 raise NodeExecutionError("No MCP server is available.", code="tool_unavailable")
-            entry = mcp_tools.by_name(name)
-            if entry is None:
+            # A step saved before full names were kept may hold what its tool was called in a run then.
+            found = tools_named(mcp_tools.tools, name)
+            if len(found) > 1:
+                found = [tool for tool in found if tool.name == name != full_name(tool)] or found
+            if not found:
                 raise NodeExecutionError(f"MCP tool '{name}' is not available to this run.", code="tool_unavailable")
+            if len(found) > 1:
+                raise NodeExecutionError(f"More than one connector has a tool '{name}'. Choose the step's tool again.",
+                                         code="tool_ambiguous")
             try:
-                return await entry.tool.ainvoke(args)
+                return await found[0].ainvoke(args)
             except ToolException as exc:
                 if NOBODY_TO_ASK not in str(exc):
                     raise

@@ -41,11 +41,16 @@ export function asToolRef(value: unknown): WorkflowToolRef | null {
   return { source: value.source === "mcp" ? "mcp" : "native", name };
 }
 
-/** The listed tool a config names (same source and name), or null. */
+/** The listed tool a config names, by its name or, in a step saved before full names, by its short one; else null. */
 export function findTool(tools: readonly WorkflowToolInfo[], ref: WorkflowToolRef | null): WorkflowToolInfo | null {
   if (!ref) return null;
-  return tools.find((tool) => tool.source === ref.source && tool.name === ref.name) ?? null;
+  const same = tools.filter((tool) => tool.source === ref.source);
+  return same.find((tool) => tool.name === ref.name) ?? same.find((tool) => tool.shortName === ref.name) ?? null;
 }
+
+/** A tool as the editor names it, without its connector: `gmail__send_message` → `send_message`. */
+export const toolLabel = (tool: WorkflowToolRef & { shortName?: string | null }): string =>
+  tool.shortName ?? (tool.source === "mcp" ? tool.name.replace(/^.+?__(?=.)/, "") : tool.name);
 
 /**
  * A server's heading: its id (a catalogue id such as `github`, or a remote
@@ -82,7 +87,7 @@ export const serverStatusText = (status: string | null): string | null =>
 function toolMatches(tool: WorkflowToolInfo, query: string): boolean {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return true;
-  const haystack = `${tool.name} ${toolGroupLabel(tool)} ${tool.description}`.toLowerCase();
+  const haystack = `${tool.name} ${toolLabel(tool)} ${toolGroupLabel(tool)} ${tool.description}`.toLowerCase();
   return words.every((word) => haystack.includes(word));
 }
 
@@ -261,5 +266,8 @@ export function toolArgProblems(tool: WorkflowToolInfo, args: unknown, where = "
   return problems;
 }
 
-/** A tool step's card subtitle: the picked tool's name. */
-export const toolNodeSubtitle = (config: Record<string, unknown>): string | null => asToolRef(config.tool)?.name ?? null;
+/** A tool step's card subtitle: the picked tool, without its connector. */
+export const toolNodeSubtitle = (config: Record<string, unknown>): string | null => {
+  const ref = asToolRef(config.tool);
+  return ref ? toolLabel(ref) : null;
+};

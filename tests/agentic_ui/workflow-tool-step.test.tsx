@@ -17,10 +17,12 @@ import { resetWorkflowTools } from "@/features/workflows/hooks/useWorkflowTools"
 import { fieldDomId } from "@/features/workflows/lib/builder/ids";
 import {
   argFromText,
+  findTool,
   groupTools,
   pruneArgs,
   toolArgProblems,
   toolArgs,
+  toolLabel,
   toolNodeSubtitle,
 } from "@/features/workflows/lib/builder/toolArgs";
 import { checkSpec, kindFields } from "@/features/workflows/lib/builder/validate";
@@ -154,6 +156,34 @@ describe("tool list → arguments (pure)", () => {
     expect(argFromText("string", "3")).toBe("3");
     expect(toolNodeSubtitle({ tool: { source: "mcp", name: "tavily-search" } })).toBe("tavily-search");
     expect(toolNodeSubtitle({})).toBeNull();
+  });
+
+  it("finds a tool by its full name or, in an older step, its short one, and names it without its connector", () => {
+    const { tools } = WorkflowToolCatalogSchema.parse({
+      tools: [
+        { source: "mcp", name: "gmail__send_message", shortName: "send_message", server: "gmail" },
+        { source: "mcp", name: "r-mail__send_message", server: "r-mail" },
+        { source: "native", name: "send_message" },
+      ],
+    });
+    const found = (source: "mcp" | "native", name: string) => findTool(tools, { source, name })?.name ?? null;
+    expect(found("mcp", "gmail__send_message")).toBe("gmail__send_message");
+    expect(found("mcp", "send_message")).toBe("gmail__send_message");
+    expect(found("native", "send_message")).toBe("send_message");
+    expect(found("mcp", "gone")).toBeNull();
+    expect(tools.map(toolLabel)).toEqual(["send_message", "send_message", "send_message"]);
+    expect(groupTools(tools, "send_message")).toHaveLength(3);
+    expect(toolNodeSubtitle({ tool: { source: "mcp", name: "gmail__send_message" } })).toBe("send_message");
+    expect(toolNodeSubtitle({ tool: { source: "mcp", name: "send_message" } })).toBe("send_message");
+  });
+
+  it("keeps an older step's short name, and its arguments are checked", async () => {
+    const listed = { ...TOOLS.tools[1], name: "tavily__tavily-search", shortName: "tavily-search" };
+    api.getWorkflowTools.mockResolvedValue({ ...TOOLS, tools: [listed] });
+    renderForm({ tool: { source: "mcp", name: "tavily-search" } });
+    expect(await screen.findByText("Query")).toBeInTheDocument();
+    expect(screen.getByText("tavily-search")).toBeInTheDocument();
+    expect(screen.queryByText(/isn't available any more/)).toBeNull();
   });
 
   it("checks required arguments and number arguments", () => {

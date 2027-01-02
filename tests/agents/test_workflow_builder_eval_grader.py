@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import copy
 import importlib
+import json
 
 import pytest
 from evals.workflow_builder.cases import (
@@ -55,11 +56,11 @@ GOOD_DRAFT = {
         {"id": "daily", "kind": "trigger.schedule", "label": "Every day 9:00", "position": {"x": 0, "y": 0},
          "config": {"schedule_kind": "cron", "schedule_spec": {"cron_expr": "0 9 * * *"}, "timezone": "Europe/Athens"}},
         {"id": "prs", "kind": "tool", "label": "List pull requests", "position": {"x": 400, "y": 0},
-         "config": {"tool": {"source": "mcp", "name": "github_list_pull_requests"}, "args": {"repo": "acme/web"}}},
+         "config": {"tool": {"source": "mcp", "name": "github__list_pull_requests"}, "args": {"repo": "acme/web"}}},
         {"id": "summarize", "kind": "llm", "label": "Summarise", "position": {"x": 800, "y": 0},
          "config": {"prompt": "Summarise:\n{{nodes.prs.output}}"}},
         {"id": "post", "kind": "tool", "label": "Post to #eng", "position": {"x": 1200, "y": 0},
-         "config": {"tool": {"source": "mcp", "name": "slack_post_message"},
+         "config": {"tool": {"source": "mcp", "name": "slack__post_message"},
                     "args": {"channel": "#eng", "text": "{{nodes.summarize.output}}"}}},
         {"id": "done", "kind": "end", "label": "Done", "position": {"x": 1600, "y": 0},
          "config": {"outputs": {"summary": "{{nodes.summarize.output}}"}}},
@@ -139,11 +140,22 @@ def test_every_case_loads_and_is_well_formed(svc, cases):
 
 def test_the_owner_fixture_is_sound():
     owner = load_owner()
-    names = [tool.name for tool in owner.mcp_tools]
+    names = [tool.full_name for tool in owner.mcp_tools]
     assert len(names) == len(set(names)) and len({a.id for a in owner.agents}) == len(owner.agents)
     for tool in owner.mcp_tools:
         assert set(tool.input_schema.get("required") or []) <= set(tool.input_schema.get("properties") or {}), tool.name
-    assert owner.tool_required_args()[("mcp", "slack_post_message")] == ["channel", "text"]
+    assert owner.tool_required_args()[("mcp", "slack__post_message")] == ["channel", "text"]
+
+
+def test_the_fixture_s_tools_are_like_real_ones():
+    """Gmail's two are too long to be listed whole, and a name two connectors have gets its connector:
+    an eval with short, tidy tools missed both faults of the live run."""
+    owner = load_owner()
+    gmail = [tool for tool in owner.mcp_tools if tool.server == "gmail"]
+    assert {tool.full_name for tool in gmail} == {"gmail__send_message", "gmail__search_threads"}
+    assert all(len(json.dumps(tool.input_schema)) > 4096 for tool in gmail)
+    names = [tool.name for tool in owner.mcp_tools]
+    assert names.count("create_issue") == 2 and not any("__" in name for name in names)
 
 
 def test_a_case_is_strict_about_its_own_shape():
@@ -298,11 +310,11 @@ def test_a_case_says_which_tools_it_must_call_and_to_whom(referee, cases):
 
     def problems(to):
         nodes = [{"id": "a", "kind": "tool", "config": {"tool": {"source": "mcp", "name": name}, "args": args}}
-                 for name, args in (("gmail_search", {"query": "x"}), ("gmail_send_email", {"to": to}))]
+                 for name, args in (("gmail__search_threads", {"query": "x"}), ("gmail__send_message", {"to": to}))]
         return [line for line in shape_problems({"nodes": nodes, "edges": []}, case, referee) if "step with" in line]
 
     assert problems("me@acme.io") == [] and problems(["me@acme.io"]) == []
-    assert problems("{{nodes.read.output.result.from}}") == ["no gmail_send_email step with {'to': 'me@acme.io'}"]
+    assert problems("{{nodes.read.output.result.from}}") == ["no gmail__send_message step with {'to': 'me@acme.io'}"]
 
 
 def test_small_helpers():
@@ -322,7 +334,7 @@ def test_the_judge_prompt_carries_the_request_answers_and_draft_without_position
     prompt = judge_prompt(case, transcript)
     assert "copy the new Linear bugs" in prompt and "(empty: the request is in the chat" in prompt
     assert "Q: Which Linear team?\nA: Team BUG." in prompt and "A: (skipped)" in prompt
-    assert "github_list_pull_requests" in prompt and '"position"' not in prompt
+    assert "github__list_pull_requests" in prompt and '"position"' not in prompt
     none = judge_prompt(case, Transcript(case_id=case.id, category=case.category, status="failed"))
     assert "(no draft was built)" in none and "(the assistant asked nothing)" in none
 

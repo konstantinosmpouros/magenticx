@@ -25,6 +25,7 @@ catalogue: nothing is ever opened or called).
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any, Literal
 
@@ -165,6 +166,11 @@ class McpToolFixture(_Strict):
     always_asks: bool = False
     input_schema: dict[str, Any] = Field(default_factory=lambda: {"type": "object", "properties": {}})
 
+    @property
+    def full_name(self) -> str:
+        """What a workflow keeps: the connector, two underscores and the server's own name."""
+        return f"{re.sub(r'[^A-Za-z0-9_]', '_', self.server)}__{self.name}"
+
 
 class OwnerFixture(_Strict):
     """Who the eval builds as: their agents, extra models and MCP tools."""
@@ -176,7 +182,7 @@ class OwnerFixture(_Strict):
     def tool_required_args(self) -> dict[tuple[str, str], list[str]]:
         """``(source, name)`` → the tool's required arguments, for the completeness check."""
         return {
-            ("mcp", tool.name): [str(arg) for arg in tool.input_schema.get("required") or []]
+            ("mcp", tool.full_name): [str(arg) for arg in tool.input_schema.get("required") or []]
             for tool in self.mcp_tools
         }
 

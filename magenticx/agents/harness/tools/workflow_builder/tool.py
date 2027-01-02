@@ -186,6 +186,9 @@ async def _ref_error(builds: WorkflowBuilds, draft: dict[str, Any], touched: Col
     for node in _steps(draft, touched, "tool"):
         ref = (node.get("config") or {}).get("tool")
         if isinstance(ref, dict) and (ref.get("source"), ref.get("name")) not in tools:
+            if len(several := builds.options.mcp_names(str(ref.get("name") or ""))) > 1:
+                return (f"Step '{node['id']}': more than one of the user's connectors has a tool '{ref['name']}'. "
+                        f"Use one of these names: {', '.join(several)}.")
             return (f"Step '{node['id']}': that tool is not one the user can use in a workflow. Use a name (and source) "
                     f"from {OPTIONS_TOOL_NAME}.")
     for node in _steps(draft, touched, "trigger.workflow"):
@@ -490,8 +493,7 @@ def build_workflow_tools(builds: WorkflowBuilds) -> list[StructuredTool]:
                     draft, touched, log = apply_ops(builds.draft_of(row), parsed, available=_available_kinds())
                 except PatchRefused as exc:
                     return _dump({"ok": False, "error": f"Operation {exc.index + 1}: {exc.message}", "changed": False})
-                if _steps(draft, touched, "tool"):
-                    settle(draft, touched, builds.options.tools())
+                settle(draft, builds.options)
                 blanked = blank_literal_secrets(draft)
                 problem = await _ref_error(builds, draft, touched)
                 if problem is not None:
@@ -564,16 +566,24 @@ def build_workflow_tools(builds: WorkflowBuilds) -> list[StructuredTool]:
 
     async def _not_finished(exc: approval.NotReady | EditedMeanwhile, *, asked: bool) -> str:
         """Nothing was saved: say why, and end a build that keeps being refused."""
-        builds.build.refused_finishes += 1
+        build = builds.build
+        build.refused_finishes += 1
         issues = exc.issues if isinstance(exc, approval.NotReady) else []
+        again, build.refusal = build.refusal == (refusal := _dump([str(exc), issues])), refusal
         if asked:
             await builds.unsaved("not_asked", "It could not be saved.")
-        if builds.build.refused_finishes > MAX_REFUSED_FINISHES:
+        if build.refused_finishes > MAX_REFUSED_FINISHES:
             await builds.close("finished_with_issues")
             return _dump({"finished": False, "error": f"{exc} That was the last try in this answer: nothing was saved. Tell the user "
                           "what is in the way; they can ask you to go on.", "issues": issues})
         if not asked:
             builds.emit_build("checking", f"Checking: {len(issues)} issue(s) to fix." if issues else "Checking the workflow.")
+        if again and issues:
+            # It knows, so what it says next is the end: sending it back once more would make it say so twice.
+            build.told = True
+            return _dump({"finished": False, "error": f"{exc} This is the same answer as the last time: what you changed did not "
+                          "help. Try again only with something different. If there is nothing, stop: write to the user once, in two "
+                          "sentences, the reason and the one best other way.", "issues": issues})
         return _dump({"finished": False, "error": str(exc), **({"issues": issues} if issues else {})})
 
     def tool(fn: Callable[..., Awaitable[str]], name: str, description: str, schema: type[BaseModel]) -> StructuredTool:

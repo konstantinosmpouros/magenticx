@@ -448,7 +448,10 @@ export type WorkflowToolRef = { source: WorkflowToolSource; name: string };
 /** One tool a tool step may call (`GET /v1/workflows/tools`). `inputSchema` is the tool's own JSON Schema, read defensively. */
 export type WorkflowToolInfo = {
   source: WorkflowToolSource;
+  /** What a step keeps: for an MCP tool its full name, `<connector>__<tool>`. */
   name: string;
+  /** What a chat calls it, which older steps kept; null when that is `name`. */
+  shortName: string | null;
   /** The MCP server it comes from; null for a native tool. */
   server: string | null;
   description: string;

@@ -12300,6 +12300,17 @@
             "type": "string",
             "title": "Name"
           },
+          "shortName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shortname"
+          },
           "server": {
             "anyOf": [
               {

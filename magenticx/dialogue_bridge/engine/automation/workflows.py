@@ -390,6 +390,13 @@ async def get_test_snapshot(user_id: str, workflow_id: str, snapshot_id: str) ->
     return _validated(_SNAPSHOT, body, "workflow_test_snapshot_get", detail)
 
 
+async def get_run_spec(user_id: str, workflow_id: str, version_no: int | None, snapshot_id: str | None) -> dict[str, Any]:
+    """The workflow a run runs: its pinned version, or a test run's snapshot, which has no version."""
+    if snapshot_id is not None:
+        return (await get_test_snapshot(user_id, workflow_id, snapshot_id)).spec
+    return (await get_workflow_version(user_id, workflow_id, version_no)).spec
+
+
 def _pin_url(user_id: str, workflow_id: str, node_id: str | None = None) -> str:
     url = f"{_owner_url(user_id, workflow_id)}/pins"
     return url if node_id is None else f"{url}/{quote(node_id, safe='')}"

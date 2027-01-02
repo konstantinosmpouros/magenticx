@@ -9,28 +9,28 @@ agents:
     description: The agent of the conversation, for anything.
     kind: platform
     current: true
-    connectors: [srv-gcal, srv-github, srv-gmail, srv-linear, srv-notion, srv-slack]
+    connectors: [google-calendar, github, gmail, linear, notion, slack]
   - id: agent-research
     name: Researcher
     description: Searches the web and summarises what it finds, with sources.
     kind: custom
-    connectors: [srv-github, srv-notion]
+    connectors: [github, notion]
   - id: agent-support
     name: Support triage
     description: Reads a customer ticket, finds the answer in the help centre and drafts a reply.
     kind: custom
-    connectors: [srv-gmail, srv-slack]
+    connectors: [gmail, slack]
   - id: agent-writer
     name: Writer
     description: Writes blog posts, newsletters and announcements in the company's voice.
     kind: custom
-    connectors: [srv-github, srv-notion]
+    connectors: [github, notion]
 
 models: []
 
 mcp_tools:
-  - name: slack_post_message
-    server: srv-slack
+  - name: post_message
+    server: slack
     description: Post a message to a Slack channel.
     input_schema:
       type: object
@@ -38,8 +38,8 @@ mcp_tools:
         channel: {type: string, description: "Channel name (e.g. #eng) or id."}
         text: {type: string, description: Message text (Slack markdown).}
       required: [channel, text]
-  - name: slack_search_messages
-    server: srv-slack
+  - name: search_messages
+    server: slack
     description: Search Slack messages, optionally in one channel and after a date.
     input_schema:
       type: object
@@ -48,12 +48,12 @@ mcp_tools:
         channel: {type: string}
         after: {type: string, description: ISO date.}
       required: [query]
-  - name: slack_list_channels
-    server: srv-slack
+  - name: list_channels
+    server: slack
     description: List the Slack channels the user can post to.
     input_schema: {type: object, properties: {}}
-  - name: github_list_pull_requests
-    server: srv-github
+  - name: list_pull_requests
+    server: github
     description: List pull requests of a repository.
     input_schema:
       type: object
@@ -61,8 +61,8 @@ mcp_tools:
         repo: {type: string, description: owner/name}
         state: {type: string, enum: [open, closed, all]}
       required: [repo]
-  - name: github_get_issue
-    server: srv-github
+  - name: get_issue
+    server: github
     description: Read one issue of a repository (title, body, labels, state).
     input_schema:
       type: object
@@ -70,8 +70,8 @@ mcp_tools:
         repo: {type: string}
         number: {type: integer}
       required: [repo, number]
-  - name: github_create_issue
-    server: srv-github
+  - name: create_issue
+    server: github
     description: Create an issue in a repository.
     input_schema:
       type: object
@@ -81,8 +81,8 @@ mcp_tools:
         body: {type: string}
         labels: {type: array, items: {type: string}}
       required: [repo, title]
-  - name: github_list_releases
-    server: srv-github
+  - name: list_releases
+    server: github
     description: List the releases of a repository, newest first.
     input_schema:
       type: object
@@ -90,8 +90,8 @@ mcp_tools:
         repo: {type: string}
         limit: {type: integer}
       required: [repo]
-  - name: linear_list_issues
-    server: srv-linear
+  - name: list_issues
+    server: linear
     description: List Linear issues of a team, filtered by state and creation date.
     input_schema:
       type: object
@@ -100,8 +100,8 @@ mcp_tools:
         state: {type: string, description: "e.g. Backlog, Todo, In Progress."}
         created_after: {type: string, description: ISO date-time.}
       required: [team]
-  - name: linear_create_issue
-    server: srv-linear
+  - name: create_issue
+    server: linear
     description: Create a Linear issue in a team.
     input_schema:
       type: object
@@ -110,28 +110,92 @@ mcp_tools:
         title: {type: string}
         description: {type: string}
       required: [team, title]
-  - name: gmail_send_email
-    server: srv-gmail
-    description: Send an email from the user's Gmail account.
+  # Gmail's two as its server has them: the same arguments and types, and long texts, so that
+  # the schemas are over the size a listing shows whole. The words are ours.
+  - name: send_message
+    server: gmail
+    description: Sends a new email at once from the user's Gmail account, or an existing draft with draftId.
     always_asks: true
     input_schema:
       type: object
+      $defs:
+        Attachment:
+          type: object
+          description: One file that goes with the email.
+          properties:
+            content: {type: string, format: byte, description: "Required. The bytes of the file in base64, without line breaks and without a data URL in front of them."}
+            filename: {type: string, description: "Optional. The name that the people who get the email see, such as report.pdf. Without one the file may come with no name, and some mail programs then do not open it."}
+            id: {type: string, readOnly: true, description: "Output only. The id of an attachment that is stored apart from the message."}
+            inline: {type: boolean, description: "Optional. True for a picture that is shown inside an HTML email and not in the list of its files. Put an img element in htmlBody whose src is cid:att followed by the position of the picture in attachments, counted from zero over all of them. False when it is left out. A file name cannot be used for it, and a picture from the web is never fetched."}
+            mimeType: {type: string, description: "Optional. The IANA media type of the file, such as application/pdf or image/png. Without it the file is sent as plain bytes of an unknown kind."}
+          required: [content]
       properties:
-        to: {type: string}
-        subject: {type: string}
-        body: {type: string}
-      required: [to, subject, body]
-  - name: gmail_search
-    server: srv-gmail
-    description: Search the user's Gmail with Gmail search syntax; returns sender, subject and snippet.
+        attachments:
+          type: array
+          items: {$ref: "#/$defs/Attachment"}
+          description: "Optional. The files that go with the email, at most 25 MB together. Put a larger file in Drive first and write its link in the text of the email."
+        bcc: {type: array, items: {type: string}, description: "Optional. Who gets a hidden copy. Each entry is one plain address such as name@example.com, without a name or angle brackets around it."}
+        body: {type: string, description: "Optional. The text of the email as plain text. Markdown is not turned into formatting: headings, bold, lists and tables written in it arrive as the signs themselves. Use htmlBody for formatted text. When both are there, this one is what programs show that cannot show HTML."}
+        cc: {type: array, items: {type: string}, description: "Optional. Who gets a copy that everybody sees. Each entry is one plain address such as name@example.com, without a name or angle brackets around it."}
+        draftId: {type: string, description: "Optional. The id of a draft that is there already. With it the draft is sent as it is, and every other argument of this call is ignored: the recipients, the subject, both texts, the files and the message or thread to answer."}
+        htmlBody: {type: string, description: "Optional. The text of the email as HTML, for formatted text with elements such as p, b, ul, li and h1. Give this one or body, not both, unless a plain version is wanted beside it. Only pictures that are in attachments and marked as inline can be shown: every other img element is taken out before the email is sent."}
+        includeSignature: {type: boolean, description: "Optional. Whether the signature the user has set in Gmail is added under the text. It is ignored when draftId is given. False when it is left out."}
+        replyThreadId: {type: string, description: "Optional. The id of the thread that this email belongs to, so that it shows under the others of that conversation. It works also for an app that may only send and not read."}
+        replyToMessageId: {type: string, description: "Optional. The id of the message that this email answers, so that it shows under it. Finding a message by its id needs the permission to read mail: an app that may only send uses replyThreadId."}
+        subject: {type: string, description: "Optional. The subject line of the email, as plain text on one line. Without one the email arrives with an empty subject, which many people and many spam filters take for junk, so give one unless this answers a thread that has its own."}
+        to: {type: array, items: {type: string}, description: "Optional. Who the email goes to. Without draftId there must be at least one address in to, cc or bcc. Each entry is one plain address such as name@example.com, without a name or angle brackets around it."}
+  - name: search_threads
+    server: gmail
+    description: Finds email threads with Gmail's search words and returns their subject, sender, date and a short piece of text.
     input_schema:
       type: object
       properties:
-        query: {type: string}
-        max_results: {type: integer}
-      required: [query]
-  - name: notion_create_page
-    server: srv-notion
+        includeTrash: {type: boolean, description: "Optional. Whether threads in the trash are found too. False when it is left out."}
+        pageSize: {type: integer, format: int32, description: "Optional. How many threads come back at most: 20 when it is left out, and never more than 50."}
+        pageToken: {type: string, description: "Optional. The token of the next page, from the answer before. Leave it empty for the first page. Needed only when more threads match than one page holds."}
+        query:
+          type: string
+          description: >-
+            Optional. What to look for, in Gmail's own search words and not as a sentence. Without it every thread comes
+            back, except those in spam and trash. People: from:ADDRESS for mail of somebody, to:ADDRESS for mail sent to
+            somebody, cc:ADDRESS and bcc:ADDRESS for copies, deliveredto:ADDRESS for the address it arrived at, and
+            list:ADDRESS for a mailing list. Time: after:YYYY/MM/DD and newer:YYYY/MM/DD for mail from a day on, that day
+            included; before:YYYY/MM/DD and older:YYYY/MM/DD for mail before a day, that day not included, so one single
+            day is written with the day itself and the day after it; newer_than and older_than take a length of time, with d
+            for days, m for months and y for years, such as newer_than:7d for the last week. Content: subject:WORD looks only
+            at the subject line, has:attachment finds mail with files, has:drive and has:document find links to such files,
+            filename:NAME finds a file by its name or its ending, and words in double quotes must be there exactly like that
+            and in that order. A plus sign before a word matches only that form of it, and AROUND with a number finds two
+            words that are near each other. Places: label:NAME for a label by the name the user sees, with a dash instead of
+            a space, category:NAME for one of the tabs (primary, social, promotions, updates, forums), and in:inbox, in:sent,
+            in:trash, in:snoozed or in:anywhere for a part of the mailbox. Sent and archived mail is found too unless a minus
+            sign takes it out, as in -in:sent, and drafts are never found. State: is:unread, is:read, is:starred,
+            is:important and is:muted. Size: larger:10M and smaller:10M, or size with a number of bytes. Together: words next
+            to each other must all match, OR in capital letters or a pair of braces means one of them is enough, a minus sign
+            leaves out what matches, and round brackets keep words together, as in subject:(dinner film). Examples:
+            from:ann@example.com newer_than:7d finds what Ann wrote this week; is:unread in:inbox finds what is not read
+            yet; subject:invoice has:attachment after:2026/01/01 finds the invoices of a year; {from:ann@example.com
+            from:bob@example.com} finds mail of either. A number with a dash in it, such as the one of an order, goes in double
+            quotes, or the dash takes out what follows it. Use few and plain words: a long query with many exact words often
+            finds nothing, and the same words with OR between them find more. Do not copy a whole subject line from what
+            the user wrote: take the one or two words in it that are rare. Words match whole words and their common forms, not
+            a piece of a word: finding invoice does not find inv. Capital letters make no difference, except in OR, AND and
+            AROUND, which are plain words when they are written small. An accent in a word may matter, so try both forms of
+            a name that has one. When nothing is found, take away one condition at a time, first the dates and then the
+            place, and say in the answer which search found something. Dates are read as midnight in the zone of Pacific
+            time unless they are given as seconds since 1970, as in after:1767225600, which is the way to ask for an exact
+            hour in the zone of the user. A search may be slow for a very large mailbox, so add a time to it when you can.
+            Chats are not part of the mailbox: this finds only email.
+        view:
+          type: string
+          enum: [THREAD_VIEW_UNSPECIFIED, THREAD_VIEW_METADATA_ONLY, THREAD_VIEW_MINIMAL, THREAD_VIEW_IDS_ONLY, THREAD_VIEW_SUMMARY]
+          description: >-
+            Optional. How much of each thread comes back. THREAD_VIEW_MINIMAL, when it is left out, has the subject, the
+            people, the date, the labels, a link and a short piece of text. THREAD_VIEW_METADATA_ONLY leaves out the subject
+            and the text. THREAD_VIEW_IDS_ONLY has only the ids, for counting or for a later change of many.
+            THREAD_VIEW_SUMMARY has the newest message of each thread and how many there are.
+  - name: create_page
+    server: notion
     description: Create a Notion page under a parent page.
     input_schema:
       type: object
@@ -140,8 +204,8 @@ mcp_tools:
         title: {type: string}
         content: {type: string, description: Markdown body.}
       required: [parent_id, title]
-  - name: gcal_list_events
-    server: srv-gcal
+  - name: list_events
+    server: google-calendar
     description: List events of a Google Calendar between two times.
     input_schema:
       type: object

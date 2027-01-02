@@ -81,9 +81,10 @@ async def _tool_problems(
 ) -> tuple[list[dict[str, Any]], list[str]]:
     """The connectors of the spec's tool steps: ``(issues, needs)``.
 
-    A step's tool is named ``<connector>__<tool>``. One the user has and cannot
-    use yet, or could still add, is theirs to put right; a name that belongs to
-    no connector is a mistake of the agent's.
+    A step's tool is named ``<connector>__<tool>``; one saved before that may have the
+    tool's own name, which a run takes too when it means one tool. A connector the user
+    has and cannot use yet, or could still add, is theirs to put right; a name that
+    belongs to none is a mistake of the agent's.
     """
     calls = [
         (index, node_id, config["tool"]["name"]) for index, node_id, _, config in _steps(spec, "tool")
@@ -99,19 +100,43 @@ async def _tool_problems(
         mcp_registry.tool_prefix(entry.id): f"Connect {entry.display_name}."
         for entry in entries.values() if connector_profiles.is_available(entry)
     }
+    having: dict[str, list[str]] = {}
     for row in await mcp_registry.user_rows(db, user_id):
         server = server_view(row, entries.get(row.catalogue_id or ""), metas, window=False)
         sentence = _CONNECTOR_NEEDS.get(connector_state(server))
-        needs[mcp_registry.tool_prefix(row.server_id)] = sentence and sentence.format(name=server.name)
+        prefix = mcp_registry.tool_prefix(row.server_id)
+        needs[prefix] = sentence and sentence.format(name=server.name)
+        for tool in mcp_registry.approved_tools(row):
+            having.setdefault(str(tool.get("name")), []).append(prefix)
     issues, found = [], []
     for index, node_id, name in calls:
-        prefix, separator, _ = name.partition("__")
-        if not separator or prefix not in needs:
+        prefixes = _connectors_of(name, needs, having)
+        if len(prefixes) != 1:
             issues.append({"nodeId": node_id or None, "path": f"nodes[{index}].config.tool.name",
-                           "message": "No connector of the user's has this tool.", "severity": "error"})
-        elif sentence := needs[prefix]:
+                           "message": _wrong_name(name, prefixes, having), "severity": "error"})
+        elif sentence := needs[prefixes[0]]:
             found.append(sentence)
     return issues, found
+
+
+def _connectors_of(name: str, needs: dict[str, str | None], having: dict[str, list[str]]) -> list[str]:
+    """The prefixes of the connectors a step's tool name can mean: one is the answer."""
+    full = [prefix for prefix in needs if name.startswith(f"{prefix}__")]
+    if full:
+        return [max(full, key=len)]
+    short = having.get(name, [])
+    # A run opens only the connectors that work, so the others do not make a short name unclear.
+    return [prefix for prefix in short if needs[prefix] is None] or short
+
+
+def _wrong_name(name: str, prefixes: list[str], having: dict[str, list[str]]) -> str:
+    """Why a tool's name is not one, with what a right one looks like."""
+    if prefixes:
+        return (f"More than one of the user's connectors has a tool '{name}'. Use the full name: "
+                f"{', '.join(f'{prefix}__{name}' for prefix in prefixes)}.")
+    example = next((f"{owners[0]}__{tool}" for tool, owners in having.items()), "gmail__send_message")
+    return (f"'{name}' is not a tool of one of the user's connectors. A full name is the connector, two underscores and "
+            f"the tool, such as {example}.")
 
 
 async def _header_needs(

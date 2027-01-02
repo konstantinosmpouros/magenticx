@@ -12,6 +12,7 @@ import {
   groupTools,
   serverStatusText,
   toolGroupLabel,
+  toolLabel,
 } from "@/features/workflows/lib/builder/toolArgs";
 import { useTranslation } from "react-i18next";
 
@@ -81,7 +82,7 @@ export function ToolField({
       <div>
         <div id={id} className={cn(INPUT, "flex min-w-0 items-center gap-2 bg-muted/30")} aria-describedby={describedBy}>
           <span className={cn("min-w-0 flex-1 truncate", !current && "text-muted-foreground")}>
-            {current?.name ?? t("toolField.none")}
+            {current ? toolLabel(current) : t("toolField.none")}
           </span>
         </div>
         <div className="mt-1.5 flex items-center justify-between gap-2">
@@ -131,7 +132,7 @@ export function ToolField({
             className={cn(INPUT, "flex min-w-0 items-center gap-2 text-left")}
           >
             <span className={cn("min-w-0 flex-1 truncate", !current && "text-muted-foreground/80")}>
-              {current?.name ?? t("toolField.choose")}
+              {current ? toolLabel(picked ?? current) : t("toolField.choose")}
             </span>
             {picked ? (
               <span className="max-w-[40%] flex-shrink-0 truncate text-[11px] text-muted-foreground">
@@ -227,7 +228,7 @@ export function ToolField({
                           </span>
                         )}
                         <span className="flex min-w-0 flex-1 flex-col">
-                          <span className="truncate text-[13px] font-medium text-foreground">{tool.name}</span>
+                          <span className="truncate text-[13px] font-medium text-foreground">{toolLabel(tool)}</span>
                           {blurb ? <span className="truncate text-xs text-muted-foreground">{blurb}</span> : null}
                         </span>
                         {tool.category && tool.category !== "read" ? (

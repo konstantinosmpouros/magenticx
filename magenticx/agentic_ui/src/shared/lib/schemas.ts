@@ -2306,6 +2306,7 @@ const WORKFLOW_TOOL_CATEGORIES = ["read", "change", "destructive"] as const;
 const toWorkflowTool = (raw: Record<string, unknown>) => ({
   source: wfOneOf(WORKFLOW_TOOL_SOURCES, raw.source, "mcp"),
   name: wfString(raw.name),
+  shortName: wfNullableString(raw.shortName),
   server: wfNullableString(raw.server),
   description: wfString(raw.description),
   inputSchema: wfRecord(raw.inputSchema),

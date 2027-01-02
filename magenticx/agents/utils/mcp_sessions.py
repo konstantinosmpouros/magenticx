@@ -24,7 +24,8 @@ process-wide: one user's tools are never visible to another's run.
 **Naming** (contract §2). Catalogue tools keep their served names; a user's
 remote server's tools are ``<prefix>__<tool>`` (cut to 64 characters with a
 hash suffix). A catalogue name that collides with a framework tool or with
-another server's tool is prefixed too.
+another server's tool is prefixed too. A workflow keeps the prefixed name in
+every case (``META_FULL_NAME``, ``utils.mcp_tool_names``).
 
 **Rug pull.** A bundle entry with a ``tools_hash`` is the list the user
 approved; a live list with another hash drops that server's tools for the run
@@ -100,6 +101,8 @@ logger = get_logger(__name__)
 RESERVED_TOOL_NAMES = frozenset(name.lower() for name in (*BUILTIN_BY_NAME, "task"))
 #: Keys of ``tool.metadata`` this module sets.
 META_KEY = "mcp_key"
+#: ``<prefix>__<tool>`` also where the model sees the served name: what a workflow keeps (``utils.mcp_tool_names``).
+META_FULL_NAME = "mcp_full_name"
 META_SERVER = "mcp_server_id"
 META_KIND = "mcp_server_kind"
 #: Whether the tool's server searches / fetches the web (its results are cited).
@@ -166,9 +169,6 @@ class McpRunTools:
     def available(self) -> bool:
         """Whether at least one server's session is up."""
         return any(outcome == "ok" for outcome in self.outcomes.values())
-
-    def by_name(self, name: str) -> McpBoundTool | None:
-        return next((entry for entry in self.entries if entry.name == name), None)
 
 
 # ---------------------------------------------------------------------------
@@ -527,6 +527,7 @@ def _bind(candidate: _Candidate, name: str, *, can_ask: bool = False, reads: fro
             candidate.session, server_id=server.id, kind=server.kind, reads=reads, tool=candidate.served.name)
     metadata: dict[str, Any] = {
         META_KEY: f"{server.id}/{candidate.served.name}",
+        META_FULL_NAME: prefixed_name(server.prefix, candidate.served.name),
         META_SERVER: server.id,
         META_KIND: server.kind,
         META_WEB_SEARCH: server.web_search,
@@ -868,6 +869,7 @@ async def _close_all(holders: Sequence[_Held]) -> None:
 
 
 __all__ = [
+    "META_FULL_NAME",
     "META_KEY",
     "META_KIND",
     "META_RULE",

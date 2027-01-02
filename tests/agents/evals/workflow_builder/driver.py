@@ -57,7 +57,7 @@ from harness.tools.workflow_builder.options import OwnerCatalog
 from harness.tools.workflow_builder.session import WorkflowBuilds
 from harness.workflows.store import WorkflowStore
 from utils.agents import AGENT_REGISTRY
-from utils.mcp_sessions import META_RULE, META_SERVER, RULE_GUARDED
+from utils.mcp_sessions import META_FULL_NAME, META_KEY, META_RULE, META_SERVER, RULE_GUARDED
 
 logger = get_logger(__name__)
 
@@ -90,11 +90,18 @@ _SKILL_ROOT = "/platform_skills/workflows/"
 class EvalBridge:
     """The bridge's part of a build, as far as an eval needs it."""
 
-    async def post(self, action: str, _body: Mapping[str, Any], **_options: Any) -> dict[str, Any]:
-        """Every workflow passes its check and is taken as live; every test is declined, also
-        one that would not have asked: the agent reads the same either way."""
+    def __init__(self, owner: OwnerFixture) -> None:
+        self.tools = {tool.full_name for tool in owner.mcp_tools}
+
+    async def post(self, action: str, body: Mapping[str, Any], **_options: Any) -> dict[str, Any]:
+        """A workflow passes its check when its tools have their full names, and is taken as live;
+        every test is declined, also one that would not have asked: the agent reads the same either way."""
         if action == "workflow-check":
-            return {"issues": [], "needs": []}
+            return {"needs": [], "issues": [
+                {"nodeId": node["id"], "path": f"nodes[{index}].config.tool.name", "severity": "error",
+                 "message": f"'{name}' is not a tool of one of the user's connectors."}
+                for index, node in enumerate(body["spec"]["nodes"]) if node["kind"] == "tool" and node["config"]["tool"]["source"] == "mcp"
+                and (name := node["config"]["tool"]["name"]) not in self.tools]}
         if action == "workflow-publish":
             return {"live": True, "liveVersionNo": 1, "nextRuns": [], "needs": []}
         raise ConversationCallError(_DECLINED, status=409)
@@ -133,10 +140,14 @@ class EvalEnv:
         })
 
     def mcp_tools(self) -> list[FakeMcpTool]:
-        """The fixture's MCP tools as live-looking tool objects."""
+        """The fixture's MCP tools as a run has them: with the server's own name, and the
+        connector's before it only when two connectors have that name."""
+        served = Counter(tool.name for tool in self.owner.mcp_tools)
         return [
-            FakeMcpTool(name=tool.name, description=tool.description, args_schema=dict(tool.input_schema),
-                        metadata={META_SERVER: tool.server, **({META_RULE: RULE_GUARDED} if tool.always_asks else {})})
+            FakeMcpTool(name=tool.name if served[tool.name] == 1 else tool.full_name, description=tool.description,
+                        args_schema=dict(tool.input_schema),
+                        metadata={META_KEY: f"{tool.server}/{tool.name}", META_FULL_NAME: tool.full_name,
+                                  META_SERVER: tool.server, **({META_RULE: RULE_GUARDED} if tool.always_asks else {})})
             for tool in self.owner.mcp_tools
         ]
 
@@ -223,7 +234,7 @@ async def _build_once(case: EvalCase, env: EvalEnv, transcript: Transcript, run_
     agent.checkpointer = MemorySaver()
     agent.attach_tools(env.mcp_tools())
     builds = agent.workflow_builds
-    builds.store, builds.options.owned, builds.options.caller = env.store, env.owned, EvalBridge()
+    builds.store, builds.options.owned, builds.options.caller = env.store, env.owned, EvalBridge(env.owner)
     agent.agent = agent.register_agent()
     graph = agent.compiled
 

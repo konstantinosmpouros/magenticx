@@ -450,10 +450,12 @@ async def test_the_options_are_the_owners_and_every_tool_of_their_connectors(m, 
     assert found["server"] == "gh" and len(found["description"]) <= m.tool.MAX_LISTED_DESCRIPTION
 
 
-def _mail(name="create_draft", *, long=False):
-    """A mail tool as Gmail serves it; ``long``: with a schema too big to list whole."""
+def _mail(name="create_draft", *, long=False, server="gmail"):
+    """A mail tool as a run has Gmail's: called as its server calls it, without the connector.
+    ``long``: with a schema too big to list whole."""
     about = {"description": "x" * 900} if long else {}
-    tool = _mcp(name, "gmail")
+    tool = _mcp(name, server)
+    tool.metadata |= {"mcp_key": f"{server}/{name}", "mcp_full_name": f"{server}__{name}"}
     tool.args_schema = {"type": "object", "required": ["to"], "properties": {
         "to": {"type": "array", "items": {"type": "string"}, **about}, "subject": {"type": "string", **about},
         "body": {"type": "string", **about}, "cc": {"type": "array", **about}, "htmlBody": {"type": "string", **about}}}
@@ -469,7 +471,8 @@ async def test_the_tools_come_with_their_arguments_and_one_whole_step(m, fake_st
     assert list(tool["inputSchema"]["properties"]) == ["to", "subject", "body", "cc", "htmlBody"] and tool["inputSchema"]["required"] == ["to"]
     assert len(json.dumps(tool["inputSchema"])) < 4_200
     step = listed["exampleStep"]
-    assert step["config"] == {"tool": {"source": "mcp", "name": "create_draft"},
+    assert tool["name"] == "gmail__create_draft"
+    assert step["config"] == {"tool": {"source": "mcp", "name": "gmail__create_draft"},
                               "args": {"to": ["<to>"], "body": "{{nodes.write.output.text}}", "subject": "<subject>", "cc": ["<cc>"]}}
     assert "`args`, beside `tool`" in step.pop("note")
     ops = [{"op": "add_node", "id": "go", "kind": "trigger.manual"}, {"op": "add_node", "id": "write", "kind": "set", "after": "go", "config": {"values": {"text": "Hi"}}}, step]
@@ -482,18 +485,45 @@ async def test_the_tools_come_with_their_arguments_and_one_whole_step(m, fake_st
     {"tool": {"name": "create_draft", "server": "gmail"}, "input": {"to": ["a@b.co"]}},
     {"server": "gmail", "tool": "create_draft", "arguments": {"to": ["a@b.co"]}},
     {"tool": "gmail/create_draft", "parameters": {"to": ["a@b.co"]}},
+    {"tool": {"source": "mcp", "name": "gmail__create_draft"}, "args": {"to": ["a@b.co"]}},
 ])
 async def test_a_tool_step_is_taken_as_models_write_it(m, fake_store, config):
     builds, _, tools = await _begun(m, fake_store, live_tools=[_mail()])
     done = await _call(tools, "draft_patch", ops=[
         {"op": "add_node", "id": "go", "kind": "trigger.manual"}, {"op": "add_node", "id": "send", "kind": "tool", "after": "go", "config": config}])
     assert done["ok"] and done["issues"] == []
-    settled = {"tool": {"source": "mcp", "name": "create_draft"}, "args": {"to": ["a@b.co"]}}
+    settled = {"tool": {"source": "mcp", "name": "gmail__create_draft"}, "args": {"to": ["a@b.co"]}}
     assert builds.draft_of(await builds.current())["nodes"][1]["config"] == settled
     # A patch of the step: what is written now replaces what was there.
     patch = {"op": "update_node", "id": "send", "config_patch": {"tool": {"name": "create_draft", "arguments": {"to": ["new@b.co"]}}}}
     assert (await _call(tools, "draft_patch", ops=[patch]))["issues"] == []
     assert builds.draft_of(await builds.current())["nodes"][1]["config"]["args"] == {"to": ["new@b.co"]}
+
+
+async def test_a_short_name_two_connectors_have_is_asked_about(m, fake_store):
+    tools_of = [_mail("reply"), _mail("reply", server="outlook")]
+    builds, _, tools = await _begun(m, fake_store, live_tools=tools_of)
+
+    async def write(tool, op="add_node", **more):
+        start = [{"op": "add_node", "id": "go", "kind": "trigger.manual"}] if op == "add_node" else []
+        return await _call(tools, "draft_patch", ops=[*start, {
+            "op": op, "id": "r", **({"kind": "tool", "after": "go", "config": {"tool": tool, **more}} if start else {"config_patch": {"tool": tool}})}])
+
+    refused = await write({"source": "mcp", "name": "reply"})
+    assert refused["ok"] is False and "gmail__reply, outlook__reply" in refused["error"]
+    assert (await write("reply", server="outlook"))["ok"]
+    assert builds.draft_of(await builds.current())["nodes"][1]["config"]["tool"] == {"source": "mcp", "name": "outlook__reply"}
+
+
+async def test_an_old_step_gets_its_full_name_with_the_next_change(m, fake_store, bridge):
+    builds, _, tools = await _begun(m, fake_store, live_tools=[_mail()])
+    await _call(tools, "draft_patch", ops=GOOD_OPS)
+    (row,) = fake_store.rows.values()
+    row["draft"]["nodes"].insert(1, {"id": "old", "kind": "tool", "label": "Old", "config": {
+        "tool": {"source": "mcp", "name": "create_draft"}, "args": {"to": ["a@b.co"]}}, "position": {"x": 0, "y": 0}})
+    await _call(tools, "draft_patch", ops=[{"op": "update_node", "id": "set", "label": "Keep x"}])
+    [old] = [n for n in builds.draft_of(await builds.current())["nodes"] if n["id"] == "old"]
+    assert old["config"]["tool"]["name"] == "gmail__create_draft"
 
 
 async def test_a_wrong_field_is_told_which_exist_and_where_it_belongs(m, fake_store):
@@ -806,6 +836,18 @@ async def test_an_answer_that_got_lost_is_read_from_the_store(m, fake_store, bri
 
     bridge.publish = lost
     assert (await _approved(m, builds, tools))["live"] is True
+
+
+async def test_a_refusal_that_comes_again_ends_in_one_answer(m, fake_store, bridge):
+    """The agent explained why it could not go on, was sent back by the app and explained it again."""
+    builds, _, tools = await _begun(m, fake_store)
+    await _call(tools, "draft_patch", ops=GOOD_OPS)
+    bridge.check = {"issues": [{"nodeId": "set", "message": "No.", "severity": "error"}], "needs": []}
+    first = await _call(tools, "workflow_finish", name="Morning check", summary="S.")
+    assert first["issues"] and "same answer" not in first["error"]
+    again = await _call(tools, "workflow_finish", name="Morning check", summary="S.")
+    assert "same answer" in again["error"] and "once, in two sentences" in again["error"]
+    assert await builds.end() is None  # not sent back
 
 
 async def test_finish_is_refused_while_errors_remain_then_the_build_ends(m, fake_store):

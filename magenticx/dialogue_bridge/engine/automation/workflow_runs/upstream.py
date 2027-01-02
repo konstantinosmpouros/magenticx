@@ -25,8 +25,7 @@ from engine.agents import model_availability
 from engine.automation import workflow_header_secrets
 from engine.automation.workflow_agents import resolve_agent_steps
 from engine.automation.workflows import (
-    get_test_snapshot,
-    get_workflow_version,
+    get_run_spec,
     workflows_base_url,
 )
 from utils.sse import parse_sse_bytes
@@ -73,10 +72,7 @@ async def leg_inputs(
     (plan 50 §9) are opened the same way, for this leg only
     (:func:`workflow_header_secrets.leg_header`).
     """
-    if snapshot_id is not None:
-        spec = (await get_test_snapshot(user_id, workflow_id, snapshot_id)).spec
-    else:
-        spec = (await get_workflow_version(user_id, workflow_id, version_no)).spec
+    spec = await get_run_spec(user_id, workflow_id, version_no, snapshot_id)
     async with SessionLocal() as db:
         agents = await resolve_agent_steps(db, user_id, spec)
     specs = list(dict.fromkeys([*model_availability.workflow_specs(spec), *agents.specs]))

@@ -30,12 +30,12 @@ from harness.workflows.compiler import compile_workflow
 from harness.workflows.strict import validate_strict
 from schema.mcp_access import McpServerAccess
 from utils.mcp_approvals import NOBODY_TO_ASK
-from utils.mcp_sessions import META_KEY, META_RULE, resolve_servers
+from utils.mcp_sessions import META_FULL_NAME, META_KEY, META_RULE, resolve_servers
 from schema.mcp_access import McpAccessBundle
 
 
-def _tool(name: str, rule: str | None = None, *, read_only: bool = False) -> SimpleNamespace:
-    metadata = {META_KEY: f"gmail/{name}", "readOnlyHint": read_only, "destructiveHint": False}
+def _tool(name: str, rule: str | None = None, *, read_only: bool = False, server: str = "gmail") -> SimpleNamespace:
+    metadata = {META_KEY: f"{server}/{name}", "readOnlyHint": read_only, "destructiveHint": False}
     return SimpleNamespace(name=name, metadata={**metadata, **({META_RULE: rule} if rule else {})})
 
 
@@ -93,32 +93,39 @@ class _Session:
     """One server as the engine opens it: its tools by name, and what a call of each does."""
 
     def __init__(self, tools: dict) -> None:
-        self.tools, self.calls, self.available = tools, [], True
+        self.served, self.calls, self.available = tools, [], True
         self.outcomes = {"gmail": "ok"}
 
     @property
-    def entries(self) -> list:
-        return [self.by_name(name) for name in self.tools]
+    def tools(self) -> list:
+        return [self._tool(name) for name in self.served]
 
-    def by_name(self, name: str) -> SimpleNamespace | None:
-        if name not in self.tools:
-            return None
+    @property
+    def entries(self) -> list:
+        return [SimpleNamespace(tool=tool, server_id="gmail", definition=SimpleNamespace(description="", inputSchema={})) for tool in self.tools]
+
+    def _tool(self, name: str) -> SimpleNamespace:
+        """``other/reply`` is another connector's; without one it is Gmail's, called as its server calls it."""
+        server, _, served = name.rpartition("/")
 
         async def ainvoke(args):
             self.calls.append((name, args))
-            if isinstance(self.tools[name], Exception):
-                raise self.tools[name]
-            return self.tools[name]
+            if isinstance(self.served[name], Exception):
+                raise self.served[name]
+            return self.served[name]
 
-        tool = _tool(name, "guarded")
+        tool = _tool(served, "guarded", server=server or "gmail")
+        tool.metadata[META_FULL_NAME] = f"{server or 'gmail'}__{served}"
+        if any(other != name and other.rpartition("/")[2] == served for other in self.served):
+            tool.name = tool.metadata[META_FULL_NAME]
         tool.ainvoke = ainvoke
-        return SimpleNamespace(tool=tool, server_id="gmail", definition=SimpleNamespace(description="", inputSchema={}))
+        return tool
 
 
 @pytest.fixture
 def scheduled_run(monkeypatch):
     """Run a live workflow on its schedule, with nobody there: start, one Gmail step, end."""
-    async def run(session: _Session, tool: str = "send_message") -> dict:
+    async def run(session: _Session, tool: str = "gmail__send_message") -> dict:
         @contextlib.asynccontextmanager
         async def opened(_bundle, *, owner=None):
             yield session
@@ -157,6 +164,18 @@ async def test_a_tool_step_sends_by_itself_on_a_schedule(scheduled_run):
     assert session.calls == [("send_message", {"to": ["me@acme.io"], "body": "Hi"})]
 
 
+@pytest.mark.parametrize(("name", "served", "called"), [
+    ("send_message", ["send_message"], "send_message"),  # saved before full names were kept
+    ("gmail__reply", ["reply", "outlook/reply"], "reply"),  # a second connector came later: still the same tool
+    ("reply", ["reply", "outlook/reply"], None),
+])
+async def test_a_step_runs_the_one_tool_its_name_means(scheduled_run, name, served, called):
+    session = _Session(dict.fromkeys(served, "sent"))
+    last = await scheduled_run(session, name)
+    assert [name for name, _ in session.calls] == ([called] if called else [])
+    assert called or "More than one connector has a tool 'reply'" in last["message"]
+
+
 async def test_what_the_user_switched_off_still_does_not_run(scheduled_run):
     """A tool off in Plugins, or any but the reads of a Read only connector, is not in what the run opens."""
     session = _Session({"search_threads": "[]"})
@@ -177,4 +196,5 @@ async def test_the_tools_that_always_ask_in_a_chat_are_listed_for_a_tool_step(mo
     monkeypatch.setattr(catalog, "open_mcp_sessions", opened)
     bundle = McpAccessBundle(servers=[McpServerAccess(id="gmail", kind="catalogue", url="https://gmailmcp.googleapis.com/mcp/v1")])
     listed = await catalog.owner_tool_catalog("u1", bundle)
-    assert {"send_message", "search_threads"} <= {tool["name"] for tool in listed["tools"]}
+    assert {("gmail__send_message", "send_message"), ("gmail__search_threads", "search_threads")} <= {
+        (tool["name"], tool.get("shortName")) for tool in listed["tools"]}

@@ -170,6 +170,8 @@ class Build:
     answered: str | None = None
     calls: int = 0
     refused_finishes: int = 0
+    #: What the last refused ``workflow_finish`` was answered, to see one that did not get further.
+    refusal: str = ""
     #: Steps tested, and the runs that did it (``{"run", "thread"}``), newest first:
     #: what an earlier step brought back is what a later one's test reads.
     tests: int = 0

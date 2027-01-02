@@ -184,11 +184,33 @@ async def test_mcp_off_opens_nothing(m, monkeypatch):
     assert tools == {} and outcomes == {}
 
 
+def _named(run_tools, name):
+    return next(tool for tool in run_tools.tools if tool.name == name)
+
+
+async def test_a_workflow_keeps_one_name_whatever_else_is_connected(m, serve):
+    """A catalogue connector's tool is called as its server calls it until a second one has that
+    name too. A stored step must mean the same tool on both days."""
+    names = importlib.import_module("utils.mcp_tool_names")
+    serve(**{"gmail": hostile.build_server("gmail", [hostile.tool("send_message"), hostile.tool("reply")]),
+             "slack": hostile.build_server("slack", [hostile.tool("send_message")])})
+    for bundle, called in ((_bundle(m, _catalogue("gmail")), "send_message"),
+                           (_bundle(m, _catalogue("gmail"), _catalogue("slack")), "gmail__send_message")):
+        async with m.sessions.open_mcp_sessions(bundle) as run_tools:
+            [tool] = names.tools_named(run_tools.tools, "gmail__send_message")
+            assert (tool.name, names.full_name(tool)) == (called, "gmail__send_message")
+            assert names.tools_named(run_tools.tools, "gmail/send_message") == [tool]
+            assert names.tools_named(run_tools.tools, "send_message", "gmail") == [tool]
+            assert [names.full_name(t) for t in names.tools_named(run_tools.tools, "reply")] == ["gmail__reply"]
+            assert names.tools_named(run_tools.tools, "nothing") == []
+    assert [names.full_name(t) for t in names.tools_named(run_tools.tools, "send_message")] == ["gmail__send_message", "slack__send_message"]
+
+
 async def test_a_call_reaches_its_own_server_by_the_served_name(m, serve):
     serve(**{"r-mine": hostile.build_server("mine", [hostile.tool("lookup")]), "github": _github_server()})
     async with m.sessions.open_mcp_sessions(_bundle(m, _remote("r-mine", "mine"), _catalogue("github"))) as run_tools:
-        mine = await run_tools.by_name("mine__lookup").tool.ainvoke({"q": "x"})
-        search = await run_tools.by_name("search_issues").tool.ainvoke({"q": "y"})
+        mine = await _named(run_tools, "mine__lookup").ainvoke({"q": "x"})
+        search = await _named(run_tools, "search_issues").ainvoke({"q": "y"})
     assert mine == 'mine:lookup:{"q": "x"}'
     assert search == 'github:search_issues:{"q": "y"}'
 
@@ -212,7 +234,7 @@ async def test_a_resource_s_text_reaches_the_model_and_the_result_checkpoints(m,
     )
     serve(github=hostile.build_server("github", [hostile.tool("get_file_contents")], extra=[readme]))
     async with m.sessions.open_mcp_sessions(_bundle(m, _catalogue("github"))) as run_tools:
-        message = await run_tools.by_name("get_file_contents").tool.ainvoke(
+        message = await _named(run_tools, "get_file_contents").ainvoke(
             {"type": "tool_call", "id": "call-1", "name": "get_file_contents", "args": {"path": "README.md"}}
         )
 
@@ -234,7 +256,7 @@ async def test_a_tool_s_images_reach_the_model_and_the_card(m, serve):
     chart = types.ImageContent(type="image", data=png, mimeType="image/png")
     serve(charts=hostile.build_server("charts", [hostile.tool("render")], extra=[chart, shot]))
     async with m.sessions.open_mcp_sessions(_bundle(m, _catalogue("charts"))) as run_tools:
-        message = await run_tools.by_name("render").tool.ainvoke(
+        message = await _named(run_tools, "render").ainvoke(
             {"type": "tool_call", "id": "call-2", "name": "render", "args": {}}
         )
 
@@ -250,7 +272,7 @@ async def test_an_image_the_model_cannot_read_is_named_not_sent(m, serve):
     broken = types.ImageContent(type="image", data="aGk=", mimeType="image/png")
     serve(charts=hostile.build_server("charts", [hostile.tool("render")], extra=[broken]))
     async with m.sessions.open_mcp_sessions(_bundle(m, _catalogue("charts"))) as run_tools:
-        message = await run_tools.by_name("render").tool.ainvoke(
+        message = await _named(run_tools, "render").ainvoke(
             {"type": "tool_call", "id": "call-3", "name": "render", "args": {}}
         )
     assert [block["type"] for block in message.content] == ["text"]
@@ -695,14 +717,15 @@ async def test_the_workflow_tool_node_uses_the_run_s_bundle(agents_service, monk
     called: list = []
 
     class _Tool:
+        name = "tavily-search"
+
         async def ainvoke(self, args):
             called.append(args)
             return "ok"
 
     @asynccontextmanager
     async def fake_open(bundle, *, owner=None):
-        entry = SimpleNamespace(name="tavily-search", tool=_Tool())
-        yield SimpleNamespace(available=True, by_name=lambda name: entry if name == "tavily-search" else None)
+        yield SimpleNamespace(available=True, tools=[_Tool()])
 
     monkeypatch.setattr(node_mod, "fetch_background_mcp_access", fake_fetch)
     monkeypatch.setattr(node_mod, "open_mcp_sessions", fake_open)

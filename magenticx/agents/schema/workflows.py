@@ -201,6 +201,8 @@ class WorkflowTool(BaseModel):
 
     source: Literal["native", "mcp"]
     name: str
+    #: What a chat calls it, when that is shorter: a step saved before full names were kept may hold it.
+    shortName: str | None = None
     server: str | None = None
     description: str = ""
     inputSchema: dict[str, Any]

@@ -162,6 +162,27 @@ async def test_what_the_agent_got_wrong_is_an_issue_on_its_step(call, monkeypatc
     ]
 
 
+async def test_a_tool_is_known_by_its_full_name_and_by_a_short_one_that_means_one_tool(call, session_factory, seeded_user):
+    """A catalogue connector's tool is called ``search`` in a run: a step saved with that name runs."""
+    def having(*names: str) -> dict[str, Any]:
+        return {"enabled": True, "health": "ok", "tools_snapshot": {"tools": [{"name": name} for name in names]}}
+
+    await _connector(session_factory, seeded_user.id, "notion", "Notion", **having("search", "move"))
+    await _connector(session_factory, seeded_user.id, "linear", "Linear", **having("search"))
+    await _connector(session_factory, seeded_user.id, "gone", "Gone", **{**having("move"), "enabled": False})
+
+    async def said(name: str) -> list[str]:
+        out = await call("workflow-check", spec=_spec(_tool(name)))
+        assert out["needs"] == []
+        return [issue["message"] for issue in out["issues"]]
+
+    assert await said("notion__search") == [] and await said("move") == []
+    assert await said("search") == ["More than one of the user's connectors has a tool 'search'. Use the full name: "
+                                    "linear__search, notion__search."]
+    [unknown] = await said("serch")
+    assert "'serch' is not a tool" in unknown and "two underscores and the tool, such as " in unknown and "__" in unknown
+
+
 async def test_an_approval_saves_it_and_makes_it_live(call, stored, agents_service, session_factory):
     base = stored(_spec())
     out = await call("workflow-publish", draft_rev=4)

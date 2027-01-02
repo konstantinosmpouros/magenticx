@@ -10,10 +10,12 @@ believes that there are none.
 from __future__ import annotations
 
 import json
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from harness.tools.builtins import ToolCategory
+from harness.tools.workflow_builder.options import StepOptions
+from harness.workflows.nodes.tool import WORKFLOW_NATIVE_TOOLS
 
 #: A listed tool's schema, as the model reads it.
 MAX_LISTED_SCHEMA_BYTES = 4096
@@ -27,13 +29,13 @@ _TEXTS = ("body", "text", "content", "message", "description", "query")
 _EXAMPLE_ARGUMENTS = 4
 
 
-def settle(draft: dict[str, Any], touched: Collection[str], listed: Sequence[Mapping[str, Any]]) -> None:
-    """Put the parts of each ``tool`` step a patch wrote where the step has them: ``tool`` with
-    ``source`` and ``name``, and ``args`` beside it. What does not fit stays, for the check to name."""
-    sources = {str(entry["name"]): str(entry["source"]) for entry in reversed(listed)}
+def settle(draft: dict[str, Any], options: StepOptions) -> None:
+    """Put the parts of each ``tool`` step where the step has them: ``tool`` with ``source`` and
+    the tool's full ``name``, and ``args`` beside it. Also of the steps that were there before:
+    one may still hold a short name. What does not fit stays, for the check to name."""
     for node in draft.get("nodes") or []:
         config = node.get("config") if isinstance(node, dict) else None
-        if not isinstance(config, dict) or node.get("kind") != "tool" or node.get("id") not in touched:
+        if not isinstance(config, dict) or node.get("kind") != "tool":
             continue
         ref = config.get("tool")
         ref = {"name": ref} if isinstance(ref, str) else dict(ref) if isinstance(ref, dict) else None
@@ -45,13 +47,12 @@ def settle(draft: dict[str, Any], touched: Collection[str], listed: Sequence[Map
                 if isinstance(place.get(name), dict):
                     # A stored step has only ``args``, so this one was written now: it is the newer.
                     config["args"] = place.pop(name) or config.get("args") or {}
-        for place in (config, ref):
-            place.pop("server", None)
+        server = [str(place.pop("server", None) or "") for place in (ref, config)]
         name = str(ref.get("name") or "")
-        if name not in sources and name.rpartition("/")[2] in sources:
-            ref["name"] = name = name.rpartition("/")[2]
-        if not ref.get("source") and name in sources:
-            ref["source"] = sources[name]
+        if name in WORKFLOW_NATIVE_TOOLS:
+            ref.setdefault("source", "native")
+        elif len(full := options.mcp_names(name, server[0] or server[1])) == 1:
+            ref.update(name=full[0], source="mcp")
         node["config"] = {**config, "tool": ref}
 
 

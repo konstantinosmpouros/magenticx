@@ -186,6 +186,7 @@ describe("workflow builder API", () => {
         {
           source: "native",
           name: "search_past_conversations",
+          shortName: null,
           server: null,
           description: "Search.",
           inputSchema: { type: "object" },

@@ -203,7 +203,7 @@ def used_by(step: WorkflowNode, builds: WorkflowBuilds) -> dict[str, Any]:
         host = urlsplit(str(step.node.config.get("url") or "")).netloc.rpartition("@")[2]
         return {"tool": "fetch", "server": host if host and "{{" not in host else None}
     name = step.config.tool.name
-    return {"tool": name, "server": next((e.get("server") for e in builds.options.tools() if e["name"] == name), None)}
+    return {"tool": name, "server": next((e.get("server") for e in builds.options.tools() if name in (e["name"], e.get("shortName"))), None)}
 
 
 def goes_to(args: Any) -> dict[str, Any]:

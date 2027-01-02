@@ -20,9 +20,9 @@ never written anywhere: not to the task row, not to a log. ``mcp_access`` is
 ``null`` when MCP is off here. ``providers`` (plan 47 §3.7) holds the keys of
 the owner's **active** providers that the run's models need: for a task, the
 providers of every model slot of its root run's agent tree (the user's
-overrides applied); for a workflow run, those of its pinned version's LLM
-nodes. A provider that is not active is simply left out — the task's own
-model call then fails the way a run's would. Never another user's key: the
+overrides applied); for a workflow run, those of the LLM nodes of its
+pinned version, or of its snapshot when it is a test. A provider that is not
+active is simply left out — the task's own model call then fails the way a run's would. Never another user's key: the
 task or run must be live and the caller's own before anything is opened.
 ``endpoints`` holds the owner's custom servers among those providers (plan 47
 §3.12): base URL, ``egress: true`` and the facts of their offered models — the
@@ -47,7 +47,7 @@ from engine.account.providers import delivery as provider_delivery
 from engine.agents import model_availability
 from engine.agents.catalog import get_agent_by_id
 from engine.agents.mcp_access import build_bundle
-from engine.automation.workflows import get_workflow_version
+from engine.automation.workflows import get_run_spec
 
 logger = get_logger(__name__)
 
@@ -118,18 +118,19 @@ async def _task_providers(db: AsyncSession, user_id: str, task_id: str) -> list[
 
 
 async def _workflow_providers(db: AsyncSession, user_id: str, run_id: str) -> list[str]:
-    """The providers of the LLM nodes of a workflow run's pinned version."""
+    """The providers of the LLM nodes of the workflow a run runs: its pinned version, or its test snapshot."""
     row = (await db.execute(
-        select(WorkflowRunTable.workflow_id, WorkflowRunTable.version_no).where(WorkflowRunTable.id == run_id)
+        select(WorkflowRunTable.workflow_id, WorkflowRunTable.version_no, WorkflowRunTable.test_snapshot_id)
+        .where(WorkflowRunTable.id == run_id)
     )).first()
     if row is None:
         return []
     try:
-        version = await get_workflow_version(user_id, row.workflow_id, row.version_no)
+        spec = await get_run_spec(user_id, row.workflow_id, row.version_no, row.test_snapshot_id)
     except HTTPException:
         # Unknown needs → no keys (fail closed): the LLM node answers 428.
         return []
-    return model_availability.specs_providers(model_availability.workflow_specs(version.spec))
+    return model_availability.specs_providers(model_availability.workflow_specs(spec))
 
 
 async def background_credentials(

@@ -8,6 +8,7 @@ task row is unchanged.
 from __future__ import annotations
 
 import asyncio
+import uuid
 
 import pytest
 from sqlalchemy import select
@@ -20,6 +21,7 @@ from core.database import (
 )
 from core.settings import settings
 from engine.account import user_secrets
+from engine.inference import credentials
 
 MARKED = "MARKED-SECRET-credentials-01"
 INTERNAL = {"X-Internal-Proxy-Secret": "test-internal-service-secret"}
@@ -134,6 +136,24 @@ async def test_workflow_runs_only_while_live(client, registry, session_factory, 
     await _run(session_factory, seeded_user.id, "wr-1", status)
     response = await client.post(URL, json={"user_id": seeded_user.id, "workflow_run_id": "wr-1"}, headers=INTERNAL)
     assert response.status_code == code
+
+
+async def test_a_test_run_asks_for_the_keys_of_its_snapshot(client, registry, session_factory, seeded_user, monkeypatch):
+    """A test of a step has no version: asking for one read the list of versions, and the run got no key."""
+    asked = []
+
+    async def spec_of(*args):
+        asked.append(args)
+        return {"nodes": []}
+
+    monkeypatch.setattr(credentials, "get_run_spec", spec_of)
+    snapshot = str(uuid.uuid4())
+    async with session_factory() as db:
+        db.add(WorkflowRunTable(id="wr-t", user_id=seeded_user.id, workflow_id="wf", workflow_name="Wf", status="running",
+                                thread_id="wf-t", mode="test", test_snapshot_id=snapshot))
+        await db.commit()
+    response = await client.post(URL, json={"user_id": seeded_user.id, "workflow_run_id": "wr-t"}, headers=INTERNAL)
+    assert response.status_code == 200 and asked == [(seeded_user.id, "wf", None, snapshot)]
 
 
 async def test_only_the_internal_caller(client, registry, session_factory, seeded_user):

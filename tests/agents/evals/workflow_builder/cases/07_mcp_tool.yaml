@@ -71,5 +71,5 @@ cases:
       forbidden: [agent, approval, loop]
     shape: {min_steps: 4, max_steps: 7, trigger: trigger.schedule}
     calls:
-      - {tool: gmail_search}
-      - {tool: gmail_send_email, args: {to: me@acme.io}}
+      - {tool: gmail__search_threads}
+      - {tool: gmail__send_message, args: {to: me@acme.io}}

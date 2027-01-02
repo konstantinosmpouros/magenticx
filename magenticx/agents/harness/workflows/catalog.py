@@ -12,9 +12,11 @@ the native allowlist **and the tools of the owner's own MCP servers** (plan
 46). The bridge sends the owner's MCP access bundle with the request, exactly
 as for a chat run; the servers are opened from the owner's warm pool through
 the ``mcp_gateway`` egress proxy, listed, and handed back. An MCP tool is listed
-by the name a run resolves it by (``<server prefix>_<tool>``), with its server
-id and its category from the server's hints (``read`` / ``change`` /
-``destructive``; no hints = destructive). Its description and schema are the
+by its full name (``<server prefix>__<tool>``, ``utils.mcp_tool_names``), which
+is what a step keeps, and its ``shortName`` when a chat calls it something
+shorter (steps saved before may hold that one), with its server id and its
+category from the server's hints (``read`` / ``change`` / ``destructive``; no
+hints = destructive). Its description and schema are the
 **server's** — untrusted data: shown to the owner, bounded in size, never
 followed. ``mcpAvailable`` is true when at least one of the owner's servers
 answered; ``servers`` says how each one went (``ok`` / ``failed`` /
@@ -32,6 +34,7 @@ from harness.workflows.nodes import NODE_KINDS
 from harness.workflows.nodes.tool import WORKFLOW_NATIVE_TOOLS
 from schema.mcp_access import McpAccessBundle
 from utils.mcp_sessions import McpBoundTool, open_mcp_sessions
+from utils.mcp_tool_names import full_name
 
 #: Most MCP tools one catalogue lists (the bundle's servers together).
 MAX_MCP_TOOLS = 500
@@ -88,7 +91,8 @@ def mcp_listing_entry(tool: Any, *, server_id: str | None, description: Any, sch
     the server's description and schema bounded, never trusted."""
     return {
         "source": "mcp",
-        "name": tool.name,
+        "name": full_name(tool),
+        "shortName": tool.name if tool.name != full_name(tool) else None,
         "server": server_id,
         "description": " ".join(str(description or "").split())[:MAX_DESCRIPTION_CHARS],
         "inputSchema": _bounded_schema(schema),

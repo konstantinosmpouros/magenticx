@@ -18,6 +18,7 @@ from harness.tools.builtins import ToolCategory
 from harness.tools.conversations.client import ConversationCaller, ConversationCallError
 from harness.workflows.catalog import mcp_listing_entry, tool_catalog
 from utils.mcp_sessions import META_RULE, META_SERVER, RULE_READ
+from utils.mcp_tool_names import full_name, tools_named
 
 logger = get_logger(__name__)
 
@@ -100,11 +101,15 @@ class StepOptions:
         """Every tool a ``tool`` step may call."""
         return [*tool_catalog()["tools"], *mcp_tool_listing(self._live_tools())]
 
+    def mcp_names(self, name: str, server: str = "") -> list[str]:
+        """The full names of the connectors' tools that ``name`` can mean."""
+        return [full_name(tool) for tool in tools_named(self._live_tools(), name, server)]
+
     def read_only(self) -> frozenset[str]:
         """The connectors' tools that only read, as the platform reviewed or their server marks
         them. It decides which steps the approval lists and which tests ask first."""
         return frozenset(
-            tool.name for tool in self._live_tools()
+            name for tool in self._live_tools() for name in (full_name(tool), tool.name)
             if (getattr(tool, "metadata", None) or {}).get(META_RULE) == RULE_READ or mcp_category(tool) is ToolCategory.READ
         )
 
