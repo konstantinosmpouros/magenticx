@@ -26,6 +26,7 @@ from datetime import datetime, timedelta, timezone
 import httpx
 import pytest
 from pydantic import ValidationError
+from sqlalchemy import select
 
 from engine.account.data_export import archive as export_archive
 from engine.account.data_export import limits as export_limits
@@ -41,6 +42,7 @@ from core.database import (
     ConversationGroupWorkflowTable,
     ConversationShareTable,
     MessageTable,
+    ProblemReportTable,
     ScheduledTaskRunTable,
     ScheduledTaskTable,
     UserMcpServerTable,
@@ -255,6 +257,32 @@ async def test_a_schedules_runs_are_exported_with_the_chat_it_made(
         [conversation] = [json.loads(line) for line in zf.read("conversations/conversations.ndjson").splitlines()]
     assert [(run["task_id"], run["by_hand"], run["error"]) for run in runs] == [(task.id, True, "The agent is gone.")]
     assert conversation["scheduled_task_id"] == task.id
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("with_files", [True, False])
+async def test_problem_reports_are_exported_with_their_pictures(
+    session_factory, seeded_user, seeded_agent, agents_upstream, with_files
+):
+    await _seed(session_factory, seeded_user, seeded_agent)
+    async with session_factory() as session:
+        other = (await session.scalars(select(UserTable).where(UserTable.id != seeded_user.id))).one()
+        about = {"source": "app", "version": "0.7.0", "device": "Pixel 8", "created_at": datetime(2027, 1, 2)}
+        pictured = ProblemReportTable(user_id=seeded_user.id, words="It is slow", picture=b"WEBP-BYTES",
+                                      picture_mime="image/webp", **about)
+        session.add_all([pictured, ProblemReportTable(user_id=seeded_user.id, words="Typo", **about),
+                         ProblemReportTable(user_id=other.id, words="NOT MINE", **about)])
+        await session.commit()
+    archive = await _collect(seeded_user.id, include_attachments=with_files)
+    path = f"account/problem_reports/{pictured.id}.webp"
+    with zipfile.ZipFile(io.BytesIO(archive)) as zf:
+        rows = {r["words"]: r for r in map(json.loads, zf.read("account/problem_reports.ndjson").splitlines())}
+        assert (path in zf.namelist()) == with_files
+        assert not with_files or zf.read(path) == b"WEBP-BYTES"
+    assert set(rows) == {"It is slow", "Typo"}
+    assert rows["Typo"]["archive_path"] is None
+    assert rows["It is slow"]["archive_path"] == (path if with_files else None)
+    assert "picture" not in rows["It is slow"]
 
 
 @pytest.mark.asyncio

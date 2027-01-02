@@ -1,5 +1,5 @@
+import { downloadConversationPdf } from "@/features/sharing/lib/pdfExport";
 import {
-  downloadConversationPdfExport,
   getConversationDetail,
   revokeSharedConversationLink,
   shareConversation,
@@ -250,7 +250,7 @@ export function createShareConversationHandlers(ctx: ShareConversationHandlersCt
     }
     setIsExportingSharePdf(true);
     try {
-      await downloadConversationPdfExport(
+      await downloadConversationPdf(
         userId,
         currentConversation.id,
         shareTargetMessage.id,
@@ -280,7 +280,7 @@ export function createShareConversationHandlers(ctx: ShareConversationHandlersCt
     if (!answer || !userId || !currentConversation?.id || isExportingSharePdf) return;
     setIsExportingSharePdf(true);
     try {
-      await downloadConversationPdfExport(userId, currentConversation.id, answer.id, "full", activeBranchPath);
+      await downloadConversationPdf(userId, currentConversation.id, answer.id, "full", activeBranchPath);
       toast({
         title: i18n.t("sharing:toasts.pdfReady.title"),
         description: i18n.t("sharing:toasts.pdfReady.full"),

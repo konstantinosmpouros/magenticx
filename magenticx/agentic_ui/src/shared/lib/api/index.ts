@@ -175,6 +175,7 @@ export {
 export {
   shareConversation,
   downloadConversationPdfExport,
+  getPdfDiagrams,
   getShareMonths,
   getSharedConversationLinks,
   revokeSharedConversationLink,
@@ -247,6 +248,7 @@ export {
   cancelAccountDeletion,
   beginReauthentication,
 } from "./account";
+export { getUiVersion, reportProblem } from "./problems";
 export { getAgentCommands } from "./commands";
 
 export {

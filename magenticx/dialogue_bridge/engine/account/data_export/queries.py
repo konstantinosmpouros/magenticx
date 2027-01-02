@@ -21,6 +21,7 @@ from core.database import (
     ConversationTaskTable,
     MessageTable,
     MessageUsageTable,
+    ProblemReportTable,
     ScheduleFireTable,
     SessionLocal,
     ToolUsageTable,
@@ -47,6 +48,7 @@ from engine.account.data_export.columns import (
     _MESSAGE_USAGE,
     _MESSAGES,
     _MODEL_OVERRIDES,
+    _PROBLEM_REPORTS,
     _SCHEDULE_FIRES,
     _SIGN_IN_METHODS,
     _TOOL_USAGE,
@@ -56,7 +58,7 @@ from engine.account.data_export.columns import (
     _WORKFLOW_SCHEDULES,
     _WORKFLOW_TRIGGERS,
 )
-from engine.account.data_export.formats import attachment_archive_path
+from engine.account.data_export.formats import attachment_archive_path, problem_picture_path
 from engine.account.providers import export as provider_export
 
 
@@ -118,6 +120,15 @@ def _device_rows(user_id: str) -> AsyncIterator[dict]:
     """The devices the account is signed in on, keyset-paged on the primary key."""
     base = select(*_DEVICES).where(UserSessionTable.user_id == user_id)
     return _pages(_by_id(base, UserSessionTable.id), lambda r: (r["id"],))
+
+
+async def _problem_report_rows(user_id: str, include_files: bool) -> AsyncIterator[dict]:
+    """The problems the user reported, each with where its picture is in this archive."""
+    base = select(*_PROBLEM_REPORTS).where(ProblemReportTable.user_id == user_id)
+    async for row in _pages(_by_id(base, ProblemReportTable.id), lambda r: (r["id"],)):
+        has_picture = row.pop("picture_mime") is not None
+        row["archive_path"] = problem_picture_path(row["id"]) if include_files and has_picture else None
+        yield row
 
 
 def _model_override_rows(user_id: str) -> AsyncIterator[dict]:

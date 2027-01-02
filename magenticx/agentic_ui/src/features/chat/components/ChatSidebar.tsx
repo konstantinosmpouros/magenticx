@@ -1,6 +1,7 @@
 ﻿import * as React from "react";
 import {
   ArrowUpRight,
+  Bug,
   ChevronRight,
   ChevronsUpDown,
   Cookie,
@@ -88,6 +89,8 @@ type ChatSidebarProps = SidebarHistoryData & {
   onOpenShortcuts: () => void;
   /** Open the dedicated Help panel. */
   onOpenHelp: () => void;
+  /** Open the form that reports a bug in the product. */
+  onReportProblem?: () => void;
   /** Open the small Language dialog (plan 54). */
   onOpenLanguage?: () => void;
   onLogout: () => void;
@@ -169,6 +172,7 @@ function ChatSidebar({
   onEditProfile,
   onOpenShortcuts,
   onOpenHelp,
+  onReportProblem,
   onOpenLanguage,
   onLogout,
   userProfile,
@@ -477,6 +481,17 @@ function ChatSidebar({
         </div>
         <span>{t("accountMenu.helpCenter")}</span>
       </DropdownMenu.Item>
+      {onReportProblem ? (
+        <DropdownMenu.Item
+          onSelect={() => handleProfileMenuAction(onReportProblem)}
+          className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1 transition-colors data-[highlighted]:bg-[hsl(var(--hover-surface))] focus-visible:outline-none data-[highlighted]:outline-none"
+        >
+          <div className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground">
+            <Bug size={16} />
+          </div>
+          <span>{t("accountMenu.reportProblem")}</span>
+        </DropdownMenu.Item>
+      ) : null}
       <DropdownMenu.Separator className="my-1 h-px bg-border/60" />
       {LEGAL_LINKS.map(helpLink)}
     </>

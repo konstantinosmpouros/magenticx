@@ -3,7 +3,7 @@
 One module per concept/router — auth, catalog, conversations, messages,
 attachments, sharing, inference, voice, skills, memories, preferences,
 usage, search, scheduled_tasks, agent_tools, user_agents, workflows, internal_memory,
-internal_conversations, sources, live_pages, documents —
+internal_conversations, sources, live_pages, documents, problems, release —
 on the shared building blocks in ``base``. Re-exported so callers keep the
 stable ``from schema import ...`` import surface regardless of which module
 a DTO lives in.
@@ -271,6 +271,12 @@ from schema.conversations.search import (
     WorkspaceSearchResult,
 )
 from schema.account.account import AccountDeletionRequest, AccountDeletionStatus, InterestsUpdate, ProfileUpdate
+from schema.product.problems import (
+    ProblemPictureIn,
+    ProblemReportCreated,
+    ProblemReportIn,
+)
+from schema.product.release import AppPlatform, AppReleaseOut, OldestAppVersions
 from schema.documents.canvas_edit import CanvasEditIn, CanvasEditOut, CanvasEditPreset
 from schema.agents.commands import CommandInvocation, CommandListResponse, CommandOut, CommandStartIn
 from schema.account.export import (
@@ -279,7 +285,12 @@ from schema.account.export import (
     ExportTokenResponse,
 )
 from schema.conversations.sharing import (
+    PDF_DIAGRAMS_MAX,
     ConversationPdfExportIn,
+    PdfDiagram,
+    PdfDiagramImage,
+    PdfDiagramsOut,
+    PdfScopeIn,
     ConversationShareIn,
     ArchivedMonthsOut,
     ConversationShareListItem,
@@ -424,6 +435,12 @@ __all__ = [
     "SIGN_IN_METHOD_ID_PATTERN",
     "SIGN_IN_PROVIDER_PATTERN",
     "AccountChoiceOut",
+    "AppPlatform",
+    "AppReleaseOut",
+    "OldestAppVersions",
+    "ProblemPictureIn",
+    "ProblemReportCreated",
+    "ProblemReportIn",
     "LinkStart",
     "LinkStartOut",
     "SignInMethodOut",
@@ -584,6 +601,11 @@ __all__ = [
     "ConversationForkIn",
     "ConversationIn",
     "ConversationPdfExportIn",
+    "PDF_DIAGRAMS_MAX",
+    "PdfDiagram",
+    "PdfDiagramImage",
+    "PdfDiagramsOut",
+    "PdfScopeIn",
     "ConversationReportIn",
     "ConversationShareIn",
     "ArchivedMonthsOut",

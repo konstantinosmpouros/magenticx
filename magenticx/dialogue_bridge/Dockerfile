@@ -7,15 +7,26 @@ ENV PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
-# System packages.
-#  - fonts-dejavu-core: Unicode-capable TrueType font used by the conversation
-#    PDF exporter (engine/conversations/share_pdf/). The slim base image ships with no
-#    fonts at all, so the exporter's _FontRegistry.load() raises
-#    "No Unicode-capable TrueType font found for PDF export." without this.
-#    DejaVu Sans covers Latin (incl. extended), Greek, and Cyrillic — enough
-#    for the conversation export use case at ~3 MB on disk.
+# System packages: the fonts of the conversation PDF (engine/conversations/share_pdf/fonts.py).
+# The slim base image has none, and without one the exporter refuses to draw.
+#  - fonts-noto-core: Noto Sans, the document's text. The package holds the whole
+#    Noto family (42 MB); only the four faces the PDF uses stay (about 2.2 MB),
+#    deleted in the same layer so the image never carries the rest. Its licence
+#    stays in /usr/share/doc/fonts-noto-core/copyright.
+#  - fonts-dejavu-mono: DejaVu Sans Mono, for code.
+#  - fonts-dejavu-core: DejaVu Sans, for the characters Noto Sans does not have
+#    (arrows, box drawing, mathematics) and as the text's fallback.
+# The checks at the end fail the build if a package ever moves or renames a face.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends fonts-dejavu-core \
+    && apt-get install -y --no-install-recommends fonts-dejavu-core fonts-dejavu-mono fonts-noto-core \
+    && find /usr/share/fonts/truetype/noto -type f \
+         ! -name NotoSans-Regular.ttf ! -name NotoSans-Bold.ttf \
+         ! -name NotoSans-Italic.ttf ! -name NotoSans-BoldItalic.ttf -delete \
+    && cd /usr/share/fonts/truetype \
+    && test -s noto/NotoSans-Regular.ttf && test -s noto/NotoSans-Bold.ttf \
+    && test -s noto/NotoSans-Italic.ttf && test -s noto/NotoSans-BoldItalic.ttf \
+    && test -s dejavu/DejaVuSans.ttf && test -s dejavu/DejaVuSansMono.ttf \
+    && test -s /usr/share/doc/fonts-noto-core/copyright \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Python dependencies

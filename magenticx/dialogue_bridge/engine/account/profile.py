@@ -6,19 +6,19 @@ token's ``name`` claim — so the user's own choice is kept in
 Clearing it goes back to Microsoft's name.
 
 Microsoft sends no photo, so a photo is always the user's upload. It is never
-stored as sent: the bytes are decoded, checked to be a PNG, JPEG or WebP,
-cropped to a square and re-encoded as a small WebP. That drops every byte the
-user did not see — EXIF (location, camera), embedded profiles, a script
-smuggled in a polyglot file — and bounds what is stored and served.
+stored as sent: the bytes are decoded, checked to be a PNG, JPEG or WebP
+(``utils.pictures``), cropped to a square and re-encoded as a small WebP. That
+drops every byte the user did not see — EXIF (location, camera), embedded
+profiles, a script smuggled in a polyglot file — and bounds what is stored and
+served.
 """
 from __future__ import annotations
 
 import asyncio
-import io
 from datetime import datetime, timezone
 
 from fastapi import HTTPException, UploadFile, status
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageOps
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,21 +27,12 @@ from core.database import UserAvatarTable, UserTable
 from core.logging import get_logger
 from core.settings import settings
 from engine.account.auth import load_user
+from utils.pictures import PictureRejected, open_picture, write_webp
 
 logger = get_logger(__name__)
 
 #: What a stored avatar is, always.
 AVATAR_MIME = "image/webp"
-
-# Decoded formats a photo may arrive in. Pillow names, not MIME types: the
-# format is read from the bytes, never from the client's Content-Type.
-_ACCEPTED_FORMATS = frozenset({"PNG", "JPEG", "WEBP"})
-
-_NOT_AN_IMAGE = "Use a PNG, JPEG or WebP image."
-
-
-class AvatarRejected(ValueError):
-    """The upload is not an image we accept; the message is safe to show."""
 
 
 async def _require_user(db: AsyncSession, user_id: str) -> UserTable:
@@ -96,31 +87,15 @@ async def read_capped_upload(upload: UploadFile) -> bytes:
 
 
 def reencode_avatar(raw: bytes) -> bytes:
-    """Decode ``raw`` and return a fresh square WebP, or raise :class:`AvatarRejected`.
+    """Decode ``raw`` and return a fresh square WebP, or raise ``PictureRejected``.
 
     CPU-bound and synchronous — call it through ``asyncio.to_thread``.
     """
     cfg = settings.profile
-    try:
-        with Image.open(io.BytesIO(raw)) as probe:
-            if probe.format not in _ACCEPTED_FORMATS:
-                raise AvatarRejected(_NOT_AN_IMAGE)
-            # Checked before decoding a single pixel: the header states the size.
-            if probe.width * probe.height > cfg.avatar_max_pixels:
-                raise AvatarRejected("The photo has too many pixels.")
-            probe.load()
-            image = ImageOps.exif_transpose(probe)
-    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
-        raise AvatarRejected(_NOT_AN_IMAGE) from exc
-
+    image = open_picture(raw, max_pixels=cfg.avatar_max_pixels)
     # A square from the middle, at the size the app shows; transparency kept.
-    image = image.convert("RGBA" if "A" in image.getbands() else "RGB")
     side = cfg.avatar_size_px
-    square = ImageOps.fit(image, (side, side), method=Image.Resampling.LANCZOS)
-    out = io.BytesIO()
-    # A new file holds only the pixels: no EXIF, ICC or XMP is copied over.
-    square.save(out, format="WEBP", quality=85, method=4)
-    return out.getvalue()
+    return write_webp(ImageOps.fit(image, (side, side), method=Image.Resampling.LANCZOS))
 
 
 async def save_avatar(db: AsyncSession, user_id: str, raw: bytes) -> UserTable:
@@ -128,7 +103,7 @@ async def save_avatar(db: AsyncSession, user_id: str, raw: bytes) -> UserTable:
     user = await _require_user(db, user_id)
     try:
         data = await asyncio.to_thread(reencode_avatar, raw)
-    except AvatarRejected as exc:
+    except PictureRejected as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
 
     now = datetime.now(timezone.utc).replace(tzinfo=None)

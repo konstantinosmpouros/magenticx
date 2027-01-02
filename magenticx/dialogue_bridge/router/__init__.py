@@ -4,6 +4,8 @@ from router.account.app_sign_in import router as app_sign_in_router
 from router.account.devices import router as devices_router
 from router.account.notifications import router as notifications_router
 from router.account.sign_in_methods import router as sign_in_methods_router
+from router.product.problems import router as problems_router
+from router.product.release import router as app_release_router
 from router.agents.catalog import router as catalog_router
 from router.agents.user_agents import router as user_agents_router
 from router.agents.tools import router as agent_tools_router
@@ -46,12 +48,14 @@ from router.internal.schedules import router as internal_schedules_router
 
 __all__ = [
     "account_choice_router",
+    "app_release_router",
     "app_sign_in_router",
     "agent_tools_router",
     "attachments_router",
     "auth_router",
     "devices_router",
     "notifications_router",
+    "problems_router",
     "sign_in_methods_router",
     "catalog_router",
     "conversation_tasks_router",

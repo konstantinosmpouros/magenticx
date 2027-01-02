@@ -49,5 +49,29 @@
       "title": "Meldung konnte nicht gesendet werden",
       "description": "Beim Senden der Meldung ist ein Fehler aufgetreten. Bitte versuch es erneut."
     }
+  },
+  "problem": {
+    "close": "Fehlerformular schließen",
+    "title": "Fehler melden",
+    "intro": "Etwas in {{product}} funktioniert nicht, wie es soll? Sag es uns in ein paar Worten.",
+    "words": "Was ist schiefgelaufen",
+    "wordsPlaceholder": "Was hast du gemacht, was hast du erwartet und was ist stattdessen passiert?",
+    "picture": "Bild (optional)",
+    "addPicture": "Bild hinzufügen",
+    "pictureHint": "Auswählen, einfügen oder hierher ziehen. PNG, JPEG oder WebP, bis 5 MB.",
+    "pictureAlt": "Das hinzugefügte Bild",
+    "removePicture": "Bild entfernen",
+    "goesAlong": "Wird automatisch mitgesendet: {{details}}.",
+    "nothingElse": "Die Meldung wird von deinem Konto gesendet. Aus deinen Unterhaltungen wird nichts mitgeschickt.",
+    "send": "Senden",
+    "sending": "Wird gesendet...",
+    "sentTitle": "Danke, ist angekommen",
+    "sentBody": "Wir lesen jede Meldung. Deine hilft uns, den Fehler zu beheben.",
+    "failed": "Das Senden hat nicht geklappt. Dein Text ist noch da, versuch es bitte noch einmal.",
+    "pictureType": "Diese Datei kann nicht hinzugefügt werden. Wähle ein Bild als PNG, JPEG oder WebP.",
+    "pictureSize": "Das Bild ist zu groß. Wähle eines bis 5 MB.",
+    "pictureBroken": "Das Bild konnte nicht gelesen werden. Wähle ein anderes.",
+    "tooMany_one": "Du hast viele Meldungen gesendet. Die nächste kannst du in {{count}} Minute senden.",
+    "tooMany_other": "Du hast viele Meldungen gesendet. Die nächste kannst du in {{count}} Minuten senden."
   }
 }

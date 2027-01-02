@@ -6,7 +6,7 @@ from ``core.database`` so callers keep importing ``from core.database import ...
 """
 from typing import Any
 
-from sqlalchemy.orm import column_property, relationship
+from sqlalchemy.orm import column_property, deferred, relationship
 from sqlalchemy.sql import func
 from sqlalchemy import DDL, and_, case, event, exists, or_, select
 from sqlalchemy import inspect as sa_inspect
@@ -1034,6 +1034,29 @@ class UserAvatarTable(Base):
     data = Column(LargeBinary, nullable=False)
     mime = Column(String(32), nullable=False)
     updated_at = Column(DateTime, server_default=func.now(), nullable=False)
+
+
+class ProblemReportTable(Base):
+    """A problem with the product somebody reported (0111, ``engine.product.problems``).
+
+    The picture is deferred: no lookup reads it along, only the data export
+    that writes it out. ``ON DELETE CASCADE`` takes the reports with the account.
+    """
+
+    __tablename__ = "problem_reports"
+    __table_args__ = (
+        CheckConstraint("source IN ('app', 'web')", name="ck_problem_reports_source"),
+    )
+
+    id = Column(String, primary_key=True, default=gen_uuid)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    words = Column(Text, nullable=False)
+    source = Column(String(8), nullable=False)
+    version = Column(String(40), nullable=False)
+    device = Column(String(200), nullable=False)
+    picture = deferred(Column(LargeBinary, nullable=True))
+    picture_mime = Column(String(32), nullable=True)
+    created_at = Column(DateTime, nullable=False, index=True)
 
 
 class BlobTable(Base):

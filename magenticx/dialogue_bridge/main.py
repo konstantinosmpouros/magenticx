@@ -59,10 +59,12 @@ from router import (
     mcp_oauth_router,
     mcp_servers_router,
     account_choice_router,
+    app_release_router,
     app_sign_in_router,
     auth_router,
     devices_router,
     notifications_router,
+    problems_router,
     sign_in_methods_router,
     catalog_router,
     inference_router,
@@ -345,6 +347,16 @@ app.include_router(
     notifications_router,
     prefix="/v1/notifications",
     tags=["Notifications"],
+)
+app.include_router(
+    app_release_router,
+    prefix="/v1/app",
+    tags=["Product"],
+)
+app.include_router(
+    problems_router,
+    prefix="/v1/problems",
+    tags=["Product"],
 )
 app.include_router(
     app_sign_in_router,

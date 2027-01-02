@@ -3,15 +3,16 @@
 An answer cites its sources with markers such as ``[src:3fa2c1]`` or
 ``[src:3fa2c1,9b02e4]``; the chat turns them into inline citation pills. A
 document that leaves the chat (the PDF export) has no pills, so the markers
-become ``[1]``, ``[2]`` — numbered by first appearance across everything
-exported — with one list of the cited sources at the end. Ids the conversation
+become numbers — ``[1]``, ``[2]`` unless the document writes them its own way,
+by first appearance across everything exported — with one list of the cited
+sources at the end. Ids the conversation
 does not know are removed, never printed: a marker is only as good as the
 source behind it. Markers inside code are left as written.
 """
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 
 from schema import ConversationSource
@@ -40,14 +41,21 @@ def has_citation_markers(texts: Iterable[str | None]) -> bool:
     return any(text and CITATION_RE.search(text) for text in texts)
 
 
+def _bracketed(numbers: list[int]) -> str:
+    return f" [{', '.join(map(str, numbers))}]"
+
+
 def number_citations(
-    texts: list[str], sources: Mapping[str, ConversationSource]
+    texts: list[str],
+    sources: Mapping[str, ConversationSource],
+    write: Callable[[list[int]], str] = _bracketed,
 ) -> tuple[list[str], list[CitedSource]]:
     """Replace every marker with numbered references and list what they point to.
 
     Numbers follow first appearance across ``texts`` in order, so a source cited
     by several messages keeps one number. Unknown ids are dropped; a marker
-    with no known id disappears together with the space before it.
+    with no known id disappears together with the space before it. ``write``
+    says how one marker's numbers stand in the text.
     """
     numbers: dict[str, int] = {}
     cited: list[CitedSource] = []
@@ -65,7 +73,7 @@ def number_citations(
                     cited.append(CitedSource(numbers[source_id], source.title or source.url, source.url))
                 if numbers[source_id] not in refs:
                     refs.append(numbers[source_id])
-            return f" [{', '.join(str(n) for n in refs)}]" if refs else ""
+            return write(refs) if refs else ""
 
         return CITATION_RE.sub(one, segment)
 

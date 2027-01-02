@@ -8,7 +8,7 @@ import { LegalContactLink, LegalPage, type LegalSection } from "@/shared/ui/lega
 const sections: LegalSection[] = [
   {
     title: "Information We Collect",
-    body: "When you sign in we receive your name, username, email address and the identifier of your account from the provider you sign in with. We store what you write and attach: conversations, messages, files, the agents, workflows, schedules, skills and memories you create, and your settings. We also keep usage data, such as how many tokens an answer used, and error logs. We do not collect your location, your contacts or any advertising identifier.",
+    body: "When you sign in we receive your name, username, email address and the identifier of your account from the provider you sign in with. We store what you write and attach: conversations, messages, files, the agents, workflows, schedules, skills and memories you create, and your settings. We also keep usage data, such as how many tokens an answer used, and error logs. If you report a bug, we keep what you wrote, the picture if you added one, the version you were using, and your browser and operating system or the model of your phone, until you delete your account; nothing from your conversations is added by itself. We do not collect your location, your contacts or any advertising identifier.",
   },
   {
     title: "How We Use Your Information",
@@ -81,8 +81,8 @@ export default function PrivacyPolicy() {
       intro={
         "This Privacy Policy describes how magenticX collects, uses, and protects your personal information. We are committed to handling your data responsibly and transparently."
       }
-      lastUpdated="December 2026"
-      version="v1.3"
+      lastUpdated="January 2027"
+      version="v1.4"
       idPrefix="pp"
       sections={sections}
       footer={

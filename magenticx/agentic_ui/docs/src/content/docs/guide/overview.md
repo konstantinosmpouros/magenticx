@@ -65,6 +65,8 @@ The menu with your name, at the bottom of the sidebar, opens your settings, the 
 
 **Help center** in the same menu opens this documentation, the list of keyboard shortcuts, the terms and policies, and the steps for deleting your account.
 
+**Report a bug**, under **Help** in the menu with your name, sends us a few words and, if you like, a picture when something in magenticX does not work. Nothing from your conversations goes with it.
+
 ## Keyboard shortcuts
 
 Press Alt+/ anywhere to see this list in the app. On a Mac, Alt is the Option key.

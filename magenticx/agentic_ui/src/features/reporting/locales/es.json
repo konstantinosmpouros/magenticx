@@ -49,5 +49,30 @@
       "title": "No se pudo enviar la denuncia",
       "description": "Se ha producido un error al enviar la denuncia. Inténtalo de nuevo."
     }
+  },
+  "problem": {
+    "close": "Cerrar el formulario",
+    "title": "Informar de un error",
+    "intro": "¿Algo en {{product}} no funciona como debería? Cuéntanoslo en pocas palabras.",
+    "words": "Qué ha fallado",
+    "wordsPlaceholder": "¿Qué hiciste, qué esperabas y qué pasó en su lugar?",
+    "picture": "Imagen (opcional)",
+    "addPicture": "Añadir una imagen",
+    "pictureHint": "Elige, pega o arrastra una. PNG, JPEG o WebP, hasta 5 MB.",
+    "pictureAlt": "La imagen que has añadido",
+    "removePicture": "Quitar la imagen",
+    "goesAlong": "Se envía también de forma automática: {{details}}.",
+    "nothingElse": "Se envía desde tu cuenta. No se incluye nada de tus conversaciones.",
+    "send": "Enviar",
+    "sending": "Enviando...",
+    "sentTitle": "Gracias, lo hemos recibido",
+    "sentBody": "Leemos todos los mensajes. El tuyo nos ayuda a corregir el error.",
+    "failed": "No se ha podido enviar. Tu texto sigue aquí, inténtalo de nuevo.",
+    "pictureType": "Este archivo no se puede añadir. Elige una imagen PNG, JPEG o WebP.",
+    "pictureSize": "La imagen es demasiado grande. Elige una de hasta 5 MB.",
+    "pictureBroken": "No se ha podido leer la imagen. Elige otra.",
+    "tooMany_one": "Has enviado muchos mensajes. Podrás enviar el siguiente en {{count}} minuto.",
+    "tooMany_many": "Has enviado muchos mensajes. Podrás enviar el siguiente en {{count}} minutos.",
+    "tooMany_other": "Has enviado muchos mensajes. Podrás enviar el siguiente en {{count}} minutos."
   }
 }

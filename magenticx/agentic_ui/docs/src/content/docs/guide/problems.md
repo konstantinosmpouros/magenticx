@@ -7,7 +7,7 @@ order: 5
 icon: life-buoy
 ---
 
-Find what you see, and try the answer. If nothing helps, [write to us](/docs/legal#contact).
+Find what you see, and try the answer. If nothing helps, tell us: open your profile menu, then **Help → Report a bug**.
 
 ## Signing in
 

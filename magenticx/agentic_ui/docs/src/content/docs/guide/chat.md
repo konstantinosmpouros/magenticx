@@ -108,7 +108,7 @@ Such a split is a **branch**. The arrows beside the message or the answer move b
 
 **Cut off at the output limit** means that the model reached the longest answer it can write. Ask the agent to go on, or to answer in parts.
 
-### Report a problem
+### Report an answer or a conversation
 
 **Report** is under each answer, and in the conversation's menu. Choose a reason: Unsafe, Wrong, Policy, Bug, Spam, Abuse, Privacy or Other. You can add details. A conversation can be reported once.
 

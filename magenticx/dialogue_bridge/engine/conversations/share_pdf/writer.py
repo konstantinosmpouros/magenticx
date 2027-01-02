@@ -1,182 +1,166 @@
-"""Serialising the laid-out pages, fonts and images into the PDF file's objects."""
+"""The PDF file itself: its objects, fonts, pictures, pages and the table that finds them.
+
+PDF 1.7 as strict readers want it: every stream compressed with its length,
+embedded font subsets with their widths and a map back to text (so the document
+can be searched and copied), one resource dictionary shared by all pages. Text
+that came from people only ever enters as hex strings, so nothing in it can end
+a string early or become an object.
+"""
 from __future__ import annotations
 
-from collections.abc import Iterable
+import zlib
+from collections.abc import Sequence
+from datetime import datetime
 from io import BytesIO
-from typing import Optional
 
-from engine.conversations.share_pdf.fonts import _FontRegistry, _UnicodeFont
-from engine.conversations.share_pdf.png import _PngImage
+from engine.conversations.share_pdf.canvas import PAGE_HEIGHT, PAGE_WIDTH, PT_PER_PX, Link, Page
+from engine.conversations.share_pdf.fonts import Face, FontSet
+from engine.conversations.share_pdf.pictures import Picture
 
-
-def _to_unicode_cmap(cids: list[int]) -> bytes:
-    lines = [
-        "/CIDInit /ProcSet findresource begin",
-        "12 dict begin",
-        "begincmap",
-        "/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def",
-        "/CMapName /MagenticXToUnicode def",
-        "/CMapType 2 def",
-        "1 begincodespacerange",
-        "<0000> <FFFF>",
-        "endcodespacerange",
-    ]
-    for index in range(0, len(cids), 100):
-        chunk = cids[index:index + 100]
-        lines.append(f"{len(chunk)} beginbfchar")
-        lines.extend(f"<{cid:04X}> <{cid:04X}>" for cid in chunk)
-        lines.append("endbfchar")
-    lines.extend(["endcmap", "CMapName currentdict /CMap defineresource pop", "end", "end"])
-    return "\n".join(lines).encode("ascii")
+_TO_UNICODE = """/CIDInit /ProcSet findresource begin
+12 dict begin
+begincmap
+/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def
+/CMapName /Adobe-Identity-UCS def
+/CMapType 2 def
+1 begincodespacerange
+<0000> <FFFF>
+endcodespacerange
+{mappings}
+endcmap
+CMapName currentdict /CMap defineresource pop
+end
+end"""
 
 
-def _cid_to_gid_map(font: _UnicodeFont, cids: list[int], glyph_ids: dict[str, int]) -> bytes:
-    max_cid = max(cids, default=0)
-    mapping = bytearray((max_cid + 1) * 2)
-    for cid in cids:
-        glyph_name = font.cmap.get(cid)
-        gid = glyph_ids.get(glyph_name or "", 0)
-        mapping[cid * 2:cid * 2 + 2] = gid.to_bytes(2, "big")
-    return bytes(mapping)
+class _Objects:
+    """The file's objects as they are numbered; one may be reserved first and filled later."""
 
+    def __init__(self) -> None:
+        self._bodies: list[bytes] = []
 
-def _width_array(font: _UnicodeFont, cids: list[int]) -> str:
-    return " ".join(f"{cid} [{font.width_for_cid(cid)}]" for cid in cids)
+    def reserve(self) -> int:
+        self._bodies.append(b"")
+        return len(self._bodies)
 
+    def fill(self, number: int, body: str) -> None:
+        self._bodies[number - 1] = body.encode("ascii")
 
-def _stream_object(data: bytes) -> bytes:
-    return b"<< /Length " + str(len(data)).encode("ascii") + b" >>\nstream\n" + data + b"\nendstream"
+    def add(self, body: str) -> int:
+        number = self.reserve()
+        self.fill(number, body)
+        return number
 
+    def add_stream(self, data: bytes, entries: str = "", *, encoded: bool = False) -> int:
+        """A stream, compressed here unless ``encoded`` (its ``entries`` then name its filter)."""
+        if not encoded:
+            data, entries = zlib.compress(data, 9), f"{entries} /Filter /FlateDecode"
+        number = self.reserve()
+        head = f"<< {entries.strip()} /Length {len(data)} >>\nstream\n".encode("ascii")
+        self._bodies[number - 1] = head + data + b"\nendstream"
+        return number
 
-def _build_pdf(
-    page_streams: Iterable[list[str]],
-    registry: _FontRegistry,
-    images: list[_PngImage],
-) -> bytes:
-    pages = list(page_streams)
-    used_fonts = registry.used_fonts
-    font_resource_parts: list[bytes] = []
-    objects: list[bytes] = [
-        b"<< /Type /Catalog /Pages 2 0 R >>",
-    ]
-
-    pages_object_index = len(objects)
-    objects.append(b"")
-
-    for font in used_fonts:
-        base_object_id = len(objects) + 1
-        type0_id = base_object_id
-        cid_id = base_object_id + 1
-        descriptor_id = base_object_id + 2
-        file_id = base_object_id + 3
-        to_unicode_id = base_object_id + 4
-        cid_gid_id = base_object_id + 5
-        used_cids = sorted(font.used_cids | {0x20, 0x25A1})
-        font_data, glyph_ids = font.subset_data_and_glyph_ids(used_cids)
-        to_unicode = _to_unicode_cmap(used_cids)
-        cid_gid_map = _cid_to_gid_map(font, used_cids, glyph_ids)
-        font_name = font.font_name
-        font_resource_parts.append(f"/{font.resource_name} {type0_id} 0 R".encode("ascii"))
-        objects.extend([
-            b"<< /Type /Font /Subtype /Type0 /BaseFont /"
-            + font_name.encode("ascii")
-            + f" /Encoding /Identity-H /DescendantFonts [{cid_id} 0 R] /ToUnicode {to_unicode_id} 0 R >>".encode("ascii"),
-            b"<< /Type /Font /Subtype /CIDFontType2 /BaseFont /"
-            + font_name.encode("ascii")
-            + b" /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor "
-            + f"{descriptor_id} 0 R".encode("ascii")
-            + b" /DW 500 /W ["
-            + _width_array(font, used_cids).encode("ascii")
-            + b"] /CIDToGIDMap "
-            + f"{cid_gid_id} 0 R".encode("ascii")
-            + b" >>",
-            b"<< /Type /FontDescriptor /FontName /"
-            + font_name.encode("ascii")
-            + b" /Flags 32 /FontBBox [-1000 -300 2000 1200] /ItalicAngle 0 /Ascent 950 /Descent -250 /CapHeight 700 /StemV 80 /FontFile2 "
-            + f"{file_id} 0 R".encode("ascii")
-            + b" >>",
-            _stream_object(font_data),
-            _stream_object(to_unicode),
-            _stream_object(cid_gid_map),
-        ])
-
-    image_resource_parts: list[bytes] = []
-    for image in images:
-        image_id = len(objects) + 1
-        smask_id: Optional[int] = None
-        if image.alpha_stream is not None:
-            smask_id = image_id + 1
-
-        smask_ref = f" /SMask {smask_id} 0 R".encode("ascii") if smask_id is not None else b""
-        image_dict = (
-            b"<< /Type /XObject /Subtype /Image /Width "
-            + str(image.width).encode("ascii")
-            + b" /Height "
-            + str(image.height).encode("ascii")
-            + b" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode"
-            + smask_ref
-            + b" /Length "
-            + str(len(image.rgb_stream)).encode("ascii")
-            + b" >>\nstream\n"
-            + image.rgb_stream
-            + b"\nendstream"
+    def file(self, root: int, info: int) -> bytes:
+        out = BytesIO()
+        out.write(b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n")
+        offsets = []
+        for number, body in enumerate(self._bodies, start=1):
+            offsets.append(out.tell())
+            out.write(f"{number} 0 obj\n".encode("ascii") + body + b"\nendobj\n")
+        table = out.tell()
+        out.write(f"xref\n0 {len(offsets) + 1}\n0000000000 65535 f \n".encode("ascii"))
+        for offset in offsets:
+            out.write(f"{offset:010d} 00000 n \n".encode("ascii"))
+        out.write(
+            f"trailer\n<< /Size {len(offsets) + 1} /Root {root} 0 R /Info {info} 0 R >>\n"
+            f"startxref\n{table}\n%%EOF\n".encode("ascii")
         )
-        objects.append(image_dict)
-        image_resource_parts.append(f"/{image.resource_name} {image_id} 0 R".encode("ascii"))
+        return out.getvalue()
 
-        if image.alpha_stream is not None:
-            smask_dict = (
-                b"<< /Type /XObject /Subtype /Image /Width "
-                + str(image.width).encode("ascii")
-                + b" /Height "
-                + str(image.height).encode("ascii")
-                + b" /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length "
-                + str(len(image.alpha_stream)).encode("ascii")
-                + b" >>\nstream\n"
-                + image.alpha_stream
-                + b"\nendstream"
-            )
-            objects.append(smask_dict)
 
-    page_start_id = len(objects) + 1
-    objects[pages_object_index] = (
-        b"<< /Type /Pages /Kids ["
-        + b" ".join(f"{page_start_id + (index * 2)} 0 R".encode("ascii") for index in range(len(pages)))
-        + f"] /Count {len(pages)} >>".encode("ascii")
+def _text_string(value: str) -> str:
+    return f"<{(b'\xfe\xff' + value.encode('utf-16-be', 'ignore')).hex()}>"
+
+
+def _to_unicode(face: Face) -> bytes:
+    lines = [f"<{code:04X}> <{chr(character).encode('utf-16-be').hex()}>" for character, code in face.codes.items()]
+    blocks = [lines[at : at + 100] for at in range(0, len(lines), 100)]
+    mappings = "\n".join("\n".join([f"{len(block)} beginbfchar", *block, "endbfchar"]) for block in blocks)
+    return _TO_UNICODE.format(mappings=mappings).encode("ascii")
+
+
+def _add_font(objects: _Objects, face: Face) -> int:
+    program, metrics, name = face.program(), face.metrics, face.name
+    file = objects.add_stream(program.data, f"/Length1 {len(program.data)}")
+    # Symbolic (the codes are our own), plus fixed pitch and italic where the face is.
+    flags = 4 | (1 if metrics.fixed_pitch else 0) | (64 if metrics.italic_angle else 0)
+    descriptor = objects.add(
+        f"<< /Type /FontDescriptor /FontName /{name} /Flags {flags} /FontBBox [{' '.join(map(str, metrics.box))}]"
+        f" /ItalicAngle {metrics.italic_angle:g} /Ascent {metrics.ascent} /Descent {metrics.descent}"
+        f" /CapHeight {metrics.cap_height} /StemV {140 if 'Bold' in face.path.stem else 88} /FontFile2 {file} 0 R >>"
     )
-    font_resources = b"<< " + b" ".join(font_resource_parts) + b" >>"
-    xobject_resources = (
-        b" /XObject << " + b" ".join(image_resource_parts) + b" >>"
-        if image_resource_parts
-        else b""
+    widths = " ".join(str(metrics.advances[character]) for character in face.codes)
+    glyphs = objects.add_stream(program.glyph_of_code)
+    descendant = objects.add(
+        f"<< /Type /Font /Subtype /CIDFontType2 /BaseFont /{name}"
+        " /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >>"
+        f" /FontDescriptor {descriptor} 0 R /DW 600 /W [1 [{widths}]] /CIDToGIDMap {glyphs} 0 R >>"
+    )
+    unicode_map = objects.add_stream(_to_unicode(face))
+    return objects.add(
+        f"<< /Type /Font /Subtype /Type0 /BaseFont /{name} /Encoding /Identity-H"
+        f" /DescendantFonts [{descendant} 0 R] /ToUnicode {unicode_map} 0 R >>"
     )
 
-    for index, commands in enumerate(pages):
-        page_obj = page_start_id + (index * 2)
-        content_obj = page_obj + 1
-        objects.append(
-            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font "
-            + font_resources
-            + xobject_resources
-            + f" >> /Contents {content_obj} 0 R >>".encode("ascii")
-        )
-        stream = "\n".join(commands).encode("ascii")
-        objects.append(_stream_object(stream))
 
-    output = BytesIO()
-    output.write(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
-    offsets = [0]
-    for number, obj in enumerate(objects, start=1):
-        offsets.append(output.tell())
-        output.write(f"{number} 0 obj\n".encode("ascii"))
-        output.write(obj)
-        output.write(b"\nendobj\n")
-    xref = output.tell()
-    output.write(f"xref\n0 {len(objects) + 1}\n".encode("ascii"))
-    output.write(b"0000000000 65535 f \n")
-    for offset in offsets[1:]:
-        output.write(f"{offset:010d} 00000 n \n".encode("ascii"))
-    output.write(
-        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode("ascii")
+def _add_picture(objects: _Objects, picture: Picture) -> int:
+    size = f"/Type /XObject /Subtype /Image /Width {picture.pixel_width} /Height {picture.pixel_height}"
+    return objects.add_stream(
+        picture.data, f"{size} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /{picture.encoding}",
+        encoded=True,
     )
-    return output.getvalue()
+
+
+def _add_link(objects: _Objects, link: Link) -> int:
+    left, bottom, right, top = (value * PT_PER_PX for value in link.box)
+    return objects.add(
+        f"<< /Type /Annot /Subtype /Link /Rect [{left:.2f} {bottom:.2f} {right:.2f} {top:.2f}] /Border [0 0 0]"
+        f" /A << /Type /Action /S /URI /URI <{link.url.encode('ascii').hex()}> >> >>"
+    )
+
+
+def build_pdf(pages: Sequence[Page], fonts: FontSet, *, title: str, language: str, created: datetime) -> bytes:
+    """The finished file. ``created`` is in UTC."""
+    objects = _Objects()
+    root, tree = objects.reserve(), objects.reserve()
+    faces = " ".join(f"/{face.resource} {_add_font(objects, face)} 0 R" for face in fonts.used_faces())
+    pictures = {picture.name: picture for page in pages for picture in page.pictures}
+    images = " ".join(f"/{name} {_add_picture(objects, picture)} 0 R" for name, picture in pictures.items())
+    opacities = {name: value for page in pages for name, value in page.opacities.items()}
+    alphas = " ".join(
+        f"/{name} << /Type /ExtGState /ca {opacity:g} /CA {opacity:g} >>"
+        for name, opacity in opacities.items()
+    )
+    resources = objects.add(f"<< /Font << {faces} >> /XObject << {images} >> /ExtGState << {alphas} >> >>")
+
+    kids = []
+    for page in pages:
+        content = objects.add_stream(page.content())
+        links = " ".join(f"{_add_link(objects, link)} 0 R" for link in page.links)
+        kids.append(objects.add(
+            f"<< /Type /Page /Parent {tree} 0 R /MediaBox [0 0 {PAGE_WIDTH * PT_PER_PX:.2f} {PAGE_HEIGHT * PT_PER_PX:.2f}]"
+            f" /Resources {resources} 0 R /Contents {content} 0 R{f' /Annots [{links}]' if links else ''} >>"
+        ))
+    objects.fill(tree, f"<< /Type /Pages /Kids [{' '.join(f'{kid} 0 R' for kid in kids)}] /Count {len(kids)} >>")
+    objects.fill(
+        root,
+        f"<< /Type /Catalog /Pages {tree} 0 R /Lang ({language}) /ViewerPreferences << /DisplayDocTitle true >> >>",
+    )
+    info = objects.add(
+        f"<< /Title {_text_string(title)} /Creator (magenticX) /Producer (magenticX)"
+        f" /CreationDate (D:{created:%Y%m%d%H%M%S}Z) >>"
+    )
+    return objects.file(root, info)
+
+
+__all__ = ["build_pdf"]

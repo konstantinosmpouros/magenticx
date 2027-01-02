@@ -105,6 +105,9 @@ README.md                            what each file is
 account/profile.json                 profile (allowlisted columns, incl. time_zone, last_client and locale — the browser's
                                      last IANA zone and language tag the agent reads the clock in)
 account/avatar.webp                  the profile photo, if set
+account/problem_reports.ndjson       the bugs you reported: words, source, version, device, created_at;
+                                     archive_path = where the picture is (null in text-only)
+account/problem_reports/<id>.webp    those pictures, full export only
 account/preferences.json             settings, incl. onboarding (the "Get started" checklist: lesson states + hidden)
 account/tool_preferences.ndjson
 account/mcp_servers.ndjson           the MCP servers added on the Plugins page (plan 46): server_id, kind, catalogue_id,

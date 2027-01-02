@@ -147,6 +147,15 @@ export_pdf_rate_limit = rate_limit(
     emit_headers=True,
 )
 
+# Lists what the client draws before an export: one before each, so the same
+# ceiling in a bucket of its own (shared, an export would count twice).
+export_pdf_diagrams_rate_limit = rate_limit(
+    (settings.rate_limit.export_pdf_max_attempts, settings.rate_limit.export_pdf_window_seconds),
+    scope="export-pdf-diagrams",
+    identifier=user_path_identity,
+    emit_headers=True,
+)
+
 share_create_rate_limit = rate_limit(
     (settings.rate_limit.share_create_max_attempts, settings.rate_limit.share_create_window_seconds),
     scope="share-create",
@@ -557,6 +566,16 @@ notifications_read_rate_limit = _per_user("notifications_read", "notifications-r
 notifications_write_rate_limit = _per_user("notifications_write", "notifications-write")
 # A few requests for each chat that is opened or says something new on the screen.
 notifications_seen_rate_limit = _per_user("notifications_seen", "notifications-seen")
+
+# The mobile app asks whether it is too old, signed in or not.
+app_release_rate_limit = rate_limit(
+    (settings.rate_limit.app_release_max_attempts, settings.rate_limit.app_release_window_seconds),
+    scope="app-release",
+    identifier=ip_identity,
+    emit_headers=True,
+)
+# Reporting a problem with the product.
+problem_report_rate_limit = _per_user("problem_report", "problem-report")
 
 # Live pages: opening one and its ZIP, per user after auth; the files an open
 # page loads have no session, so they key on the token. That one is silent: its

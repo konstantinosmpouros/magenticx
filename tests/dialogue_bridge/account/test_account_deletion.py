@@ -37,6 +37,7 @@ from core.database import (
     MessageEmbeddingTable,
     MessageTable,
     MessageUsageTable,
+    ProblemReportTable,
     ScheduledTaskRunTable,
     ScheduledTaskTable,
     ToolUsageDailyTable,
@@ -116,6 +117,7 @@ async def _seed_user_data(session_factory, user, agent, *, conversations=3, mess
         s.add(UserPreferencesTable(user_id=user.id))
         s.add(UserAgentToolPrefTable(user_id=user.id, agent_slug="omni", tool_key="t", state="enabled"))
         s.add(UserMcpServerTable(user_id=user.id, server_id="tavily"))
+        s.add(ProblemReportTable(user_id=user.id, words="w", source="web", version="v1", device="d", created_at=_now()))
         task = ScheduledTaskTable(user_id=user.id, prompt="p", schedule_kind="once")
         s.add(task)
         await s.flush()
@@ -231,6 +233,7 @@ async def test_a_purge_removes_everything_of_the_user_and_nothing_else(session_f
                           (ConversationGroupTable, ConversationGroupTable.user_id),
                           (ConversationGroupWorkflowTable, ConversationGroupWorkflowTable.user_id),
                           (ConversationReportTable, ConversationReportTable.user_id),
+                          (ProblemReportTable, ProblemReportTable.user_id),
                           (ConversationShareTable, ConversationShareTable.owner_user_id),
                           (MessageUsageTable, MessageUsageTable.user_id),
                           (UsageDailyTable, UsageDailyTable.user_id),

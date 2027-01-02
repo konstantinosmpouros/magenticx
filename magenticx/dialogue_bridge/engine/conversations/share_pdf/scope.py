@@ -1,28 +1,27 @@
-"""Which messages a conversation PDF holds, and how they become the document's blocks.
+"""Which messages a conversation PDF holds, and how they become the document's turns.
 
 The export scope (the whole visible branch, up to a message, or one answer
-with its question), each answer's runs joined into one block with a quiet
-line where a background task finished, and the file name.
+with its question), each answer's runs joined into one turn with a quiet line
+where a background task finished, and the file name.
 """
 from __future__ import annotations
 
 import re
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
-from core.database import ConversationTable, MessageTable
+from core.database import AttachmentTable, ConversationTable, MessageTable
 from engine.conversations.conversations import build_message_lineage, is_shareable
+from engine.conversations.share_pdf.parts import FilePart, Part, TaskEnd, TextPart, answer_parts, readable_name
 
 PdfExportMode = Literal["full", "branch", "message"]
 
-
-#: Starts a line that is a background task's end inside an answer, drawn as a
-#: quiet note. A control character that `_text_of` removes from every message,
-#: so only the export itself can start a note. Not a whitespace character
-#: (`\x1c` to `\x1f` are, and `lstrip()` would eat the mark before it is seen).
-_NOTICE_MARK = "\x0e"
+#: Control characters have no place in a document, and the export marks its own places in the text with some.
+_CONTROLS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+#: What Windows, macOS and Android do not take in a file's name.
+_NOT_IN_A_FILE_NAME = re.compile(r'[\x00-\x1f\x7f\\/:*?"<>|]+')
 
 
 def _messages_from_branch_path(messages: Iterable[MessageTable], branch_path: list[str] | None) -> list[MessageTable]:
@@ -47,6 +46,7 @@ def select_scoped_messages(
     mode: PdfExportMode,
     branch_path: list[str] | None = None,
 ) -> list[MessageTable]:
+    """The messages an export holds, root first; none when the message is not of this conversation."""
     branch = build_message_lineage(conversation.messages, message_id)
     if not branch:
         return []
@@ -82,105 +82,112 @@ def _answer_with_question(branch: list[MessageTable]) -> list[MessageTable]:
 
 
 @dataclass
-class _Turn:
+class AttachedFile:
+    """A file of the conversation, where the document shows it."""
+
+    attachment: AttachmentTable
+
+
+@dataclass
+class Ending:
+    """An answer that did not come to its end: the user stopped it, or it failed."""
+
+    failed: bool
+
+
+@dataclass
+class Turn:
     """One block of the document: the user's message, or a whole answer.
 
-    An answer's runs are joined into one block (as the chat shows them), with
+    An answer's runs are joined into one turn (as the chat shows them), with
     a quiet line where a background task finished between them.
     """
 
     sender: str
     created_at: datetime | None
-    content: str
-    attachments: list = field(default_factory=list)
+    agent_name: str | None = None
+    parts: list[Part | AttachedFile | Ending] = field(default_factory=list)
+    #: Saved copies of pictures from the web, by the address the text names them with.
+    remote_pictures: dict[str, AttachmentTable] = field(default_factory=dict)
+    command: str = ""
+    canvas_edit: dict[str, Any] | None = None
+    page_ask: dict[str, Any] | None = None
+
+    @property
+    def files(self) -> list[AttachmentTable]:
+        return [part.attachment for part in self.parts if isinstance(part, AttachedFile)]
 
 
-def _notice_line(message: MessageTable) -> str:
-    """"Researcher finished · 2m 14s" for a task notice, as the chat's marker reads;
-    empty for a message from a task still at work, which the chat marks with nothing."""
+def _task_end(message: MessageTable) -> TaskEnd | None:
+    """What a task notice says; nothing for a message from a task still at work, which the chat marks with nothing."""
     notice = message.task_notice if isinstance(message.task_notice, dict) else {}
     if notice.get("status") == "running":
-        return ""
-    name = str(notice.get("name") or "A background task").replace("-", " ").replace("_", " ").strip()
-    name = name[:1].upper() + name[1:]
-    verb = {"error": "failed", "cancelled": "was stopped"}.get(str(notice.get("status")), "finished")
-    duration = notice.get("duration_ms")
-    if isinstance(duration, (int, float)) and duration >= 0:
-        seconds = int(duration // 1000)
-        took = f"{seconds // 60}m {seconds % 60}s" if seconds >= 60 else f"{seconds}s"
-        return f"{_NOTICE_MARK}{name} {verb} · {took}"
-    return f"{_NOTICE_MARK}{name} {verb}"
-
-
-def _paragraphs_from_events(message: MessageTable) -> str | None:
-    """An answer's text rebuilt from its run's events, one paragraph per model call.
-
-    Answers stored before the bridge separated model calls hold their progress
-    updates and final text run together ("…sources.The first searches…"). The
-    events still mark where each call's text began (``TEXT_MESSAGE_START``), so
-    the paragraphs can be recovered. Only the top-level text counts (a
-    sub-agent's arrives inside ``SUBAGENT_EVENT``). ``None`` when the events
-    cannot vouch for the stored text.
-    """
-    events = getattr(message, "raw_events", None)
-    if message.sender != "ai" or not isinstance(events, list):
         return None
-    parts: list[str] = []
-    for event in events:
-        if not isinstance(event, dict):
-            continue
-        kind = event.get("type")
-        if kind == "TEXT_MESSAGE_START":
-            parts.append("")
-        elif kind in ("TEXT_MESSAGE_CONTENT", "TEXT_MESSAGE_CHUNK"):
-            if not parts:
-                parts.append("")
-            parts[-1] += str(event.get("delta") or "")
-    rebuilt = "\n\n".join(part.strip() for part in parts if part.strip())
-    stored = message.content or ""
-    # Use it only when it is the same text with breaks added, nothing else.
-    if not rebuilt or re.sub(r"\s+", "", rebuilt) != re.sub(r"\s+", "", stored):
-        return None
-    return rebuilt
+    took = notice.get("duration_ms")
+    return TaskEnd(readable_name(notice.get("name")), str(notice.get("status")),
+                   took if isinstance(took, (int, float)) and took >= 0 else None)
 
 
-def _text_of(message: MessageTable) -> str:
-    """A message's text for the document: an answer's model calls as paragraphs,
-    and the notice mark removed (only the export draws notes)."""
-    text = _paragraphs_from_events(message) or message.content or ""
-    return text.replace(_NOTICE_MARK, " ")
+def _clean(text: str) -> str:
+    return _CONTROLS.sub(" ", text)
 
 
-def conversation_turns(messages: list[MessageTable]) -> list[_Turn]:
-    """The scoped messages as document blocks: each user message alone; each
+def _message_parts(message: MessageTable) -> list[Part | AttachedFile | Ending]:
+    """A message's parts, each file it carries in the place the run showed it, the others after the text."""
+    if message.sender == "ai":
+        parts = [replace(part, text=_clean(part.text)) if isinstance(part, TextPart) else part for part in answer_parts(message)]
+    else:
+        text = _clean(message.content or "")
+        parts = [TextPart(text)] if text.strip() else []
+    # A file the agent never presented stays the owner's (``is_shareable``); a saved remote
+    # picture is drawn where the text names it, never listed as a file.
+    waiting = [item for item in message.attachments or [] if is_shareable(item) and item.origin != "remote_image"]
+    placed: list[Part | AttachedFile | Ending] = []
+    for part in parts:
+        if isinstance(part, FilePart):
+            known = next((item for item in waiting if item.source_path == part.path), None)
+            if known is not None:
+                waiting.remove(known)
+                placed.append(AttachedFile(known))
+                continue
+        placed.append(part)
+    placed += [AttachedFile(item) for item in waiting]
+    if message.sender == "ai" and (message.is_error or message.streaming_status in ("failed", "cancelled")):
+        placed.append(Ending(failed=message.streaming_status != "cancelled"))
+    return placed
+
+
+def conversation_turns(messages: list[MessageTable]) -> list[Turn]:
+    """The scoped messages as the document's turns: each user message alone; each
     answer — consecutive assistant messages with only task notices between
-    them — joined into one block."""
-    turns: list[_Turn] = []
+    them — joined into one."""
+    turns: list[Turn] = []
     for message in messages:
-        if _is_notice(message):
-            if turns and turns[-1].sender == "ai":
-                turns[-1].content = f"{turns[-1].content}\n\n{_notice_line(message)}".strip()
-            continue
-        # A saved remote image is not a file of the answer: the document keeps
-        # the Markdown image's alt text where the answer shows it, so it is not
-        # listed again as an attachment.
-        shareable = [
-            item for item in (message.attachments or [])
-            if is_shareable(item) and item.origin != "remote_image"
-        ]
         last = turns[-1] if turns else None
-        if message.sender == "ai" and last is not None and last.sender == "ai":
-            last.content = f"{last.content}\n\n{_text_of(message)}".strip()
-            last.created_at = message.created_at or last.created_at
-            last.attachments.extend(shareable)
+        if _is_notice(message):
+            end = _task_end(message)
+            if end is not None and last is not None and last.sender == "ai":
+                last.parts.append(end)
             continue
-        turns.append(_Turn(message.sender, message.created_at, _text_of(message), list(shareable)))
+        if message.sender != "ai" or last is None or last.sender != "ai":
+            last = Turn(message.sender, message.created_at)
+            turns.append(last)
+        last.created_at = message.created_at or last.created_at
+        last.agent_name = message.agent_name or last.agent_name
+        last.parts += _message_parts(message)
+        last.remote_pictures |= {
+            item.source_url: item for item in message.attachments or [] if item.origin == "remote_image" and item.source_url
+        }
+        if message.sender != "ai":
+            last.command = str((message.command or {}).get("name") or "") if isinstance(message.command, dict) else ""
+            last.canvas_edit = message.canvas_edit if isinstance(message.canvas_edit, dict) else None
+            last.page_ask = message.page_ask if isinstance(message.page_ask, dict) else None
     return turns
 
 
 def conversation_pdf_filename(conversation: ConversationTable, mode: PdfExportMode) -> str:
-    title = conversation.title or conversation.agent_name or "conversation"
-    safe_title = re.sub(r"[^A-Za-z0-9._-]+", "-", title).strip("-._")[:80]
-    safe_mode = {"full": "conversation", "branch": "up-to-message", "message": "message"}[mode]
-    return f"{safe_title or 'conversation'}-{safe_mode}.pdf"
+    """The conversation's title as a file name, in its own letters: a Greek title stays Greek."""
+    title = _NOT_IN_A_FILE_NAME.sub(" ", conversation.title or conversation.agent_name or "")
+    name = " ".join(title.split())[:80].strip(" .") or "conversation"
+    return name + {"full": "", "branch": "-up-to-message", "message": "-message"}[mode] + ".pdf"
 

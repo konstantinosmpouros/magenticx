@@ -10,16 +10,17 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
+from engine.conversations.share_pdf.parts import TaskEnd, TextPart
 from engine.conversations.share_pdf.scope import _answer_with_question, conversation_turns
-from engine.conversations.share_pdf.markdown import _markdown_blocks
 
 T0 = datetime(2026, 11, 13, 10, 0, tzinfo=UTC)
 
 
 def msg(mid: str, sender: str, content: str = "", **extra):
     return SimpleNamespace(
-        id=mid, sender=sender, content=content, created_at=T0, attachments=[],
-        kind=extra.get("kind"), task_notice=extra.get("task_notice"),
+        id=mid, sender=sender, content=content, created_at=T0, attachments=[], raw_events=None, agent_name=None,
+        kind=extra.get("kind"), task_notice=extra.get("task_notice"), command=None, canvas_edit=None, page_ask=None,
+        is_error=False, streaming_status="completed",
     )
 
 
@@ -41,11 +42,11 @@ BRANCH = [
 def test_one_answer_is_one_block_and_notices_are_never_the_users_words():
     turns = conversation_turns(BRANCH)
     assert [t.sender for t in turns] == ["user", "ai"]
-    answer = turns[1].content
-    assert answer.startswith("I'll research it.") and answer.endswith("Final answer.")
-    assert "\x0eGeneral purpose finished · 22s" in answer
-    assert "\x0eCoordinator failed · 2m 14s" in answer
-    assert "<task notification" not in answer
+    assert turns[1].parts == [
+        TextPart("I'll research it."), TaskEnd("General purpose", "success", 22_000),
+        TextPart("The audit is in."), TaskEnd("Coordinator", "error", 134_000),
+        TextPart("Final answer."),
+    ]
 
 
 def test_an_answers_model_calls_become_paragraphs_again():
@@ -56,24 +57,18 @@ def test_an_answers_model_calls_become_paragraphs_again():
         {"type": "CUSTOM", "name": "SUBAGENT_EVENT", "value": {"event": {"type": "TEXT_MESSAGE_CONTENT", "delta": "x"}}},
         {"type": "TEXT_MESSAGE_START"}, {"type": "TEXT_MESSAGE_CONTENT", "delta": "Here is the answer."},
     ]
-    assert conversation_turns([glued])[0].content == "Searching first.\n\nHere is the answer."
+    assert conversation_turns([glued])[0].parts == [TextPart("Searching first.\n\nHere is the answer.")]
 
     # Events that do not match the stored text are not trusted.
     glued.content = "Edited elsewhere."
-    assert conversation_turns([glued])[0].content == "Edited elsewhere."
-
-
-def test_a_notice_line_is_its_own_quiet_block():
-    blocks = _markdown_blocks(conversation_turns(BRANCH)[1].content)
-    notes = [b.text for b in blocks if b.kind == "notice"]
-    assert notes == ["General purpose finished · 22s", "Coordinator failed · 2m 14s"]
+    assert conversation_turns([glued])[0].parts == [TextPart("Edited elsewhere.")]
 
 
 def test_a_message_from_a_task_at_work_prints_nothing():
     row = notice("n1", status="running", duration_ms=None)
     row.task_notice["text"] = "Which one?"
     (block,) = conversation_turns([msg("a1", "ai", "One."), row, msg("a2", "ai", "Two.")])
-    assert block.content == "One.\n\nTwo."
+    assert block.parts == [TextPart("One."), TextPart("Two.")]
 
 
 def test_exporting_this_message_takes_the_whole_answer_and_its_question():

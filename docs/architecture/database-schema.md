@@ -16,6 +16,7 @@ erDiagram
     users ||--o{ user_sessions : "devices signed in on"
     user_sessions ||--o| push_devices : "phone address"
     users ||--o{ notifications : "told on the phone"
+    users ||--o{ problem_reports : "reports"
     users ||--o{ agents : "authors (owner_user_id)"
     users ||--o{ user_agent_tool_prefs : "overrides"
     users ||--o{ user_mcp_servers : "adds"
@@ -190,6 +191,18 @@ erDiagram
         boolean notify_workflows
         boolean notify_agents
         datetime updated_at
+    }
+
+    problem_reports {
+        string id PK
+        string user_id FK
+        text words
+        string source
+        string version
+        string device
+        bytes picture
+        string picture_mime
+        datetime created_at
     }
 
     conversation_reports {
@@ -851,6 +864,25 @@ A user-submitted flag on a conversation. At most one report per conversation is 
 
 ---
 
+### `problem_reports`
+
+"Report a bug": what people say is wrong with the product itself (migration `0111`, [problem-reports](../flows/problem-reports.md)). Not tied to any conversation, and not shown anywhere in the platform.
+
+| Column | Type | Null | Default | Notes |
+| --- | --- | --- | --- | --- |
+| `id` | `String` | No | `gen_uuid()` | PK |
+| `user_id` | `String` | No | — | FK → `users.id` CASCADE, INDEXED: who reported it |
+| `words` | `Text` | No | — | 1 to 2000 characters (the API's rule). Never logged |
+| `source` | `String(8)` | No | — | CHECK `app` / `web` |
+| `version`, `device` | `String(40)`, `String(200)` | No | — | What they were using, as the app or the UI said it |
+| `picture` | `LargeBinary` | Yes | `NULL` | Re-encoded, without metadata. Deferred: a plain load leaves it |
+| `picture_mime` | `String(32)` | Yes | `NULL` | Set exactly when there is a picture |
+| `created_at` | `DateTime` | No | — | INDEXED: read by time, the newest first |
+
+Exported as `account/problem_reports.ndjson`, its pictures beside it.
+
+---
+
 ### `conversation_shares`
 
 A shareable link to a conversation snapshot. The `snapshot_json` column contains a point-in-time copy of the conversation and its messages — independent of the live data so the share remains stable even if the original conversation changes.
@@ -1478,6 +1510,7 @@ One "delete my account" request (plan 32): the purge's state machine **and** the
 | `conversation_reports.conversation_id` | `conversations.id` | CASCADE |
 | `conversation_reports.user_id` | `users.id` | CASCADE |
 | `conversation_reports.message_id` | `messages.id` | SET NULL |
+| `problem_reports.user_id` | `users.id` | CASCADE (the purge also deletes it explicitly) |
 | `conversation_shares.conversation_id` | `conversations.id` | CASCADE |
 | `conversation_shares.owner_user_id` | `users.id` | CASCADE |
 | `conversation_shares.snapshot_until_message_id` | `messages.id` | SET NULL |

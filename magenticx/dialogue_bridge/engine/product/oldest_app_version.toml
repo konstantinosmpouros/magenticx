@@ -1,0 +1,9 @@
+# The oldest version of the mobile app that still works, one line per platform.
+# The app reads it from GET /v1/app/release; whether a newer one is out, it asks
+# the store itself. Checked when the bridge starts.
+#
+# Raising a line locks everyone with an older version out until they update, so
+# it is the owner's own decision, and it takes a release of the bridge.
+
+android = "0.1.0"
+ios = "0.1.0"

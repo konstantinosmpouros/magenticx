@@ -53,6 +53,7 @@ from core.database import (
     MessageEmbeddingTable,
     MessageTable,
     MessageUsageTable,
+    ProblemReportTable,
     ScheduleFireTable,
     ScheduledTaskRunTable,
     ScheduledTaskTable,
@@ -695,6 +696,7 @@ async def _step_user(user_id: str, deletion_id: str, counts: dict[str, Any]) -> 
             (ConversationGroupWorkflowTable, ConversationGroupWorkflowTable.user_id),
             (ConversationGroupTable, ConversationGroupTable.user_id),
             (ConversationReportTable, ConversationReportTable.user_id),
+            (ProblemReportTable, ProblemReportTable.user_id),
             (ConversationShareTable, ConversationShareTable.owner_user_id),
             # Usage rollups (plan 33; the tool rollup, plan 41) outlive deleted conversations by design —
             # spend happened — so they go here, with the account, explicitly.

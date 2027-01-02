@@ -208,7 +208,9 @@ Paginated (`page`, `size` 1–50), newest first; `state=active|ended`, `month=YY
 
 **`POST /v1/conversations/{userId}/{conversationId}/share/export-pdf`** — Export to PDF
 
-Builds the message selection from `messageId` + `mode` identically to a share, then renders a PDF. The PDF is returned directly in the response (not persisted, no token created). See Phase 5.
+Builds the message selection from `messageId` + `mode` identically to a share, then renders a PDF. The PDF is returned directly in the response (not persisted, no token created). See Phase 6.
+
+**`POST /v1/conversations/{userId}/{conversationId}/share/export-pdf/diagrams`** — The Mermaid diagrams in the same selection, for the client to draw and send with the export. See Phase 6.
 
 ### Public Endpoint (no authentication required)
 
@@ -283,26 +285,74 @@ The original shared conversation is never mutated. After the response, the front
 
 ## Phase 6 — PDF Export
 
-The PDF renderer (`engine/conversations/share_pdf/`) is a custom in-house builder — no third-party PDF library.
+The PDF is drawn by our own builder (`engine/conversations/share_pdf/`): no PDF library, no browser, fontTools for the font subsets and Pillow for the pictures. A4, black, white and greys; colours only inside charts, diagrams and pictures. It looks the same whoever reads it, and its own words are in the person's interface language.
 
-**What the PDF contains:**
+```mermaid
+sequenceDiagram
+    participant C as Client (UI or mobile app)
+    participant B as Bridge
+    C->>B: POST …/share/export-pdf/diagrams { messageId, mode, branchPath? }
+    B-->>C: { diagrams: [{ id, source }] }
+    Note over C: draws each with Mermaid, PNG at 2x
+    C->>B: POST …/share/export-pdf { …, diagrams?: [{ id, data }] }
+    Note over B: loads pictures, sources, language, time zone<br/>draws in a worker thread
+    B-->>C: application/pdf
+```
 
-1. **Per-page header:** logo (if present at `engine/conversations/assets/logo.png`), export timestamp, page number
-2. **Title block:** conversation title, agent name, export timestamp, horizontal rule
-3. **Messages:** each rendered with sender label (`YOU` / `ASSISTANT`), timestamp, and Markdown-rendered content
-4. **Sources** (plan 42): citation markers print as `[1]`, `[2]` by first appearance, with the cited pages listed at the end
+### The pages
 
-A message's shareable files are listed under "Attachments:"; an answer's saved remote images are not (the Markdown image already prints as its alt text where the answer shows it).
+The first page opens with the logo, the title, one line (agent, date, number of messages) and a strong rule; the later ones with a small logo, the title and the date. The foot has `magenticx.com` and "2 / 6". A user's message lies on a grey panel, an answer starts with the small logo, the agent's name (a custom agent's own) and the time. **Sources** close the document: number, title, site, each a link.
 
-**An answer reads as the chat shows it** (`conversation_turns`): an orchestrator with background tasks answers in several runs, each after a hidden `task_notification` row. The PDF joins consecutive assistant messages into **one** `ASSISTANT` block and draws each notice between them as a quiet line ("Researcher finished · 2m 14s"), never as the user's message. Exporting "this message" (`mode=message`, the id of the answer's last run) takes the whole answer back to the user's question (`_answer_with_question`). An answer's model calls are separate paragraphs: the bridge now joins them with a blank line when it stores the text, and for answers stored before that, the PDF rebuilds the paragraphs from the run's `TEXT_MESSAGE_START` events when they match the stored text exactly. A message's header is kept with its first lines only, so a long first prompt no longer leaves the first page empty.
+Nothing is cut badly: text wraps by measured width, a number stays with its unit ("700 €"), no single character is left alone on a last line, a heading or a message's name never ends a page, a table row is never divided and its header is repeated, a card, chart, picture or diagram is whole on one page. A short line that introduces a table, code, a formula or a diagram goes with it. A document ends after 600 pages with a line that says so.
 
-**Markdown support in PDF:** headings (h1–h6 with scaled sizes), code blocks (dark background, language tag), tables, bullet/task lists, blockquotes, horizontal rules, bold/italic/strikethrough (rendered to plain weight in PDF). Inline links are rendered as plain text.
+### What each part of an answer becomes
 
-**Font handling:** `_FontRegistry` loads Unicode-capable TrueType fonts (Windows: `ARIALUNI.TTF`, `Nirmala.ttc`; Linux fallbacks: DejaVu, Liberation, Noto). Fonts are subsetted to used codepoints to keep file size small.
+`parts.answer_parts` reads the run's stored events. The cards stand where the chat showed them while the events hold the very text that is stored; an edited or imported answer keeps its stored text with the cards after it.
 
-**Page dimensions:** 8.5" × 11" (612 × 792pt), 56pt margins, 512KB chunk streaming.
+| In the chat | In the PDF |
+| --- | --- |
+| Text | Real Markdown: bold, italic, strikethrough, inline code, headings, nested and numbered lists, tasks, quotes, tables (numbers to the right), code with its language, footnotes, links (`http`, `https`, `mailto` only) |
+| Formula (`$$…$$`) | Drawn (`formulas.py`: fractions, powers, roots, sums, Greek, matrices, cases); what it cannot set is shown as its LaTeX |
+| Chart | Drawn as shapes from the stored data, all eight kinds, with axes, legend and labels (`charts.py`) |
+| Mermaid diagram | The client's picture; without one, its text and a quiet line |
+| Picture (uploaded, presented, or a saved picture from the web) | Shown, made page-sized; one we have no copy of is named, never fetched |
+| File | A chip: type, name, size. A file the agent never presented is left out (`is_shareable`) |
+| Workflow | A card: name, when it runs, its steps on one line, its state now |
+| Schedule | A card: title, how often, next run and state now |
+| Research, Deep research | A card: title, number of sources (found, as the chat's card counts them), state |
+| Live page | A card: title, version |
+| Started conversation | A card: its title |
+| Questions asked | Each question with the answer chosen |
+| Message sent while the agent worked | A smaller grey panel in its place |
+| Sub-agent | One line when it starts (name, task), one centred line when it ends ("Researcher finished in 2 minutes") |
+| Compacted conversation, stopped or failed answer | A centred line |
+| Slash command, comment on a document, question about a page | On the user's panel: the command, the passage, the page's part |
+| Thinking, tool steps, agents' messages to each other, usage | Left out: they are how the answer was made, not what it says. No tool name, id or path is ever printed |
 
-The export endpoint returns PDF bytes directly in the response with `Content-Disposition: attachment`. Nothing is persisted.
+**A state is never an old one.** The events say how a workflow or schedule stood when it was made; the PDF says "On", "Paused" or the next run only as `present.load_present` reads them at the export: the scope's `scheduled_tasks` and `workflow_schedules` rows, and one call for the person's workflows. What was deleted or cannot be reached gets no state word. What ended in the answer itself ("Not approved", "Stopped") stays.
+
+**An answer reads as the chat shows it** (`conversation_turns`): an orchestrator with background tasks answers in several runs, each after a hidden `task_notification` row. The PDF joins them into one turn, each notice a quiet line, never the user's message. Exporting "this message" (`mode=message`, the id of the answer's last run) takes the whole answer back to the user's question (`_answer_with_question`).
+
+### Diagrams are drawn by the client
+
+Mermaid needs a browser and the image has none. So the client first asks which diagrams the chosen messages hold, draws them, and sends them along:
+
+- `POST …/share/export-pdf/diagrams`, same body as the export → `{"diagrams": [{"id", "source"}]}`, in reading order, each once, at most 40. `id` is a hash of the source.
+- The export takes an optional `diagrams: [{"id", "data"}]`, `data` a PNG in base64: at most 40, 3 MB each, 20 MB together (else `422`).
+- A picture is used only when its `id` belongs to these messages and it really is a PNG of at most 16 million pixels. The plain white round it is cut off, so every client's pictures sit the same. Any other is left out and the PDF shows that diagram's text: one bad picture never fails an export.
+- A client draws at twice the natural size, on white, with `htmlLabels: false`, a Gantt chart 720 px wide (`gantt.useWidth`, else its letters come out tiny) with its dates thinned out evenly so that none touch and today's line only inside the plan and stronger pie colours (`MERMAID_PRINT_CONFIG`, `shared/lib/mermaid.ts`; `drawPdfDiagrams`, `shared/lib/diagram-export.ts`).
+
+### Language, time, fonts
+
+The words are in `share_pdf/words/<language>.json`, one file for each interface language with the same keys; the language is the stored one, else the browser's, else English. Times are on the person's stored time zone, else UTC.
+
+The text is **Noto Sans** (four faces), code **DejaVu Sans Mono**; a character they do not have comes from DejaVu Sans. Both are Debian packages in the bridge's image (`fonts-noto-core`, of which only the four faces stay, `fonts-dejavu-core`, `fonts-dejavu-mono`). Chinese, Japanese, Korean and Arabic letters are in none of them and show as empty boxes; emoji become a plain sign ("✅" as "✔") or are left out. Only the used glyphs are embedded, with a map back to text, so the file is small and can be searched and copied.
+
+### Safe with any text
+
+Text from people and web pages enters the file only as hex strings; links open `http`, `https` and `mailto` only; nothing is fetched while drawing. Parsing is linear in the text's length, with bounded nesting. The export loads the events of its own messages only, never a file's bytes except the pictures it shows, one at a time (80 pictures, 20 MB each, 160 MB read in all).
+
+The PDF is returned in the response with `Content-Disposition: attachment`; nothing is persisted.
 
 ---
 
@@ -364,11 +414,11 @@ There are no endpoints to list or resolve reports via the public API. Report man
 | DB tables (shares + reports) | [magenticx/dialogue_bridge/core/database/models.py](../../magenticx/dialogue_bridge/core/database/models.py) | `ConversationShareTable`, `ConversationReportTable` |
 | Public share endpoint | [magenticx/dialogue_bridge/router/conversations/sharing.py](../../magenticx/dialogue_bridge/router/conversations/sharing.py) | `getSharedConversation()` |
 | Shared inference continuation | [magenticx/dialogue_bridge/engine/inference/start.py](../../magenticx/dialogue_bridge/engine/inference/start.py) | `mode == "shared_continue"` |
-| Owner share endpoints | [magenticx/dialogue_bridge/router/conversations/conversations.py](../../magenticx/dialogue_bridge/router/conversations/conversations.py) | `shareConversation()`, `revokeConversationShare()`, `getConversationShares()`, `exportConversationPdf()` |
+| Owner share endpoints | [magenticx/dialogue_bridge/router/conversations/conversations.py](../../magenticx/dialogue_bridge/router/conversations/conversations.py) | `shareConversation()`, `revokeConversationShare()`, `getConversationShares()`, `listPdfDiagrams()`, `exportConversationPdf()` |
 | Snapshot builder | [magenticx/dialogue_bridge/engine/conversations/conversations.py](../../magenticx/dialogue_bridge/engine/conversations/conversations.py) | `build_share_snapshot()`, `build_message_lineage()`, `clone_branch_to_conversation()` |
-| Scoped message selection + PDF | [magenticx/dialogue_bridge/engine/conversations/share_pdf/](../../magenticx/dialogue_bridge/engine/conversations/share_pdf/) | `select_scoped_messages()`, `render_conversation_pdf()`, `_PdfDocument`, `_FontRegistry` |
+| Scoped message selection + PDF | [magenticx/dialogue_bridge/engine/conversations/share_pdf/](../../magenticx/dialogue_bridge/engine/conversations/share_pdf/) | `scope.py` (which messages, turns), `parts.py` (events → cards), `present.py` (how workflows and schedules stand now), `document.py` (`render_conversation_pdf()`), `export.py` (`load_scope()`, `export_pdf()`, `scope_diagrams()`), `markdown.py` + `inline.py`, `blocks.py`, `tables.py`, `charts.py`, `formulas.py`, `cards.py`, `typeset.py` (lines), `flow.py` (pages), `fonts.py`, `pictures.py`, `canvas.py`, `writer.py` (the file) |
 | Pydantic schemas | [magenticx/dialogue_bridge/schema/conversations/sharing.py](../../magenticx/dialogue_bridge/schema/conversations/sharing.py) | `ConversationShareIn`, `ConversationShareResponse`, `SharedConversationDetail` |
-| Frontend API calls | [magenticx/agentic_ui/src/shared/lib/api/](../../magenticx/agentic_ui/src/shared/lib/api/) | `shareConversation()`, `revokeSharedConversationLink()`, `getSharedConversation()`, `startInference()`, `downloadConversationPdfExport()` |
+| Frontend API calls | [magenticx/agentic_ui/src/shared/lib/api/](../../magenticx/agentic_ui/src/shared/lib/api/) | `shareConversation()`, `revokeSharedConversationLink()`, `getSharedConversation()`, `startInference()`, `getPdfDiagrams()`, `downloadConversationPdfExport()`; the two together with the drawing: `features/sharing/lib/pdfExport.ts` |
 | Frontend types | [magenticx/agentic_ui/src/shared/lib/types/](../../magenticx/agentic_ui/src/shared/lib/types/) | `ConversationShareMode`, `ConversationShareResponse`, `SharedConversationDetail` |
 | Citation sources on a share (plan 42) | [magenticx/agentic_ui/src/pages/SharedConvPage.tsx](../../magenticx/agentic_ui/src/pages/SharedConvPage.tsx), [features/chat/hooks/useConversationSources.ts](../../magenticx/agentic_ui/src/features/chat/hooks/useConversationSources.ts), [features/chat/lib/citationText.ts](../../magenticx/agentic_ui/src/features/chat/lib/citationText.ts) | `CitationSourcesContext` provider from `detail.sources`; Copy → numbered references |
 | Share UI handlers | [magenticx/agentic_ui/src/features/sharing/handlers/share.ts](../../magenticx/agentic_ui/src/features/sharing/handlers/share.ts) | `handleCreateShareLink()`, `handleRevokeSharedConversation()` |

@@ -78,7 +78,8 @@ _MAP = """\
   (personality, custom instructions, memory), Voice, Usage, Data controls
   (archived chats, shared links, export), Security (devices, ways to sign in),
   Providers (the keys the models run on), Account. The same menu has Language
-  and Help, with the user guide."""
+  and Help, with the user guide and Report a bug, for when something in
+  magenticX itself does not work."""
 
 _MOBILE = """\
 **The mobile app** has the chat with all of the above, the avatar, and its own

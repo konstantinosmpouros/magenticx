@@ -49,5 +49,30 @@
       "title": "Échec de l’envoi du signalement",
       "description": "Une erreur est survenue lors de l’envoi du signalement. Veuillez réessayer."
     }
+  },
+  "problem": {
+    "close": "Fermer le formulaire",
+    "title": "Signaler un bug",
+    "intro": "Quelque chose ne marche pas comme il faut dans {{product}} ? Dites-le-nous en quelques mots.",
+    "words": "Ce qui n’a pas marché",
+    "wordsPlaceholder": "Qu’avez-vous fait, à quoi vous attendiez-vous et que s’est-il passé ?",
+    "picture": "Image (facultatif)",
+    "addPicture": "Ajouter une image",
+    "pictureHint": "Choisissez, collez ou déposez-en une. PNG, JPEG ou WebP, 5 Mo maximum.",
+    "pictureAlt": "L’image que vous avez ajoutée",
+    "removePicture": "Retirer l’image",
+    "goesAlong": "Envoyé automatiquement avec : {{details}}.",
+    "nothingElse": "Le message part de votre compte. Rien de vos conversations n’est envoyé avec.",
+    "send": "Envoyer",
+    "sending": "Envoi...",
+    "sentTitle": "Merci, c’est bien reçu",
+    "sentBody": "Nous lisons chaque message. Le vôtre nous aide à corriger le bug.",
+    "failed": "L’envoi a échoué. Votre texte est toujours là, veuillez réessayer.",
+    "pictureType": "Ce fichier ne peut pas être ajouté. Choisissez une image PNG, JPEG ou WebP.",
+    "pictureSize": "L’image est trop lourde. Choisissez-en une de 5 Mo maximum.",
+    "pictureBroken": "L’image n’a pas pu être lue. Choisissez-en une autre.",
+    "tooMany_one": "Vous avez envoyé beaucoup de messages. Vous pourrez envoyer le prochain dans {{count}} minute.",
+    "tooMany_many": "Vous avez envoyé beaucoup de messages. Vous pourrez envoyer le prochain dans {{count}} minutes.",
+    "tooMany_other": "Vous avez envoyé beaucoup de messages. Vous pourrez envoyer le prochain dans {{count}} minutes."
   }
 }

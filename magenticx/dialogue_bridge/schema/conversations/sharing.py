@@ -37,11 +37,48 @@ class ConversationShareIn(BaseModel):
         return self
 
 
-class ConversationPdfExportIn(BaseModel):
-    """Export a conversation scope as a transient PDF attachment."""
+#: A PDF export's diagrams: how many, and how large each PNG and all together may be.
+PDF_DIAGRAMS_MAX = 40
+PDF_DIAGRAM_MAX_BYTES = 3 * 1024 * 1024
+PDF_DIAGRAMS_MAX_BYTES = 20 * 1024 * 1024
+
+
+class PdfScopeIn(BaseModel):
+    """The messages a PDF export holds: the whole visible branch, up to a message, or one answer."""
     messageId: str
     mode: Literal["full", "branch", "message"] = "full"
     branchPath: BranchPath = None
+
+
+class PdfDiagram(BaseModel):
+    """A Mermaid diagram of the export's messages, for the client to draw."""
+    id: str
+    source: str
+
+
+class PdfDiagramsOut(BaseModel):
+    """The diagrams of an export's messages in reading order, each once."""
+    diagrams: list[PdfDiagram]
+
+
+class PdfDiagramImage(BaseModel):
+    """The client's drawing of one of them: a PNG, in base64."""
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    data: str = Field(max_length=PDF_DIAGRAM_MAX_BYTES * 4 // 3 + 4)
+
+
+class ConversationPdfExportIn(PdfScopeIn):
+    """Export a conversation scope as a transient PDF attachment.
+
+    ``diagrams`` are optional: one that was not sent shows as its text."""
+    diagrams: list[PdfDiagramImage] = Field(default_factory=list, max_length=PDF_DIAGRAMS_MAX)
+
+    @field_validator("diagrams")
+    @classmethod
+    def _bounded(cls, value: list[PdfDiagramImage]) -> list[PdfDiagramImage]:
+        if sum(len(diagram.data) for diagram in value) > PDF_DIAGRAMS_MAX_BYTES * 4 // 3:
+            raise ValueError("The diagrams are too large together.")
+        return value
 
 
 class ConversationShareResponse(BaseModel):

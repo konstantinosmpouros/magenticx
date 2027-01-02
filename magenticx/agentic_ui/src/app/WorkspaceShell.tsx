@@ -22,6 +22,7 @@ import { useChatKeyboardShortcuts } from "@/features/chat/hooks/useKeyboardShort
 import { BackgroundTasksContext, HitlProvider } from "@/features/inference";
 import { GetStartedCard } from "@/features/onboarding/components/GetStartedCard";
 import { useLessonRun } from "@/features/onboarding/hooks/useLessonRun";
+import ProblemReportDialog from "@/features/reporting/components/ProblemReportDialog";
 import ReportConversationDialog from "@/features/reporting/components/ReportPanel";
 import SearchPanel from "@/features/search/components/SearchPanel";
 import EditProfileDialog from "@/features/settings/components/EditProfileDialog";
@@ -306,6 +307,7 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
     onEditProfile: settingsPanels.openEditProfile,
     onOpenShortcuts: openShortcutsPanel,
     onOpenHelp: settingsPanels.openHelpPanel,
+    onReportProblem: settingsPanels.openProblemReport,
     onOpenLanguage: settingsPanels.openLanguageDialog,
     onLogout: handleLogout,
     onFloatingUiStateChange: overlayMenus.setIsSidebarFloatingUiOpen,
@@ -440,6 +442,7 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
           onEditProfile={sidebarHandlers.onEditProfile}
           onOpenShortcuts={sidebarHandlers.onOpenShortcuts}
           onOpenHelp={sidebarHandlers.onOpenHelp}
+          onReportProblem={sidebarHandlers.onReportProblem}
           onOpenLanguage={sidebarHandlers.onOpenLanguage}
           onLogout={sidebarHandlers.onLogout}
           userProfile={userProfile}
@@ -577,6 +580,11 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
                         settingsPanels.closeHelpPanel();
                         openShortcutsPanel();
                       }}
+                    />
+                    <ProblemReportDialog
+                      open={settingsPanels.showProblemReport}
+                      onClose={settingsPanels.closeProblemReport}
+                      userId={userId}
                     />
 
                     <ReportConversationDialog

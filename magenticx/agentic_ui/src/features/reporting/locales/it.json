@@ -49,5 +49,30 @@
       "title": "Invio della segnalazione non riuscito",
       "description": "Si è verificato un errore durante l'invio della segnalazione. Riprova."
     }
+  },
+  "problem": {
+    "close": "Chiudi il modulo",
+    "title": "Segnala un bug",
+    "intro": "Qualcosa in {{product}} non funziona come dovrebbe? Diccelo in poche parole.",
+    "words": "Che cosa non ha funzionato",
+    "wordsPlaceholder": "Che cosa hai fatto, che cosa ti aspettavi e che cosa è successo invece?",
+    "picture": "Immagine (facoltativa)",
+    "addPicture": "Aggiungi un'immagine",
+    "pictureHint": "Scegline, incollane o trascinane una. PNG, JPEG o WebP, fino a 5 MB.",
+    "pictureAlt": "L'immagine che hai aggiunto",
+    "removePicture": "Rimuovi l'immagine",
+    "goesAlong": "Viene inviato insieme in automatico: {{details}}.",
+    "nothingElse": "Viene inviato dal tuo account. Non viene incluso nulla delle tue conversazioni.",
+    "send": "Invia",
+    "sending": "Invio...",
+    "sentTitle": "Grazie, l'abbiamo ricevuto",
+    "sentBody": "Leggiamo ogni segnalazione. La tua ci aiuta a correggere il bug.",
+    "failed": "Invio non riuscito. Il tuo testo è ancora qui, riprova.",
+    "pictureType": "Questo file non può essere aggiunto. Scegli un'immagine PNG, JPEG o WebP.",
+    "pictureSize": "L'immagine è troppo grande. Scegline una fino a 5 MB.",
+    "pictureBroken": "Non è stato possibile leggere l'immagine. Scegline un'altra.",
+    "tooMany_one": "Hai inviato molte segnalazioni. Potrai inviare la prossima tra {{count}} minuto.",
+    "tooMany_many": "Hai inviato molte segnalazioni. Potrai inviare la prossima tra {{count}} minuti.",
+    "tooMany_other": "Hai inviato molte segnalazioni. Potrai inviare la prossima tra {{count}} minuti."
   }
 }

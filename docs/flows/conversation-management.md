@@ -423,13 +423,7 @@ The share URL is `/share/{token}`. Accessing it calls `GET /v1/shared-conversati
 
 ### PDF Export
 
-`POST /{user_id}/{conversation_id}/share/export-pdf { messageId, mode, branchPath? }` — uses the same `select_scoped_messages()` logic as sharing, then calls `render_conversation_pdf()`. The PDF includes:
-
-- Title, agent name, exported timestamp
-- Each message with role, timestamp, content
-- Markdown rendering (headings, code blocks with language tag, tables, task checkboxes, blockquotes, bullets, horizontal rules, footnotes)
-- Image attachments embedded inline
-- Page numbers in the footer
+`POST /{user_id}/{conversation_id}/share/export-pdf { messageId, mode, branchPath?, diagrams? }` — uses the same `select_scoped_messages()` logic as sharing, then draws the messages with their files, pictures, charts, diagrams and work cards. What the PDF holds and how the client draws its Mermaid diagrams first: [conversation-sharing.md § Phase 6](conversation-sharing.md#phase-6--pdf-export).
 
 The response carries `Content-Disposition: attachment; filename="<title>_<mode>.pdf"` and `Cache-Control: no-store`.
 
@@ -581,7 +575,7 @@ Suggestions are **starter prompts for a new chat**, not follow-ups to an answer.
 | Archived chats and Shared links by month | [engine/conversations/month_lists.py](../../magenticx/dialogue_bridge/engine/conversations/month_lists.py), [DataControlsTab.tsx](../../magenticx/agentic_ui/src/features/settings/components/profile_parts/DataControlsTab.tsx), [profile_parts/data_controls/](../../magenticx/agentic_ui/src/features/settings/components/profile_parts/data_controls/) | the counts and filters; the three rows; `ArchivedChatsPage`, `SharedLinksPage`, `MonthGroups` |
 | Conversation logic | [magenticx/dialogue_bridge/engine/conversations/conversations.py](../../magenticx/dialogue_bridge/engine/conversations/conversations.py), [utils/validators.py](../../magenticx/dialogue_bridge/utils/validators.py) | `init_conv()`, `init_message()`, `copy_uploads()`, `save_private_conversation()`; `validate_convId_full()` |
 | Message CRUD endpoints | [magenticx/dialogue_bridge/router/conversations/messages.py](../../magenticx/dialogue_bridge/router/conversations/messages.py) | `addMessageToConversation`, `updateMessageInConversation`, `likeMessage`, `dislikeMessage` |
-| Share snapshot, scope and PDF | [magenticx/dialogue_bridge/engine/conversations/conversations.py](../../magenticx/dialogue_bridge/engine/conversations/conversations.py), [engine/conversations/sharing.py](../../magenticx/dialogue_bridge/engine/conversations/sharing.py), [engine/conversations/share_pdf/scope.py](../../magenticx/dialogue_bridge/engine/conversations/share_pdf/scope.py), [document.py](../../magenticx/dialogue_bridge/engine/conversations/share_pdf/document.py) | `build_share_snapshot()`; the share row and token; `select_scoped_messages()`, `render_conversation_pdf()` |
+| Share snapshot, scope and PDF | [magenticx/dialogue_bridge/engine/conversations/conversations.py](../../magenticx/dialogue_bridge/engine/conversations/conversations.py), [engine/conversations/sharing.py](../../magenticx/dialogue_bridge/engine/conversations/sharing.py), [engine/conversations/share_pdf/scope.py](../../magenticx/dialogue_bridge/engine/conversations/share_pdf/scope.py), [document.py](../../magenticx/dialogue_bridge/engine/conversations/share_pdf/document.py) | `build_share_snapshot()`; the share row and token; `select_scoped_messages()`, `export_pdf()`, `render_conversation_pdf()` |
 | Message lineage builder | [magenticx/dialogue_bridge/engine/conversations/conversations.py](../../magenticx/dialogue_bridge/engine/conversations/conversations.py) | `build_message_lineage()`, `clone_branch_to_conversation()` |
 | Titles + retitle from the branch | [magenticx/dialogue_bridge/engine/conversations/titles.py](../../magenticx/dialogue_bridge/engine/conversations/titles.py) | `resolve_conversation_title`, `generate_conversation_title` (first title on the main model); `branch_messages`, `branch_excerpt`, `retitle_conversation` (`POST …/title/generate`) |
 | Starter suggestions | [magenticx/dialogue_bridge/router/agents/catalog.py](../../magenticx/dialogue_bridge/router/agents/catalog.py), [engine/conversations/suggestions.py](../../magenticx/dialogue_bridge/engine/conversations/suggestions.py) | `GET /v1/catalog/{user_id}/suggestions`, `generate_conversation_suggestions` |

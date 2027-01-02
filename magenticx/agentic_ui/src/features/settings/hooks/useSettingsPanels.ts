@@ -39,6 +39,7 @@ export function useSettingsPanels({
   // sidebar profile menu's Help submenu and the Alt+/ shortcut.
   const [showShortcutsPanel, setShowShortcutsPanel] = useState(false);
   const [showHelpPanel, setShowHelpPanel] = useState(false);
+  const [showProblemReport, setShowProblemReport] = useState(false);
   // The small Language dialog (plan 54), opened from the profile menu. A Radix
   // dialog: it closes itself on Escape, so it stays out of the shell's cascade.
   const [showLanguageDialog, setShowLanguageDialog] = useState(false);
@@ -67,6 +68,8 @@ export function useSettingsPanels({
   const closeShortcutsPanel = useCallback(() => setShowShortcutsPanel(false), []);
   const openHelpPanel = useCallback(() => setShowHelpPanel(true), []);
   const closeHelpPanel = useCallback(() => setShowHelpPanel(false), []);
+  const openProblemReport = useCallback(() => setShowProblemReport(true), []);
+  const closeProblemReport = useCallback(() => setShowProblemReport(false), []);
   const openLanguageDialog = useCallback(() => setShowLanguageDialog(true), []);
   const closeLanguageDialog = useCallback(() => setShowLanguageDialog(false), []);
 
@@ -75,6 +78,7 @@ export function useSettingsPanels({
     showEditProfile,
     showShortcutsPanel,
     showHelpPanel,
+    showProblemReport,
     showLanguageDialog,
     openProfilePanel,
     closeProfilePanel,
@@ -84,6 +88,8 @@ export function useSettingsPanels({
     closeShortcutsPanel,
     openHelpPanel,
     closeHelpPanel,
+    openProblemReport,
+    closeProblemReport,
     openLanguageDialog,
     closeLanguageDialog,
     /** Logout clears the panel directly; exposed for that one caller. */

@@ -1,12 +1,20 @@
 /**
- * Download of a Mermaid diagram from an answer as a PNG image. The diagram is
- * taken from the rendered SVG, so the file shows exactly what the user sees.
+ * A Mermaid diagram as a PNG image: downloaded from an answer, taken from the
+ * rendered SVG so the file shows exactly what the user sees, or drawn from its
+ * source for a conversation's PDF.
  */
 
 import { triggerBrowserDownload } from "./download";
+import { drawDiagramForPrint } from "./mermaid";
+import type { PdfDiagram, PdfDiagramImage } from "./types";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const XLINK_NS = "http://www.w3.org/1999/xlink";
+
+/** What the PDF export takes: per picture and for all of them, in bytes, and the longest edge it keeps. */
+const PDF_PICTURE_BYTES = 3 * 1024 * 1024;
+const PDF_PICTURES_BYTES = 20 * 1024 * 1024;
+const PDF_PICTURE_EDGE = 2200;
 
 /** `diagram-YYYYMMDD-HHMM.png`, local time. */
 function diagramFileName(now: Date = new Date(), extension = "png"): string {
@@ -94,4 +102,42 @@ export async function downloadDiagramPng(
       diagramFileName(now, "svg"),
     );
   }
+}
+
+/** A file's bytes in base64. */
+function toBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",", 2)[1] ?? "");
+    reader.onerror = () => reject(new Error("diagram could not be read"));
+    reader.readAsDataURL(blob);
+  });
+}
+
+/** One diagram drawn for the PDF, twice its size unless that is more than the page can show. */
+async function diagramPicture(source: string): Promise<Blob> {
+  const svg = await drawDiagramForPrint(source);
+  const { width, height } = svgSize(svg);
+  return svgToPngBlob(svg, { scale: Math.min(2, PDF_PICTURE_EDGE / Math.max(width, height)) });
+}
+
+/**
+ * The diagrams as pictures for the PDF. One that does not draw (its code is
+ * broken, its picture too large) is left out: the PDF shows its text instead.
+ */
+export async function drawPdfDiagrams(diagrams: PdfDiagram[]): Promise<PdfDiagramImage[]> {
+  const pictures: PdfDiagramImage[] = [];
+  let bytes = 0;
+  // One at a time: Mermaid measures each drawing on the page itself.
+  for (const { id, source } of diagrams) {
+    try {
+      const picture = await diagramPicture(source);
+      if (picture.size > PDF_PICTURE_BYTES || bytes + picture.size > PDF_PICTURES_BYTES) continue;
+      bytes += picture.size;
+      pictures.push({ id, data: await toBase64(picture) });
+    } catch {
+      continue;
+    }
+  }
+  return pictures;
 }

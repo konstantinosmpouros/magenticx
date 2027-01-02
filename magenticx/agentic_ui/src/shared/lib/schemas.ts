@@ -2009,6 +2009,9 @@ export type ExportToken = z.infer<typeof ExportTokenSchema>;
 const isoOrNull = (value: unknown): string | null =>
   typeof value === "string" && value && !Number.isNaN(Date.parse(value)) ? value : null;
 
+// The answer to a bug that was reported (docs/flows/problem-reports.md).
+export const ProblemReportCreatedSchema = z.object({ id: z.string() });
+
 // An account scheduled for deletion, as `/auth/session` reports it. Null unless
 // both dates are present and valid — a half-formed value must never put the
 // user on the pending-deletion screen.
@@ -3076,6 +3079,13 @@ export const ShareMonthsSchema = z.object({
   ended: z.array(MonthCountSchema),
 });
 export type ShareMonths = z.infer<typeof ShareMonthsSchema>;
+/** The Mermaid diagrams a PDF export would hold: this browser draws them, the PDF has no Mermaid of its own. */
+export const PdfDiagramsSchema = z.object({
+  diagrams: z.array(z.object({ id: z.string(), source: z.string() })),
+});
+export type PdfDiagram = z.infer<typeof PdfDiagramsSchema>["diagrams"][number];
+/** One of them drawn: a PNG in base64. */
+export type PdfDiagramImage = { id: string; data: string };
 /** The two tabs of the Shared links page. */
 export type ShareState = "active" | "ended";
 

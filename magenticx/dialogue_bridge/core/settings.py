@@ -1164,6 +1164,19 @@ class ProfileSettings(BaseSettings):
     avatar_size_px: int = Field(256, ge=64, le=1024, validation_alias="AVATAR_SIZE_PX")
 
 
+class ProblemReportSettings(BaseSettings):
+    """The picture that may come with a reported bug.
+
+    Refused above ``picture_max_bytes`` before it is decoded, and stored with its
+    longest side at most ``picture_max_side_px``.
+    """
+    model_config = _BASE_MODEL_CONFIG
+
+    picture_max_bytes: int = Field(5 * 1024 * 1024, ge=1024, validation_alias="PROBLEM_PICTURE_MAX_BYTES")
+    picture_max_pixels: int = Field(40_000_000, ge=65_536, validation_alias="PROBLEM_PICTURE_MAX_PIXELS")
+    picture_max_side_px: int = Field(2000, ge=256, validation_alias="PROBLEM_PICTURE_MAX_SIDE_PX")
+
+
 class AccountDeletionSettings(BaseSettings):
     """"Delete account" (plan 32): a request, a grace period, then a resumable purge.
 
@@ -2083,6 +2096,12 @@ class RateLimitSettings(BaseSettings):
     notifications_write_window_seconds: int = Field(60, validation_alias="NOTIFICATIONS_WRITE_RATE_LIMIT_WINDOW_SECONDS")
     notifications_seen_max_attempts: int = Field(120, validation_alias="NOTIFICATIONS_SEEN_RATE_LIMIT_MAX_ATTEMPTS")
     notifications_seen_window_seconds: int = Field(60, validation_alias="NOTIFICATIONS_SEEN_RATE_LIMIT_WINDOW_SECONDS")
+    # The app asks whether it is too old, without a session: per client IP.
+    app_release_max_attempts: int = Field(60, validation_alias="APP_RELEASE_RATE_LIMIT_MAX_ATTEMPTS")
+    app_release_window_seconds: int = Field(60, validation_alias="APP_RELEASE_RATE_LIMIT_WINDOW_SECONDS")
+    # Reporting a problem with the product.
+    problem_report_max_attempts: int = Field(10, validation_alias="PROBLEM_REPORT_RATE_LIMIT_MAX_ATTEMPTS")
+    problem_report_window_seconds: int = Field(3600, validation_alias="PROBLEM_REPORT_RATE_LIMIT_WINDOW_SECONDS")
     thumbnail_max_attempts: int = Field(600, validation_alias="THUMBNAIL_RATE_LIMIT_MAX_ATTEMPTS")
     thumbnail_window_seconds: int = Field(60, validation_alias="THUMBNAIL_RATE_LIMIT_WINDOW_SECONDS")
     # Live pages: opening one (its card's preview does too), the files an open
@@ -2338,6 +2357,7 @@ class Settings(BaseSettings):
     mcp: McpSettings = Field(default_factory=McpSettings)
     providers: ProviderSettings = Field(default_factory=ProviderSettings)
     profile:ProfileSettings = Field(default_factory=ProfileSettings)
+    problem_report: ProblemReportSettings = Field(default_factory=ProblemReportSettings)
     generation: GenerationSettings = Field(default_factory=GenerationSettings)
     embeddings: EmbeddingsSettings = Field(default_factory=EmbeddingsSettings)
     http: HttpTimeoutSettings = Field(default_factory=HttpTimeoutSettings)

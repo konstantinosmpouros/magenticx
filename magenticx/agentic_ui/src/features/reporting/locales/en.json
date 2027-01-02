@@ -49,5 +49,29 @@
       "title": "Failed to submit report",
       "description": "There was an error submitting the report. Please try again."
     }
+  },
+  "problem": {
+    "close": "Close the bug form",
+    "title": "Report a bug",
+    "intro": "Found something in {{product}} that doesn't work as it should? Tell us in a few words.",
+    "words": "What went wrong",
+    "wordsPlaceholder": "What did you do, what did you expect, and what happened instead?",
+    "picture": "Picture (optional)",
+    "addPicture": "Add a picture",
+    "pictureHint": "Choose, paste or drop one. PNG, JPEG or WebP, up to 5 MB.",
+    "pictureAlt": "The picture you added",
+    "removePicture": "Remove the picture",
+    "goesAlong": "Goes along by itself: {{details}}.",
+    "nothingElse": "It is sent from your account. Nothing from your conversations goes with it.",
+    "send": "Send",
+    "sending": "Sending...",
+    "sentTitle": "Thank you, we got it",
+    "sentBody": "We read every report. Yours helps us fix the bug.",
+    "failed": "It could not be sent. What you wrote is still here, please try again.",
+    "pictureType": "This file can't be added. Choose a PNG, JPEG or WebP picture.",
+    "pictureSize": "The picture is too large. Choose one up to 5 MB.",
+    "pictureBroken": "This picture could not be read. Choose another one.",
+    "tooMany_one": "You have sent many reports. You can send the next one in {{count}} minute.",
+    "tooMany_other": "You have sent many reports. You can send the next one in {{count}} minutes."
   }
 }

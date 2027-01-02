@@ -7,12 +7,14 @@ import type {
   ConversationShareMode,
   ConversationShareResponse,
   MonthPage,
+  PdfDiagram,
+  PdfDiagramImage,
   ShareMonths,
   ShareState,
   SharedConversationDetail,
 } from "../types";
 import { requestJson, requestRaw, requestVoid } from "../http";
-import { ShareMonthsSchema, WireObjectArraySchema, WireObjectSchema } from "../schemas";
+import { PdfDiagramsSchema, ShareMonthsSchema, WireObjectArraySchema, WireObjectSchema } from "../schemas";
 import { transformSharedConversationDetail } from "../consts";
 import { getFilenameFromDisposition, triggerBrowserDownload } from "../download";
 import { CONVERSATIONS_BASE_PATH, SHARED_CONVERSATIONS_BASE_PATH } from "./paths";
@@ -57,6 +59,27 @@ export async function shareConversation(
   };
 }
 
+/** The diagrams in the messages an export would hold, for `downloadConversationPdfExport` to send drawn. */
+export async function getPdfDiagrams(
+  userId: string,
+  conversationId: string,
+  messageId: string,
+  mode: ConversationShareMode,
+  branchPath?: string[],
+): Promise<PdfDiagram[]> {
+  const { diagrams } = await requestJson(
+    `${CONVERSATIONS_BASE_PATH}/${userId}/${conversationId}/share/export-pdf/diagrams`,
+    {
+      method: "POST",
+      csrf: true,
+      body: { messageId, mode, ...(branchPath?.length ? { branchPath } : {}) },
+      schema: PdfDiagramsSchema,
+      fallbackMessage: i18n.t("common:errors.api.failedExportPdf"),
+    },
+  );
+  return diagrams;
+}
+
 // Download a transient PDF export for a conversation share scope.
 export async function downloadConversationPdfExport(
   userId: string,
@@ -64,6 +87,7 @@ export async function downloadConversationPdfExport(
   messageId: string,
   mode: ConversationShareMode = "full",
   branchPath?: string[],
+  diagrams: PdfDiagramImage[] = [],
 ): Promise<void> {
   const res = await requestRaw(
     `${CONVERSATIONS_BASE_PATH}/${userId}/${conversationId}/share/export-pdf`,
@@ -75,6 +99,7 @@ export async function downloadConversationPdfExport(
         messageId,
         mode,
         ...(branchPath?.length ? { branchPath } : {}),
+        ...(diagrams.length ? { diagrams } : {}),
       },
       fallbackMessage: i18n.t("common:errors.api.failedExportPdf"),
     },

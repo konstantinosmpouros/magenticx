@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import ChatSidebar from "@/features/chat/components/ChatSidebar";
@@ -148,5 +148,19 @@ describe("sidebar top menu on a short window", () => {
     setWindowHeight(760);
     renderSidebar({ activePage: "agents" });
     expect(entry("More pages").getAttribute("data-active")).toBe("true");
+  });
+});
+
+describe("Report a bug", () => {
+  it("is in the profile menu's Help, once", async () => {
+    const onReportProblem = vi.fn();
+    renderSidebar({ onReportProblem });
+    fireEvent.keyDown(screen.getByRole("button", { name: /profile/i }), { key: "Enter" });
+    const help = await screen.findByRole("menuitem", { name: "Help" });
+    expect(screen.queryByRole("menuitem", { name: /bug/i })).toBeNull();
+    help.focus();
+    fireEvent.keyDown(help, { key: "ArrowRight" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Report a bug" }));
+    await waitFor(() => expect(onReportProblem).toHaveBeenCalledOnce());
   });
 });

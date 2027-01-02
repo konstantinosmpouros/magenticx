@@ -616,8 +616,8 @@ def is_shareable(attachment: AttachmentTable) -> bool:
     Uploads and the files the agent presented, yes. A file the agent only wrote
     — stored so the owner never loses it — is the owner's alone. A saved remote
     image (``remote_image``) is part of the answer as shown, so a share carries
-    it too: the viewer sees the picture without anyone fetching it again (the
-    PDF export leaves it out — see ``share_pdf.scope.conversation_turns``).
+    it too: the viewer sees the picture without anyone fetching it again, and
+    the PDF draws it where the text names it.
     """
     return attachment.origin != "generated" or bool(attachment.presented)
 

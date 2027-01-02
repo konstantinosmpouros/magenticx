@@ -94,6 +94,14 @@ Off while `FCM_SERVICE_ACCOUNT` is empty. With it, one of the two keys is mandat
 | `FCM_PRIVATE_KEY` / `FCM_PRIVATE_KEY_FILE` | (secret) | Local dev: that account's private key, a PEM on one line with `\n`. Only the key, never Google's JSON. Wins over the HSM key. |
 | `FCM_KMS_KEY_ID` / `FCM_KMS_KEY_VERSION` | (empty) | Dennis: the HSM signing key and its version, in the service of `SESSION_SIGNING_BACKEND` and with its principal. On `azure` only the version, as the full versioned key URL. |
 
+### Reported bugs (`ProblemReportSettings`)
+
+See [problem-reports](../flows/problem-reports.md).
+
+| Env var | Default | What it does |
+| --- | --- | --- |
+| `PROBLEM_PICTURE_MAX_BYTES` / `_MAX_PIXELS` / `_MAX_SIDE_PX` | `5242880` / `40000000` / `2000` | A report's picture: refused above the first two, stored with its longest side at most the third. |
+
 ### JWT (`JWTSettings`)
 
 | Env var | Default | What it does | Bounds |
@@ -187,7 +195,7 @@ Required: `OIDC_ISSUER` + `OIDC_CLIENT_ID` + `OIDC_CLIENT_SECRET` for `oidc`; fo
 | `SPEECH_RATE_LIMIT_MAX_ATTEMPTS` | `20` | Speech calls (dictation, read-aloud, previews) per window (per user). |
 | `SPEECH_RATE_LIMIT_WINDOW_SECONDS` | `60` | Speech rate-limit window. |
 | `VOICE_TURN_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `120` / `60` | Voice mode's turns per user: transcribing a spoken turn and speaking pieces of the answer (`/v1/voice/agent/…`). |
-| `EXPORT_PDF_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `60` | Conversation PDF exports (CPU-heavy render) per user. |
+| `EXPORT_PDF_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `60` | Conversation PDF exports (CPU-heavy render) per user; the list of their diagrams counts apart, with the same limit. |
 | `SHARE_CREATE_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `60` | Share-link creation (mints public tokens) per user. |
 | `SKILL_UPLOAD_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `60` | Custom-skill uploads (agents-service disk writes) per user. |
 | `UI_LANGUAGE_READ_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `120` / `60` | Reads of the interface language (`GET /v1/preferences/{uid}/ui-language`, once per sign-in) per user. |
@@ -196,6 +204,8 @@ Required: `OIDC_ISSUER` + `OIDC_CLIENT_ID` + `OIDC_CLIENT_SECRET` for `oidc`; fo
 | `SKILL_CATALOGUE_DETAIL_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `30` / `60` | Catalogue skills opened (inspected before an Add) per verified session. Its own bucket, tighter than search: the first open of a skill nobody holds makes the agents service download it. |
 | `EXPORT_TOKEN_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `60` | Data-export download tokens per user (the export itself is bounded by the cooldown column). |
 | `ACCOUNT_DELETION_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `3600` | Requesting or cancelling an account deletion, per user. |
+| `APP_RELEASE_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `60` / `60` | Asking for the oldest app version that works (`GET /v1/app/release`, no session), per client IP. |
+| `PROBLEM_REPORT_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `3600` | Reporting a problem (`POST /v1/problems/{user}`), per user. |
 | `COMMANDS_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `120` / `60` | The composer's slash-command menu (`GET /v1/commands/{user}/{agent}`), per user. |
 | `PROFILE_UPDATE_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `20` / `3600` | Changing the display name or photo in Edit profile, per user. |
 | `AVATAR_MAX_UPLOAD_BYTES` | `5242880` | Largest photo upload accepted; refused while reading, before decoding. |

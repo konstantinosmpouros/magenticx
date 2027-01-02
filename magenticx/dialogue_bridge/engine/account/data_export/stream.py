@@ -34,6 +34,7 @@ from engine.account.data_export.archive import (
     _Emitter,
     _json_file,
     _ndjson,
+    _problem_pictures,
 )
 from engine.account.data_export.columns import (
     _PREFERENCES,
@@ -70,6 +71,7 @@ from engine.account.data_export.queries import (
     _model_override_rows,
     _model_server_rows,
     _pages,
+    _problem_report_rows,
     _provider_rows,
     _schedule_fire_rows,
     _sign_in_method_rows,
@@ -195,6 +197,7 @@ async def stream_export(user_id: str, *, include_attachments: bool, claim: Expor
             _ndjson(zs, em, "account/secrets.ndjson",
                     secret_export_rows(user_id, page_rows=settings.export.page_rows,
                                        session_factory=SessionLocal)),
+            _ndjson(zs, em, "account/problem_reports.ndjson", _problem_report_rows(user_id, include_attachments)),
             _ndjson(zs, em, "conversations/conversations.ndjson", _conversation_rows(user_id)),
             _ndjson(zs, em, "conversations/groups.ndjson", _conversation_group_rows(user_id)),
             _ndjson(zs, em, "conversations/messages.ndjson", _all_messages(user_id)),
@@ -224,6 +227,7 @@ async def stream_export(user_id: str, *, include_attachments: bool, claim: Expor
             _ndjson(zs, em, "workflows/run_events.ndjson", _all_workflow_run_events(user_id)),
         ]
         if include_attachments:
+            parts.append(_problem_pictures(zs, em, user_id))
             parts.append(_attachment_files(zs, em, user_id))
         parts.append(_agents_and_skills(zs, em, user_id))
 

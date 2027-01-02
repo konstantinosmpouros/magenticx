@@ -16,6 +16,7 @@ from core.database import (
     ConversationTaskTable,
     MessageTable,
     MessageUsageTable,
+    ProblemReportTable,
     ScheduledTaskRunTable,
     ScheduledTaskTable,
     ScheduleFireTable,
@@ -155,6 +156,12 @@ _REPORTS = (
     ConversationReportTable.message_id, ConversationReportTable.reason,
     ConversationReportTable.details, ConversationReportTable.status,
     ConversationReportTable.created_at,
+)
+# Problems with the product they reported. The picture is a file of its own.
+_PROBLEM_REPORTS = (
+    ProblemReportTable.id, ProblemReportTable.words, ProblemReportTable.source, ProblemReportTable.version,
+    ProblemReportTable.device, ProblemReportTable.created_at,
+    ProblemReportTable.picture_mime,
 )
 # Shares are listed so the user knows what they shared — never the link token
 # (anyone holding the file could open the conversation) nor the snapshot copy.

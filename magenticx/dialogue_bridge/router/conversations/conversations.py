@@ -21,6 +21,8 @@ from schema import (
     ConversationForkIn,
     ConversationIn,
     ConversationPdfExportIn,
+    PdfDiagramsOut,
+    PdfScopeIn,
     ConversationReportIn,
     ConversationShareIn,
     ConversationShareListItem,
@@ -40,6 +42,7 @@ from schema import (
 from core.auth.session import AuthUser, require_csrf_protection
 from core.security.rate_limit import (
     compaction_rate_limit,
+    export_pdf_diagrams_rate_limit,
     export_pdf_rate_limit,
     share_create_rate_limit,
     side_question_rate_limit,
@@ -53,14 +56,13 @@ from engine.conversations.sources import (
     fetch_conversation_sources,
 )
 from utils.http import encode_disposition
-from utils.citations import has_citation_markers
 from engine.automation.scheduled_task_views import schedule_of, tell_schedules
 from engine.conversations.live_rows import tell_screens
 from engine.inference.channel import publish_row_removed
 from engine.inference.chat_allows import take_back_tool
 from engine.conversations.file_branches import branch_of_path
+from engine.conversations.share_pdf.export import export_pdf, load_scope, scope_diagrams
 from engine.conversations.share_pdf.scope import conversation_pdf_filename, select_scoped_messages
-from engine.conversations.share_pdf.document import render_conversation_pdf
 from engine.conversations.conversations import (
     _preview,
     build_message_lineage,
@@ -299,6 +301,30 @@ async def shareConversation(
 
 
 @router.post(
+    "/{user_id}/{conversation_id}/share/export-pdf/diagrams",
+    response_model=PdfDiagramsOut,
+    summary="List the diagrams a PDF export would hold, for the client to draw",
+)
+async def listPdfDiagrams(
+    user_id: str,
+    conversation_id: str,
+    payload: PdfScopeIn,
+    _user: AuthUser = Depends(validate_userId),
+    _: None = Depends(require_csrf_protection),
+    _rate_limited: None = Depends(export_pdf_diagrams_rate_limit),
+    current_conv: ConversationTable = Depends(validate_convId),
+    db: AsyncSession = Depends(get_db),
+):
+    """The Mermaid sources of the chosen messages. Mermaid needs a browser, so the
+    client draws them and sends the pictures with the export."""
+    set_context(user_id=user_id, conversation_id=conversation_id, message_id=payload.messageId)
+    messages = await load_scope(db, current_conv, payload.messageId, payload.mode, payload.branchPath)
+    if not messages:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Message not found in conversation.")
+    return PdfDiagramsOut(diagrams=await asyncio.to_thread(scope_diagrams, messages))
+
+
+@router.post(
     "/{user_id}/{conversation_id}/share/export-pdf",
     summary="Create a transient PDF export for a conversation share scope",
 )
@@ -312,24 +338,15 @@ async def exportConversationPdf(
     # After auth + CSRF on purpose: the bucket is keyed on the path's {user_id},
     # so it must only ever count requests that user actually made.
     _rate_limited: None = Depends(export_pdf_rate_limit),
-    current_conv: ConversationTable = Depends(validate_convId_full),
+    current_conv: ConversationTable = Depends(validate_convId),
+    db: AsyncSession = Depends(get_db),
 ):
     """Return a generated PDF for the requested share scope without persisting it."""
     set_context(user_id=user_id, conversation_id=conversation_id, message_id=payload.messageId)
-    messages = select_scoped_messages(current_conv, payload.messageId, payload.mode, payload.branchPath)
+    messages = await load_scope(db, current_conv, payload.messageId, payload.mode, payload.branchPath)
     if not messages:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Message not found in conversation.")
-
-    # Citation markers print as [1], [2] with a source list (plan 42); the
-    # sources are fetched only when an exported message cites something.
-    sources = (
-        {source.id: source for source in await fetch_conversation_sources(user_id, conversation_id)}
-        if has_citation_markers(message.content for message in messages)
-        else {}
-    )
-    # CPU-heavy and synchronous: on the event loop it would stall every other
-    # user's streams and requests while it renders.
-    pdf_bytes = await asyncio.to_thread(render_conversation_pdf, current_conv, messages, sources)
+    pdf_bytes = await export_pdf(db, user_id, current_conv, messages, payload.diagrams)
     filename = conversation_pdf_filename(current_conv, payload.mode)
     logger.info(
         "conversation_pdf_exported",

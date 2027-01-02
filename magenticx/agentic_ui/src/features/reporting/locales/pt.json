@@ -49,5 +49,30 @@
       "title": "Falha ao enviar a denúncia",
       "description": "Ocorreu um erro ao enviar a denúncia. Tente novamente."
     }
+  },
+  "problem": {
+    "close": "Fechar o formulário",
+    "title": "Relatar um bug",
+    "intro": "Algo no {{product}} não funciona como deveria? Conte para nós em poucas palavras.",
+    "words": "O que deu errado",
+    "wordsPlaceholder": "O que você fez, o que esperava e o que aconteceu em vez disso?",
+    "picture": "Imagem (opcional)",
+    "addPicture": "Adicionar uma imagem",
+    "pictureHint": "Escolha, cole ou arraste uma. PNG, JPEG ou WebP, até 5 MB.",
+    "pictureAlt": "A imagem que você adicionou",
+    "removePicture": "Remover a imagem",
+    "goesAlong": "Vai junto automaticamente: {{details}}.",
+    "nothingElse": "É enviado da sua conta. Nada das suas conversas vai junto.",
+    "send": "Enviar",
+    "sending": "Enviando...",
+    "sentTitle": "Obrigado, recebemos",
+    "sentBody": "Lemos todos os relatos. O seu nos ajuda a corrigir o bug.",
+    "failed": "Não foi possível enviar. O seu texto continua aqui, tente novamente.",
+    "pictureType": "Este arquivo não pode ser adicionado. Escolha uma imagem PNG, JPEG ou WebP.",
+    "pictureSize": "A imagem é grande demais. Escolha uma de até 5 MB.",
+    "pictureBroken": "Não foi possível ler a imagem. Escolha outra.",
+    "tooMany_one": "Você enviou muitos relatos. Poderá enviar o próximo em {{count}} minuto.",
+    "tooMany_many": "Você enviou muitos relatos. Poderá enviar o próximo em {{count}} minutos.",
+    "tooMany_other": "Você enviou muitos relatos. Poderá enviar o próximo em {{count}} minutos."
   }
 }

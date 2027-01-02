@@ -1,70 +1,41 @@
 from __future__ import annotations
 
+import base64
+import io
+import re
 import threading
 from datetime import datetime, timezone
-from pathlib import Path
 
 import pytest
+from fastapi import HTTPException
+from PIL import Image, ImageDraw
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-import router.conversations.conversations as conversations_router
-from engine.conversations.share_pdf import document as share_pdf_document
-from core.database import AgentTable, AttachmentTable, ConversationTable, MessageTable
-from engine.conversations.share_pdf.fonts import _FontRegistry, _UnicodeFont
-from engine.conversations.share_pdf.markdown import (
-    _clean_inline_markdown,
-    _clean_text,
-    _is_table_separator,
-    _markdown_blocks,
-    _split_table_row,
-    _wrap_text,
+import engine.conversations.share_pdf.export as pdf_export
+import engine.conversations.share_pdf.present as pdf_present
+from core.database import (
+    AgentTable, AttachmentTable, BlobTable, ConversationTable, MessageTable, ScheduledTaskTable, UserTable,
+    WorkflowScheduleTable,
 )
+from engine.account.preferences import set_ui_language
+from engine.conversations.share_pdf.document import render_conversation_pdf
 from engine.conversations.share_pdf.scope import (
     _messages_from_branch_path,
     conversation_pdf_filename,
     select_scoped_messages,
 )
-from engine.conversations.share_pdf.document import render_conversation_pdf
+from pdf_fonts import pages_of, text_of, use_host_fonts
+from schema import WorkflowOut
 
 
 def utcnow() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
-# The real _FontRegistry.load() only probes WSL (/mnt/c/...) and Linux font
-# paths, so it raises on a native-Windows test host. We swap discovery for a
-# real local TrueType font so every downstream render/encode/subset/build path
-# still runs against genuine font machinery.
-_FONT_CANDIDATES = [
-    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-    "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
-    "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
-    "C:/Windows/Fonts/arial.ttf",
-    "C:/Windows/Fonts/ARIALUNI.TTF",
-    "C:/Windows/Fonts/segoeui.ttf",
-]
-
-
-def _find_font() -> Path | None:
-    for candidate in _FONT_CANDIDATES:
-        path = Path(candidate)
-        if path.exists():
-            return path
-    return None
-
-
 @pytest.fixture(autouse=True)
-def patch_font_registry(monkeypatch):
-    font_path = _find_font()
-    if font_path is None:
-        pytest.skip("No local TrueType font available to drive PDF font machinery.")
-
-    def fake_load(cls) -> _FontRegistry:
-        return _FontRegistry([_UnicodeFont(font_path, font_number=0, resource_name="F1")])
-
-    monkeypatch.setattr(_FontRegistry, "load", classmethod(fake_load))
-    return font_path
+def host_fonts(monkeypatch):
+    use_host_fonts(monkeypatch)
 
 
 def _msg(
@@ -100,109 +71,6 @@ def _conv(*, title: str | None = "My Conversation", agent_name: str | None = "Te
     return conversation
 
 
-# ---------------------------------------------------------------------------
-# Markdown / text helpers (direct unit)
-# ---------------------------------------------------------------------------
-
-
-def test_clean_text_collapses_whitespace_and_nulls():
-    assert _clean_text("  a\t\n b\x00c  ") == "a b c"
-
-
-def test_clean_inline_markdown_strips_formatting():
-    raw = (
-        "**bold** _italic_ `code` [link](http://x) ![alt](http://i.png) "
-        "<!-- comment --> <span>tag</span> [^fn] __strong__ *em*"
-    )
-    cleaned = _clean_inline_markdown(raw)
-    assert "**" not in cleaned
-    assert "`" not in cleaned
-    assert "bold" in cleaned
-    assert "italic" in cleaned
-    assert "code" in cleaned
-    assert "link" in cleaned
-    assert "alt" in cleaned
-    # HTML tags are stripped but their inner text survives
-    assert "<span>" not in cleaned and "</span>" not in cleaned
-    assert "tag" in cleaned
-    assert "comment" not in cleaned
-
-
-def test_clean_inline_markdown_image_without_alt_uses_placeholder():
-    assert _clean_inline_markdown("![](http://i.png)") == "[image]"
-
-
-def test_wrap_text_handles_empty_and_multiline():
-    assert _wrap_text("", 10) == [""]
-    wrapped = _wrap_text("line one\nline two that is fairly long and should wrap nicely here", 20)
-    assert len(wrapped) >= 2
-
-
-def test_is_table_separator():
-    assert _is_table_separator("| --- | :---: |") is True
-    assert _is_table_separator("---") is False
-    assert _is_table_separator("| not a sep |") is False
-
-
-def test_split_table_row():
-    assert _split_table_row("| a | **b** | c |") == ["a", "b", "c"]
-
-
-def test_markdown_blocks_covers_all_branches():
-    text = (
-        "# Heading One\n"
-        "## Heading Two\n"
-        "### Heading Three\n"
-        "\n"
-        "A normal paragraph with **bold** and `code`.\n"
-        "\n"
-        "- bullet one\n"
-        "* bullet two\n"
-        "1. ordered one\n"
-        "2) ordered two\n"
-        "- [x] done task\n"
-        "- [ ] open task\n"
-        "\n"
-        "> a quote line\n"
-        "> continued quote\n"
-        "\n"
-        "---\n"
-        "\n"
-        "| Col A | Col B |\n"
-        "| --- | --- |\n"
-        "| 1 | 2 |\n"
-        "| 3 | 4 |\n"
-        "\n"
-        "```python\n"
-        "print('hi')\n"
-        "x = 1\n"
-        "```\n"
-        "\n"
-        "[^note]: a footnote definition\n"
-    )
-    blocks = _markdown_blocks(text)
-    kinds = {b.kind for b in blocks}
-    assert {"heading", "paragraph", "bullet", "task", "quote", "hr", "table", "code", "footnote"} <= kinds
-    table = next(b for b in blocks if b.kind == "table")
-    assert table.data["headers"] == ["Col A", "Col B"]
-    assert table.data["rows"] == [["1", "2"], ["3", "4"]]
-    assert table.estimated_lines == len(table.data["rows"]) + 2
-    code = next(b for b in blocks if b.kind == "code")
-    assert code.data["language"] == "python"
-    hr = next(b for b in blocks if b.kind == "hr")
-    assert hr.estimated_lines == 1
-
-
-def test_markdown_blocks_unterminated_code_block_and_trailing_blanks():
-    blocks = _markdown_blocks("```\nno closing fence\nmore code\n\n\n")
-    assert any(b.kind == "code" for b in blocks)
-    assert blocks[-1].kind != "blank"
-
-
-def test_markdown_blocks_empty_string():
-    assert _markdown_blocks("") == []
-
-
 def test_messages_from_branch_path_valid_and_invalid():
     root = _msg(sender="user", content="q", message_id="r", parent_message_id=None)
     child = _msg(sender="ai", content="a", message_id="c", parent_message_id="r")
@@ -223,19 +91,20 @@ def test_messages_from_branch_path_valid_and_invalid():
 
 def test_conversation_pdf_filename_modes_and_sanitization():
     conv = _conv(title="Weird/Title: *with* chars!")
-    assert conversation_pdf_filename(conv, "full").endswith("-conversation.pdf")
-    assert conversation_pdf_filename(conv, "branch").endswith("-up-to-message.pdf")
-    assert conversation_pdf_filename(conv, "message").endswith("-message.pdf")
-    # forbidden characters collapsed to hyphens
-    assert "/" not in conversation_pdf_filename(conv, "full")
-    assert "*" not in conversation_pdf_filename(conv, "full")
+    assert conversation_pdf_filename(conv, "full") == "Weird Title with chars!.pdf"
+    assert conversation_pdf_filename(conv, "branch") == "Weird Title with chars!-up-to-message.pdf"
+    assert conversation_pdf_filename(conv, "message") == "Weird Title with chars!-message.pdf"
+
+
+def test_conversation_pdf_filename_keeps_the_titles_own_letters():
+    assert conversation_pdf_filename(_conv(title="Άνοιγμα μικρής καφετέριας"), "full") == "Άνοιγμα μικρής καφετέριας.pdf"
 
 
 def test_conversation_pdf_filename_falls_back_to_agent_then_default():
     conv = _conv(title=None, agent_name="AgentX")
     assert conversation_pdf_filename(conv, "full").startswith("AgentX")
     conv_no_names = _conv(title=None, agent_name=None)
-    assert conversation_pdf_filename(conv_no_names, "full") == "conversation-conversation.pdf"
+    assert conversation_pdf_filename(conv_no_names, "full") == "conversation.pdf"
 
 
 # ---------------------------------------------------------------------------
@@ -333,141 +202,46 @@ async def test_select_scoped_messages_message_mode_single(session_factory, seede
 
 
 # ---------------------------------------------------------------------------
-# render_conversation_pdf (direct unit) — exercise every render branch
+# render_conversation_pdf: the whole document
 # ---------------------------------------------------------------------------
 
 
-def _assert_pdf(data: bytes) -> None:
-    assert isinstance(data, bytes)
-    assert data.startswith(b"%PDF")
-    assert b"%%EOF" in data
-    assert len(data) > 500
+def test_the_document_says_who_wrote_what_and_when():
+    conversation = _conv(title="Three days in Chania")
+    conversation.agent = AgentTable(id="agent-1", name="Omni")
+    at = datetime(2026, 12, 29, 9, 31)
+    pdf = render_conversation_pdf(conversation, [
+        _msg(sender="user", content="Plan a trip", message_id="u", created_at=at),
+        _msg(sender="ai", content="Here it **is**.", message_id="a", created_at=at.replace(minute=48)),
+    ])
+    assert pdf.startswith(b"%PDF-1.7") and pdf.rstrip().endswith(b"%%EOF")
+    (page,) = pages_of(pdf)
+    for words in ("Three days in Chania", "Conversation with Omni", "December 29, 2026", "2 messages", "You 09:31",
+                  "Plan a trip", "Omni 09:48", "Here it is.", "magenticx.com", "1 / 1"):
+        assert words in page
 
 
-def test_render_conversation_pdf_all_markdown_branches():
-    conv = _conv()
-    rich = (
-        "# Title Heading\n"
-        "## Sub Heading\n"
-        "### Smaller Heading\n"
-        "\n"
-        "Intro paragraph with **bold**, _italics_, and `inline code`.\n"
-        "\n"
-        "- first bullet\n"
-        "- second bullet\n"
-        "1. ordered first\n"
-        "2. ordered second\n"
-        "- [x] completed task item\n"
-        "- [ ] pending task item\n"
-        "\n"
-        "> A blockquote that spans\n"
-        "> more than a single line.\n"
-        "\n"
-        "---\n"
-        "\n"
-        "| Name | Value | Notes |\n"
-        "| --- | --- | --- |\n"
-        "| alpha | 1 | first |\n"
-        "| beta | 2 | second very long note that should wrap inside the cell |\n"
-        "\n"
-        "```python\n"
-        "def f(x):\n"
-        "    return x * 2\n"
-        "```\n"
-        "\n"
-        "```\n"
-        "plain fenced block without a language tag\n"
-        "```\n"
-        "\n"
-        "A link to [example](https://example.com) and an image ![diagram](data:image/png;base64,AAAA).\n"
-        "\n"
-        "[^src]: footnote source text\n"
-    )
-    user = _msg(sender="user", content="Please summarize.", message_id="u1", parent_message_id=None)
-    ai = _msg(sender="ai", content=rich, message_id="a1", parent_message_id="u1")
-    pdf = render_conversation_pdf(conv, [user, ai])
-    _assert_pdf(pdf)
+@pytest.mark.parametrize("content", ["", None])
+def test_a_message_without_text_says_so(content):
+    assert "No text" in text_of(render_conversation_pdf(_conv(), [_msg(content=content)]))
 
 
-def test_render_conversation_pdf_pagination_long_content():
-    conv = _conv(title="Long")
-    long_text = "\n\n".join(f"Paragraph {i}: " + ("word " * 40) for i in range(120))
-    ai = _msg(sender="ai", content=long_text, message_id="a1")
-    pdf = render_conversation_pdf(conv, [ai])
-    _assert_pdf(pdf)
-    # Multi-page document: more than one /Type /Page object
-    assert pdf.count(b"/Type /Page") >= 2
+def test_no_messages_and_no_title_still_make_a_document():
+    page = text_of(render_conversation_pdf(_conv(title=None, agent_name=None), []))
+    assert "There are no messages to show." in page and "0 messages" in page
 
 
-def test_render_conversation_pdf_empty_messages():
-    conv = _conv()
-    pdf = render_conversation_pdf(conv, [])
-    _assert_pdf(pdf)
+def test_a_long_conversation_numbers_its_pages_and_repeats_its_title():
+    pages = pages_of(render_conversation_pdf(_conv(title="Long one"), [_msg(content="A paragraph of words. " * 1200)]))
+    assert len(pages) > 2
+    assert all(f"{number} / {len(pages)}" in page and "Long one" in page for number, page in enumerate(pages, start=1))
 
 
-def test_render_conversation_pdf_empty_message_content():
-    conv = _conv()
-    ai = _msg(sender="ai", content="", message_id="a1")
-    pdf = render_conversation_pdf(conv, [ai])
-    _assert_pdf(pdf)
-
-
-def test_render_conversation_pdf_none_content():
-    conv = _conv()
-    ai = _msg(sender="ai", content=None, message_id="a1")
-    ai.created_at = None
-    pdf = render_conversation_pdf(conv, [ai])
-    _assert_pdf(pdf)
-
-
-def test_render_conversation_pdf_with_attachments():
-    conv = _conv()
-    ai = _msg(
-        sender="ai",
-        content="See attached.",
-        message_id="a1",
-        attachments=[
-            AttachmentTable(file_name="report.pdf", mime_type="application/pdf"),
-            AttachmentTable(file_name="image.png", mime_type="image/png"),
-        ],
-    )
-    pdf = render_conversation_pdf(conv, [ai])
-    _assert_pdf(pdf)
-
-
-def test_render_conversation_pdf_with_agent_relationship():
-    conv = _conv(title=None, agent_name=None)
-    conv.agent = AgentTable(slug="linked-agent", name="Linked Agent")
-    ai = _msg(sender="ai", content="Answer body", message_id="a1")
-    pdf = render_conversation_pdf(conv, [ai])
-    _assert_pdf(pdf)
-
-
-def test_render_conversation_pdf_unicode_and_fallback_glyphs():
-    conv = _conv(title="Unicode 日本語 ✓ test")
-    ai = _msg(
-        sender="ai",
-        content="Mixed scripts: café, naïve, 日本語, emoji 😀, math ∑∞, check ✓ box □",
-        message_id="a1",
-    )
-    pdf = render_conversation_pdf(conv, [ai])
-    _assert_pdf(pdf)
-
-
-def test_render_conversation_pdf_without_logo(monkeypatch):
-    monkeypatch.setattr(share_pdf_document, "_load_logo", lambda: None)
-    conv = _conv()
-    ai = _msg(sender="ai", content="No logo path exercised.", message_id="a1")
-    pdf = render_conversation_pdf(conv, [ai])
-    _assert_pdf(pdf)
-
-
-def test_render_conversation_pdf_empty_table_rows():
-    conv = _conv()
-    only_header = "| H1 | H2 |\n| --- | --- |\n"
-    ai = _msg(sender="ai", content=only_header, message_id="a1")
-    pdf = render_conversation_pdf(conv, [ai])
-    _assert_pdf(pdf)
+def test_text_from_people_never_becomes_part_of_the_file():
+    hostile = ") Tj ET endstream endobj << /OpenAction << /S /JavaScript /JS (app.alert\\(1\\)) >> >> \\ ( \x00\x0e"
+    pdf = render_conversation_pdf(_conv(title=hostile), [_msg(content=hostile)])
+    assert b"/OpenAction" not in pdf and b"/JavaScript" not in pdf
+    assert "app.alert" in text_of(pdf)
 
 
 # ---------------------------------------------------------------------------
@@ -533,13 +307,13 @@ async def test_export_pdf_renders_off_the_event_loop(client, session_factory, se
     ids = await _seed_endpoint_conversation(session_factory, seeded_user, seeded_agent, content="Body.")
     loop_thread = threading.get_ident()
     render_threads = []
-    real_render = conversations_router.render_conversation_pdf
+    real_render = pdf_export.render_conversation_pdf
 
     def render(*args):
         render_threads.append(threading.get_ident())
         return real_render(*args)
 
-    monkeypatch.setattr(conversations_router, "render_conversation_pdf", render)
+    monkeypatch.setattr(pdf_export, "render_conversation_pdf", render)
     response = await client.post(
         f"/v1/conversations/{seeded_user.id}/{ids['conversation_id']}/share/export-pdf",
         json={"mode": "full", "messageId": ids["ai_message_id"]},
@@ -629,3 +403,199 @@ async def test_export_pdf_endpoint_unknown_conversation_returns_404(client, seed
         json={"mode": "full", "messageId": "whatever"},
     )
     assert response.status_code == 404
+
+
+def _png(width: int = 300, height: int = 200, color: str = "navy") -> bytes:
+    out = io.BytesIO()
+    Image.new("RGB", (width, height), color).save(out, format="PNG")
+    return out.getvalue()
+
+
+def _pictures_in(pdf: bytes) -> list[tuple[int, int]]:
+    return [(int(width), int(height)) for width, height in re.findall(rb"/Subtype /Image /Width (\d+) /Height (\d+)", pdf)]
+
+
+DIAGRAM = "flowchart LR\n  A[Αρχή] --> B[Τέλος]"
+
+
+async def _export(client, user, ids, **more):
+    return await client.post(
+        f"/v1/conversations/{user.id}/{ids['conversation_id']}/share/export-pdf",
+        json={"mode": "full", "messageId": ids["ai_message_id"], **more},
+    )
+
+
+async def _diagrams(client, user, ids) -> list[dict]:
+    response = await client.post(
+        f"/v1/conversations/{user.id}/{ids['conversation_id']}/share/export-pdf/diagrams",
+        json={"mode": "full", "messageId": ids["ai_message_id"]},
+    )
+    assert response.status_code == 200
+    return response.json()["diagrams"]
+
+
+async def test_the_client_draws_the_diagrams(client, session_factory, seeded_user, seeded_agent):
+    nested = DIAGRAM.replace("\n", "\n  ")
+    content = f"One:\n\n```mermaid\n{DIAGRAM}\n```\n\n- again\n\n  ```mermaid\n  {nested}\n  ```\n\n```python\nx\n```"
+    ids = await _seed_endpoint_conversation(session_factory, seeded_user, seeded_agent, content=content)
+    (diagram,) = await _diagrams(client, seeded_user, ids)
+    assert diagram["source"] == DIAGRAM
+
+    drawn = await _export(client, seeded_user, ids, diagrams=[{"id": diagram["id"], "data": base64.b64encode(_png()).decode()}])
+    assert drawn.status_code == 200
+    assert _pictures_in(drawn.content) == [(300, 200)]
+    assert "flowchart" not in text_of(drawn.content)
+
+    # A client that sends no picture still gets a PDF: the diagram's text, and a line that says why.
+    plain = text_of((await _export(client, seeded_user, ids)).content)
+    assert "flowchart LR" in plain and "This diagram could not be drawn" in plain
+
+
+async def test_the_white_round_a_diagram_is_cut_off(client, session_factory, seeded_user, seeded_agent):
+    ids = await _seed_endpoint_conversation(
+        session_factory, seeded_user, seeded_agent, content=f"```mermaid\n{DIAGRAM}\n```"
+    )
+    (diagram,) = await _diagrams(client, seeded_user, ids)
+    page = Image.new("RGB", (400, 300), "white")
+    ImageDraw.Draw(page).rectangle((36, 40, 335, 239), outline="#6d5dfc", fill="#eef2ff")
+    for drawing, expected in ((page, [(300, 200)]), (Image.new("RGB", (400, 300), "white"), [])):
+        out = io.BytesIO()
+        drawing.save(out, format="PNG")
+        sent = [{"id": diagram["id"], "data": base64.b64encode(out.getvalue()).decode()}]
+        assert _pictures_in((await _export(client, seeded_user, ids, diagrams=sent)).content) == expected
+
+
+async def test_only_a_png_of_these_messages_is_used(client, session_factory, seeded_user, seeded_agent):
+    ids = await _seed_endpoint_conversation(
+        session_factory, seeded_user, seeded_agent, content=f"```mermaid\n{DIAGRAM}\n```"
+    )
+    (diagram,) = await _diagrams(client, seeded_user, ids)
+    jpeg = io.BytesIO()
+    Image.new("RGB", (20, 20)).save(jpeg, format="JPEG")
+    for picture in (
+        {"id": "0" * 32, "data": base64.b64encode(_png()).decode()},
+        {"id": diagram["id"], "data": "not base64!"},
+        {"id": diagram["id"], "data": base64.b64encode(jpeg.getvalue()).decode()},
+        {"id": diagram["id"], "data": base64.b64encode(_png()[:60]).decode()},
+    ):
+        response = await _export(client, seeded_user, ids, diagrams=[picture])
+        assert response.status_code == 200 and _pictures_in(response.content) == []
+
+
+@pytest.mark.parametrize("diagrams", [
+    [{"id": "x", "data": ""}],
+    [{"id": "0" * 32, "data": "A" * (4 * 1024 * 1024 + 8)}],
+    [{"id": f"{number:032x}", "data": ""} for number in range(41)],
+    [{"id": f"{number:032x}", "data": "A" * (4 * 1024 * 1024)} for number in range(7)],
+], ids=["bad id", "one too large", "too many", "too large together"])
+async def test_too_many_or_too_large_diagrams_are_refused(client, session_factory, seeded_user, seeded_agent, diagrams):
+    ids = await _seed_endpoint_conversation(session_factory, seeded_user, seeded_agent, content="Answer.")
+    assert (await _export(client, seeded_user, ids, diagrams=diagrams)).status_code == 422
+
+
+async def test_the_document_speaks_the_readers_language_on_their_clock(client, session_factory, seeded_user, seeded_agent):
+    ids = await _seed_endpoint_conversation(session_factory, seeded_user, seeded_agent, content="Έτοιμο.")
+    async with session_factory() as db:
+        await set_ui_language(db, seeded_user.id, "el")
+        (await db.get(UserTable, seeded_user.id)).time_zone = "Europe/Athens"
+        (await db.get(MessageTable, ids["ai_message_id"])).created_at = datetime(2026, 12, 29, 22, 30)
+        await db.commit()
+    pdf = (await _export(client, seeded_user, ids)).content
+    page = text_of(pdf)
+    assert "Εσείς" in page and "2 μηνύματα" in page
+    assert "30 Δεκεμβρίου 2026" in page and "00:30" in page
+    assert b"/Lang (el)" in pdf
+
+
+async def test_pictures_are_shown_and_private_files_are_not(client, session_factory, seeded_user, seeded_agent):
+    ids = await _seed_endpoint_conversation(
+        session_factory, seeded_user, seeded_agent,
+        content="Look: ![a map](https://example.org/map.png)\n\n![x](https://example.org/unsaved.png)",
+    )
+    async with session_factory() as db:
+        for name, mime, data, more in (
+            ("map.png", "image/png", _png(40, 30), {"origin": "remote_image", "source_url": "https://example.org/map.png"}),
+            ("chart.png", "image/png", _png(50, 20), {"origin": "generated", "presented": True, "title": "The chart"}),
+            ("secret.png", "image/png", _png(60, 60), {"origin": "generated", "presented": False}),
+            ("broken.png", "image/png", b"\x89PNG\r\n\x1a\nno", {"origin": "upload"}),
+            ("plan.docx", "application/msword", b"x" * 2048, {"origin": "generated", "presented": True}),
+        ):
+            db.add(AttachmentTable(message_id=ids["ai_message_id"], file_name=name, mime_type=mime, size_bytes=len(data),
+                                   blob=BlobTable(data=data), **more))
+        await db.commit()
+    pdf = (await _export(client, seeded_user, ids)).content
+    page = text_of(pdf)
+    assert sorted(_pictures_in(pdf)) == [(40, 30), (50, 20)]
+    assert "The chart" in page and "broken.png" in page and "plan.docx" in page and "2 KB" in page
+    assert "secret" not in page and "[Picture: x]" in page
+
+
+def _made_events() -> list[dict]:
+    """An answer that turned on three workflows and made two schedules, all running when it ended."""
+    events = [
+        {"type": "CUSTOM", "name": name, "value": {"buildId": workflow, **value}}
+        for workflow, title, kind in (("w-paused", "Weather", "trigger.schedule"), ("w-on", "Invoices", "trigger.manual"),
+                                      ("w-gone", "Old one", "trigger.schedule"))
+        for name, value in (
+            ("WORKFLOW_BUILD", {"graph": {"nodes": [{"id": "s", "kind": kind, "label": "Start"}]}}),
+            ("WORKFLOW_DRAFT", {"workflowId": workflow, "name": title, "steps": 2, "live": True, "approval": "approved"}),
+        )
+    ]
+    for schedule in ("s-moved", "s-gone"):
+        events += [
+            {"type": "TOOL_CALL_START", "toolCallId": schedule, "toolCallName": "create_schedule"},
+            {"type": "TOOL_CALL_ARGS", "toolCallId": schedule, "delta": '{"when": {"cron": "0 8 * * *"}}'},
+            {"type": "TOOL_CALL_RESULT", "toolCallId": schedule, "content": (
+                f'{{"status": "created", "id": "{schedule}", "title": "{schedule}", "state": "active", '
+                '"next_runs": ["Friday 2027-01-01 08:00"]}')},
+        ]
+    return events
+
+
+async def _seed_present(session_factory, user, agent) -> dict:
+    ids = await _seed_endpoint_conversation(session_factory, user, agent, content="Done.")
+    async with session_factory() as db:
+        (await db.get(MessageTable, ids["ai_message_id"])).raw_events = _made_events()
+        db.add(WorkflowScheduleTable(
+            workflow_id="w-paused", user_id=user.id, node_id="s", schedule_kind="cron",
+            schedule_spec={"cron_expr": "0 17 * * 5"}, timezone="Europe/Athens", status="paused",
+            next_run_at=datetime(2027, 1, 8, 15, 0)))
+        db.add(ScheduledTaskTable(
+            id="s-moved", user_id=user.id, prompt="x", schedule_kind="cron", schedule_spec={"cron_expr": "30 17 * * 1"},
+            timezone="Europe/Athens", status="active", next_run_at=datetime(2027, 1, 4, 15, 30)))
+        await db.commit()
+    return ids
+
+
+async def test_workflows_and_schedules_are_shown_as_they_stand_now(
+    client, session_factory, seeded_user, seeded_agent, monkeypatch
+):
+    ids = await _seed_present(session_factory, seeded_user, seeded_agent)
+    asked = []
+
+    async def listed(user_id):
+        asked.append(user_id)
+        return [WorkflowOut(id=workflow, name="x", liveVersionNo=1) for workflow in ("w-paused", "w-on", "another")]
+
+    monkeypatch.setattr(pdf_present, "list_workflows", listed)
+    page = text_of((await _export(client, seeded_user, ids)).content)
+    assert asked == [seeded_user.id]
+    assert re.search(r"Weather Paused Workflow · Every Friday at 17:00 · 2 steps", page)
+    assert re.search(r"Invoices On Workflow · Runs when you start it", page)
+    assert re.search(r"Old one Workflow · Start", page)
+    assert re.search(r"s-moved Active Schedule · Every Monday at 17:30 · Next run: January 4, 17:30", page)
+    assert re.search(r"s-gone Schedule · Every day at 08:00", page)
+    assert page.count("Next run") == 1
+
+
+async def test_a_state_that_cannot_be_read_is_not_said(client, session_factory, seeded_user, seeded_agent, monkeypatch):
+    ids = await _seed_present(session_factory, seeded_user, seeded_agent)
+
+    async def unreachable(user_id):
+        raise HTTPException(status_code=503, detail="down")
+
+    monkeypatch.setattr(pdf_present, "list_workflows", unreachable)
+    response = await _export(client, seeded_user, ids)
+    assert response.status_code == 200
+    page = text_of(response.content)
+    assert "Weather Workflow" in page and "Invoices Workflow" in page and "s-moved Active" in page

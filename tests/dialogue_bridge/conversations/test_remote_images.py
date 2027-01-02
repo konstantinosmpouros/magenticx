@@ -424,9 +424,10 @@ async def test_shares_forks_and_the_pdf_treat_it_as_the_answers_picture(session_
         )).scalar_one()
     assert copied.source_url == URL
 
-    # The PDF lists the question's upload, never the answer's picture.
+    # The PDF lists the question's upload; the answer's picture is drawn where the text names it.
     turns = conversation_turns([question, answer])
-    assert [a.file_name for a in turns[0].attachments] == ["mine.png"] and turns[1].attachments == []
+    assert [a.file_name for a in turns[0].files] == ["mine.png"] and turns[1].files == []
+    assert list(turns[1].remote_pictures) == [URL]
 
 
 async def test_it_is_not_a_file_of_the_users(client, session_factory, seeded_user, seeded_agent):
